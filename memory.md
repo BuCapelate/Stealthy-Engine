@@ -1,0 +1,79 @@
+# Stelty Engine — Briefing e estado vivo
+
+> Lido em toda sessão via [CLAUDE.md](CLAUDE.md). Guarda o que não é derivável do código:
+> decisões com data, progresso, pendências. Manter curto; o que virou código sai daqui.
+
+## Estado atual (2026-09-09)
+
+- **Fase 0 concluída:** scaffold e harness. Nenhuma linha de engine ainda; `engine/index.ts`
+  está vazio de propósito.
+- **Próximo:** Fase 1. Antes de escrever engine, fechar as pendências 1 a 8 da
+  [spec.md §8](spec.md#8-índice-de-pendências).
+
+## Como rodar
+
+```bash
+npm install
+npm run dev        # editor no navegador
+npm run desktop    # editor na janela Electron
+npm run check      # gate: typecheck, lint e test
+```
+
+Protótipo de origem: `../SteltyProject`. O jogo stealth em `app/game/` é a semente da engine, e
+`tutorialGeral/` é a semente da documentação.
+
+## Decisões consolidadas
+
+Entrevista de harness com o Claude Code, **2026-09-09**:
+
+| # | Decisão |
+|---|---|
+| 1 | Produto é um app Electron único, editor e runtime juntos |
+| 2 | `SteltyProject/app/game/` é extraído e generalizado como semente da engine |
+| 3 | Público: quem já programa um pouco. TS + HTML principal, blocos como alternativa |
+| 4 | Jogo entregue como desktop. Web fora do MVP |
+| 5 | Repositório é um app Next único com pastas por camada. Sem monorepo |
+| 6 | Render em Canvas 2D puro |
+| 7 | Blocos com Blockly |
+| 8 | Ferramental dia 0: git, Vitest, ESLint, Husky pre-commit. Sem Prettier |
+| 9 | Autorização estrita: plano, aprovação explícita, execução. Toda escrita confirmada |
+| 10 | Comentários: nenhum por padrão |
+| 11 | Só Claude Code, sem CODEX.md |
+| 12 | Skill única `/stelty-check`. Hook de typecheck em `.ts` e `.tsx`. Agent revisor automático em `engine/` e sob demanda no resto |
+| 13 | Docs de apoio: `memory.md`, `spec.md`, `plan.md`, `docs/` em pt-BR |
+| 14 | A escrita do harness inclui scaffold mínimo, sem código de engine |
+| 15 | `git init` e primeiro commit junto com a escrita |
+| 16 | Permissões espelham o LegisFacil |
+| 17 | Roadmap em 4 fases. Lista de fora de escopo confirmada |
+| 18 | Versões: TypeScript 6, Next 16, React 19, Electron 44, Vitest 5, Husky 9, ESLint 9 |
+| 19 | Nomes: pacote `stelty-engine`, app "Stelty Engine", skills `/stelty-*`, agent `stelty-engine-reviewer` |
+| 20 | Papel do HTML: Canvas 2D desenha o mundo, HUD e menus são HTML sobre ele. A forma do vínculo é pendência 1 |
+| 21 | JSDoc de uma linha em pt-BR nos símbolos de `engine/index.ts`, exceção à decisão 10 |
+| 22 | Formatação: aspas simples, sem ponto-e-vírgula, 2 espaços, seguindo o protótipo |
+| 23 | Agent revisor herda o modelo da sessão, sem `model` fixo no frontmatter |
+| 24 | Exportação: electron-builder, instalador por usuário sem administrador, jogo autossuficiente com runtime junto, save ao lado do executável |
+
+## Notas técnicas a não esquecer
+
+- **ESLint 9, não 10.** O `npm install` marca a 9 como deprecated, mas a 10 quebra o
+  `eslint-plugin-react` embutido no `eslint-config-next` 16.3, com erro em `getFilename`.
+  Testado em 2026-09-09. Subir quando o `eslint-config-next` acompanhar.
+- **`next-env.d.ts` é gerado.** Está no `.gitignore` e só aparece depois do primeiro `npm run
+  dev` ou `npm run build`. Antes disso, `tsc` acusa erro no import de CSS em `app/layout.tsx`. O
+  hook de typecheck detecta a ausência e avisa em vez de acusar erro falso.
+- **Save do jogo exportado (Fase 4).** Salvar ao lado do executável falha quando a pasta é
+  somente leitura, como num pendrive protegido. O caminho de reserva para a pasta do usuário é
+  obrigatório.
+- **Tamanho do jogo exportado.** Entre 150 MB e 250 MB, porque cada jogo carrega o runtime do
+  Electron. Aceito na decisão 24; inviabiliza mandar jogo por e-mail.
+
+## Pendências
+
+Índice completo em [spec.md §8](spec.md#8-índice-de-pendências). As que travam a Fase 1 são as
+de número 1 a 8.
+
+## Histórico
+
+- **2026-09-09** — Harness desenhado por entrevista, revisado por banca independente
+  (fidelidade ao projeto e segurança/custo), corrigido, scaffold escrito e validado, `git init`
+  e primeiro commit.

@@ -1,0 +1,12 @@
+node_modules/
+.next/
+out/
+dist/
+.electron-user-data/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+.env
+.env.*
+.claude/settings.local.json
+.DS_Store

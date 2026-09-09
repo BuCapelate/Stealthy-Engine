@@ -1,0 +1,38 @@
+{
+  "name": "stelty-engine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Engine de jogos 2D em Electron + Next.js + TypeScript",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "next dev",
+    "desktop": "node electron/start.cjs",
+    "electron": "electron electron/main.cjs",
+    "build": "next build",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run --passWithNoTests",
+    "test:watch": "vitest",
+    "check": "npm run typecheck && npm run lint && npm test",
+    "prepare": "husky"
+  },
+  "dependencies": {
+    "next": "^16.3.4",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "zustand": "^5.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "electron": "^44.0.0",
+    "eslint": "^9.39.0",
+    "eslint-config-next": "^16.3.4",
+    "husky": "^9.1.7",
+    "tailwindcss": "^4.3.0",
+    "typescript": "^6.0.0",
+    "vitest": "^5.0.0"
+  }
+}
