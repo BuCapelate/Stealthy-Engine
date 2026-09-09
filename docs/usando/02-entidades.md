@@ -1,0 +1,126 @@
+# 02 — Entidades
+
+Entidade é qualquer coisa que existe na cena: o jogador, um inimigo, uma moeda, uma bala. Ela tem
+posição, uma forma de colisão e três ganchos. Só três.
+
+## Os dois jeitos de declarar
+
+**Como classe**, quando a entidade tem estado e comportamento próprios:
+
+```ts
+import { Entity, box } from '@/engine'
+
+export class Inimigo extends Entity {
+  hitbox = box(10, 6)
+  health = 30
+
+  update(step: number) {
+    this.move(-20 * step, 0)
+  }
+}
+```
+
+**Com `defineEntity`**, quando é algo simples e a classe seria cerimônia:
+
+```ts
+import { defineEntity, circle } from '@/engine'
+
+export const Moeda = defineEntity({
+  hitbox: circle(5),
+  value: 10,
+})
+```
+
+As duas produzem uma classe de verdade. `new Moeda(x, y)` funciona, e `outro instanceof Moeda`
+também. Não existem dois modelos mentais, só duas formas de escrever o mesmo.
+
+## Os três ganchos
+
+| Gancho | Quando |
+|---|---|
+| `update(step)` | uma vez por passo fixo |
+| `onCollide(outro)` | quando esta entidade encosta em outra |
+| `onDestroy()` | quando ela sai da cena por `destroy()` |
+
+Criar é o construtor, que a linguagem já dá de graça. Não existe `onStart`.
+
+```ts
+export class Inimigo extends Entity {
+  hitbox = box(10, 6)
+  health = 30
+
+  onCollide(outro: Entity) {
+    if (outro instanceof Bala) {
+      this.health -= 10
+      if (this.health <= 0) this.destroy()
+    }
+  }
+
+  onDestroy() {
+    this.scene.add(new Explosao(this.x, this.y))
+  }
+}
+```
+
+## Morrer é marcar, não remover
+
+`destroy()` **marca** a entidade. Quem tira da lista é a cena, no fim do passo. Isso não é
+detalhe: mexer na lista no meio da varredura faz o laço pular entidades, e é a fonte de bug mais
+comum em jogo escrito à mão.
+
+Consequências práticas:
+
+- Depois de `destroy()`, a entidade ainda existe até o fim do passo. Cheque `alive` se precisar.
+- Uma entidade que morre no meio da checagem de contatos não recebe mais nenhuma batida naquele
+  passo. Um inimigo não toma dano de cinco balas depois de já ter morrido.
+- `onDestroy` pode colocar outra entidade na cena, e ela entra normalmente.
+
+## Formas de colisão
+
+```ts
+hitbox = box(10, 6)       // retângulo, centrado na posição
+hitbox = box(10, 6, -5, -4)  // com deslocamento, por exemplo nos pés
+hitbox = circle(5)        // círculo, para raio de explosão e alcance
+```
+
+Retângulo e círculo se entendem nas duas direções. Contra a parede do mapa, o círculo colide pelo
+retângulo que o envolve.
+
+O movimento resolve um eixo por vez, e é isso que faz o personagem **deslizar** ao longo da parede
+em vez de grudar nela ao andar na diagonal.
+
+## Buscar outras entidades
+
+De dentro de uma entidade:
+
+```ts
+const inimigos = this.scene.find(Inimigo)
+const encostando = this.scene.overlapping(this)
+```
+
+Os dois devolvem lista nova a cada chamada. Para poucas entidades tanto faz; num jogo com
+centenas, prefira resolver o contato pelo `onCollide`, que a engine já calcula uma vez por par.
+
+De fora, a partir do jogo, existe também `game.scene.first(Inimigo)`, que devolve a primeira ou
+`null`. A entidade não enxerga esse atalho: ela conhece um contrato menor da cena, de propósito.
+
+## O que é copiado e o que é compartilhado
+
+Em `defineEntity`, a configuração é escrita uma vez e vale para todas as entidades daquele tipo.
+O que acontece com cada campo:
+
+| Campo | O que acontece |
+|---|---|
+| Número, texto, booleano | valor próprio de cada entidade |
+| Objeto literal, como o de `box()` e `circle()` | copiado para cada entidade |
+| `Animation` | copiado, porque cada entidade precisa do próprio tempo |
+| `Sprite` | **compartilhado**, para a imagem carregar uma vez só |
+| Qualquer outra instância de classe | **compartilhada** |
+
+Se você precisa de um objeto próprio por entidade e ele não é literal, crie no construtor de uma
+classe em vez de declarar em `defineEntity`.
+
+---
+
+Anterior: [01 — Seu primeiro jogo](01-primeiro-jogo.md) · Próximo:
+[03 — HUD em HTML](03-hud-em-html.md) · Índice: [../INDICE.md](../INDICE.md)

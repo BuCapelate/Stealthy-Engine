@@ -2,6 +2,7 @@ import { GameLoop } from './GameLoop'
 import { Input } from './Input'
 import { Renderer } from './Renderer'
 import { Scene } from './Scene'
+import { Sound } from './Sound'
 import { DEFAULT_HEIGHT, DEFAULT_WIDTH } from './settings'
 
 import type { KeyMap } from './Input'
@@ -32,6 +33,9 @@ export class Game {
   /** Quem manda no tempo. */
   readonly loop: GameLoop
 
+  /** Os sons do jogo. */
+  readonly sound: Sound
+
   private listeners = new Set<() => void>()
 
   constructor(options: GameOptions) {
@@ -43,6 +47,7 @@ export class Game {
 
     this.input = new Input(options.keys ?? {})
     this.scene = new Scene(this.input)
+    this.sound = new Sound()
     this.renderer = new Renderer(context, {
       width,
       height,
@@ -64,10 +69,11 @@ export class Game {
     this.loop.start()
   }
 
-  /** Para o laço, solta o teclado e esquece os inscritos. Chame ao desmontar. */
+  /** Para o laço, solta o teclado, cala o som e esquece os inscritos. Chame ao desmontar. */
   stop(): void {
     this.loop.stop()
     this.input.dispose()
+    this.sound.stopAll()
     this.listeners.clear()
   }
 

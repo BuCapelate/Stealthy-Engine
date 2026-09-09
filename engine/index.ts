@@ -13,6 +13,9 @@ export { Input } from './Input'
 export { Renderer } from './Renderer'
 export { GameLoop, stepsFor } from './GameLoop'
 export { Game } from './Game'
+export { Sprite } from './Sprite'
+export { Animation } from './Animation'
+export { Sound } from './Sound'
 export { box, circle } from './shapes'
 
 export {
@@ -38,8 +41,10 @@ export {
   MAX_FRAME_TIME,
 } from './settings'
 
+export type { AnimationOptions } from './Animation'
 export type { EntityClass, EntityScene } from './Entity'
 export type { EntityConfig } from './defineEntity'
+export type { SpriteOptions } from './Sprite'
 export type { GameOptions } from './Game'
 export type { GameLoopOptions } from './GameLoop'
 export type { KeyMap } from './Input'

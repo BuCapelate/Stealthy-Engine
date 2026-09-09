@@ -5,12 +5,10 @@
 
 ## Estado atual (2026-09-09)
 
-- **Fase 0 concluída:** scaffold e harness. Nenhuma linha de engine ainda; `engine/index.ts`
-  está vazio de propósito.
-- **API da engine decidida.** As pendências que travavam a Fase 1 foram fechadas em 2026-09-09.
-  O desenho está em [spec.md §3.2 e §3.3](spec.md).
-- **Próximo:** implementar a Fase 1, seguindo as 10 tarefas de [plan.md](plan.md). Nenhuma
-  pendência restante trava essa fase.
+- **Fases 0 e 1 concluídas.** O harness existe e o núcleo da engine roda: o Pega-moedas foi
+  verificado no navegador em `/exemplo`.
+- **Próximo:** Fase 2, o editor. Antes de começar, fechar as pendências 1 a 5 de
+  [spec.md §8](spec.md#8-índice-de-pendências), a começar pela câmera.
 
 ## Como rodar
 
@@ -69,6 +67,16 @@ de decidir. O desenho resultante está em [spec.md §3.2 e §3.3](spec.md):
 | 31 | Áudio mínimo entra na Fase 1: efeito, música em laço, volume, parar |
 | 32 | Colisão entende retângulo e círculo. Lançar raio contra o mapa fica para quando houver IA pedindo |
 
+Decisões que a implementação da Fase 1 fechou, **2026-09-09**:
+
+| # | Decisão |
+|---|---|
+| 33 | A classe de som chama `Sound`, não `Audio`, para não sombrear o `Audio` do navegador |
+| 34 | Em `defineEntity`, campo com método `clone()` é copiado por entidade. `Animation` ganhou `clone()`; `Sprite` segue compartilhado, para a imagem carregar uma vez só |
+| 35 | A ponte React mora em `app/state/` e usa `useSyncExternalStore`, sem Zustand |
+| 36 | O jogo mínimo é `examples/pega-moedas/`, versionado, importando só de `@/engine` |
+| 37 | Assets do exemplo são placeholders gerados por script, em `public/exemplo/` |
+
 ## Notas técnicas a não esquecer
 
 - **ESLint 9, não 10.** O `npm install` marca a 9 como deprecated, mas a 10 quebra o
@@ -88,6 +96,17 @@ de decidir. O desenho resultante está em [spec.md §3.2 e §3.3](spec.md):
 - **Tamanho do jogo exportado.** Entre 150 MB e 250 MB, porque cada jogo carrega o runtime do
   Electron. Aceito na decisão 24; inviabiliza mandar jogo por e-mail.
 
+- **O painel de preview não roda `requestAnimationFrame` sem foco.** Com a aba em segundo plano,
+  `visibilityState` diz "visible" mas o navegador entrega zero quadros, e o jogo parece travado.
+  Para testar de verdade: trazer a aba para a frente, clicar no canvas e então mandar as teclas.
+  Não é bug da engine; um passo manual de cena move o jogador normalmente.
+- **O compilador do React barra escrever em campo de objeto vindo de hook.** `game.renderer.showDebug = x`
+  não passa no lint, nem dentro de `useEffect`. Chamar método passa, como `game.pause()`. Se um
+  ajuste da interface precisar mexer no renderizador, exponha um método na engine.
+- **Soma de float não fecha na conta.** Seis passos de um sessenta avos somam
+  `0.09999999999999999`, não `0.1`. Isso apareceu num teste de animação e vai reaparecer em
+  qualquer teste que conte passos até um limite redondo.
+
 ## Pendências
 
 Índice em [spec.md §8](spec.md#8-índice-de-pendências). Restam 8, todas de Fase 2 ou depois.
@@ -101,3 +120,9 @@ Nenhuma trava a Fase 1.
 - **2026-09-09** — Pendências 1 a 8 fechadas, com o código do protótipo lido antes de decidir.
   A API da engine passou a existir no papel: entidade, cena, colisão, ganchos e ponte com o
   React. Fase 1 liberada.
+- **2026-09-09** — Fase 1 implementada em duas rodadas. A primeira entregou núcleo, cena,
+  entidade e colisão, e passou por revisão independente que reprovou com 4 bloqueios, entre eles
+  `onCollide` em entidade morta e varredura pulando entidade ao remover no meio do laço; as
+  correções introduziram outros 4, também corrigidos, cada um com teste que falha se a correção
+  voltar. A segunda entregou sprite, animação, som, ponte React, o Pega-moedas e a documentação,
+  verificados no navegador.

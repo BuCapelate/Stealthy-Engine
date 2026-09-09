@@ -110,7 +110,9 @@ export class Scene implements EntityScene {
     const count = this.entities.length
     for (let i = 0; i < count; i++) {
       const entity = this.entities[i]
-      if (entity.alive) entity.update(step)
+      if (!entity.alive) continue
+      if (entity.animation !== null) entity.animation.update(step)
+      entity.update(step)
     }
 
     this.checkCollisions()

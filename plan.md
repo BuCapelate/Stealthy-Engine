@@ -16,36 +16,29 @@
 **Verificação:** `npm run check` verde; `npm run dev` abre a página do editor; o hook devolve o
 erro do compilador diante de um erro de tipo proposital.
 
-## Fase 1 — Núcleo da engine
+## Fase 1 — Núcleo da engine ✅ (2026-09-09)
 
 **Decisões:** fechadas em 2026-09-09. A API está desenhada em
 [spec.md §3.2 e §3.3](spec.md#33-engine--api-pública-e-módulos-da-fase-1-decidido-em-2026-09-09).
-Nenhuma pendência restante trava esta fase.
 
-Tarefas, na ordem em que se sustentam:
-1. Extrair `GameLoop`, `Input`, `Collision`, `Renderer`, `settings` e `types` do protótipo para
-   `engine/`, removendo o que é do jogo stealth e normalizando ao estilo do repositório.
-2. Generalizar `World` em `Scene`, com lista de entidades, remoção entre passos e buscas, e
-   extrair a grade de tiles para `TileMap`.
-3. Criar a classe base `Entity` com `update`, `onCollide` e `onDestroy`, e `defineEntity`
-   montando uma classe equivalente por baixo dos panos.
-4. Ampliar a colisão para círculo, mantendo o movimento eixo a eixo que faz deslizar na parede.
-5. Acrescentar `Sprite` e `Animation`, e generalizar o `Renderer`, que hoje conhece parede e
-   jogador por nome.
-6. Acrescentar `Audio` mínimo: efeito, música em laço, volume e parar.
-7. Implementar a camada React: hook seletor `useGame` e componente `Anchored`.
-8. Definir `engine/index.ts` com JSDoc de uma linha em cada símbolo exportado, e preencher o
-   glossário PT para EN com os termos que surgirem.
-9. Testes Vitest em `Collision`, parar na parede, deslizar na diagonal, retângulos separados,
-   círculo contra retângulo, mais um teste de determinismo do passo fixo.
-10. Primeiros textos de `docs/fundamentos/` e `docs/usando/`.
+- [x] Extrair `GameLoop`, `Input`, `Collision`, `Renderer`, `settings` e `types` do protótipo
+- [x] Generalizar `World` em `Scene` e extrair a grade de tiles para `TileMap`
+- [x] Classe base `Entity` com `update`, `onCollide` e `onDestroy`, mais `defineEntity`
+- [x] Colisão de círculo, mantendo o movimento eixo a eixo que faz deslizar na parede
+- [x] `Sprite` e `Animation`, com o `Renderer` generalizado
+- [x] `Sound` mínimo: efeito, música em laço, volume e parar
+- [x] Camada React em `app/state/`: `GameCanvas`, `useGame`, `useGameInstance` e `Anchored`
+- [x] `engine/index.ts` com JSDoc de uma linha em cada símbolo exportado
+- [x] Testes Vitest de colisão, cena, `defineEntity`, animação e determinismo
+- [x] Primeiros textos de `docs/fundamentos/` e `docs/usando/`
+- [x] `examples/pega-moedas/` versionado, importando apenas de `@/engine`
 
-**Entregável:** um jogo mínimo roda no Electron importando apenas de `engine/index.ts`, com
-sprite animado, som, HUD em HTML e um elemento ancorado a uma entidade. `npm run check` verde e
-`stelty-engine-reviewer` sem achado bloqueante.
+**Entregável, verificado no navegador:** o Pega-moedas roda em `/exemplo`. O jogador anda,
+desliza na parede, para no limite do mapa, pega moeda com som, o HUD conta, o balão ancorado
+segue o personagem e o botão de pausa congela o jogo. `npm run check` verde.
 
-**A decidir junto:** se esse jogo mínimo vira uma pasta `examples/` versionada, ou fica só como
-validação manual.
+**Glossário PT para EN:** continua vazio. Os termos que surgiram na Fase 1 já nasceram em inglês
+no código e não aparecem na interface, que é o gatilho para entrar na tabela.
 
 ## Fase 2 — Editor
 

@@ -75,6 +75,26 @@ export class Renderer {
 
   private drawEntity(entity: Entity): void {
     const { ctx } = this
+    const sprite = entity.sprite
+
+    if (sprite !== null && sprite.ready && sprite.image !== null) {
+      const frame = entity.animation === null ? 0 : entity.animation.frame
+      const columns = sprite.columns
+
+      ctx.drawImage(
+        sprite.image,
+        (frame % columns) * sprite.frameWidth,
+        Math.floor(frame / columns) * sprite.frameHeight,
+        sprite.frameWidth,
+        sprite.frameHeight,
+        Math.floor(entity.x + sprite.originX),
+        Math.floor(entity.y + sprite.originY),
+        sprite.frameWidth,
+        sprite.frameHeight,
+      )
+      return
+    }
+
     const shape = entity.hitbox
     ctx.fillStyle = entity.color
 

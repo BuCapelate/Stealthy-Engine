@@ -2,6 +2,8 @@ import { moveAndCollide, overlaps } from './Collision'
 import { box } from './shapes'
 import { DEFAULT_ENTITY_COLOR, DEFAULT_HITBOX_SIZE } from './settings'
 
+import type { Animation } from './Animation'
+import type { Sprite } from './Sprite'
 import type { Collidable, InputState, Shape } from './types'
 
 /** Construtor de entidade, usado para buscar por tipo na cena. */
@@ -44,6 +46,12 @@ export class Entity implements Collidable {
 
   /** Cor de preenchimento enquanto a entidade não tiver sprite. */
   color: string = DEFAULT_ENTITY_COLOR
+
+  /** Folha de sprites desta entidade. Sem ela, a entidade é desenhada com a cor. */
+  sprite: Sprite | null = null
+
+  /** Animação que escolhe o quadro do sprite. A cena avança o tempo dela sozinha. */
+  animation: Animation | null = null
 
   /** Entidades sem colisão são desenhadas, mas ignoradas na checagem de contato. */
   collidable = true

@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'vitest'
 
+import { Animation } from './Animation'
 import { Entity } from './Entity'
 import { Scene } from './Scene'
+import { Sprite } from './Sprite'
 import { defineEntity } from './defineEntity'
 import { box } from './shapes'
 import { FIXED_STEP } from './settings'
@@ -48,6 +50,31 @@ describe('defineEntity', () => {
 
     first.hitbox.offsetX = 100
     expect(second.hitbox.offsetX).not.toBe(100)
+  })
+
+  test('cada entidade recebe a própria animação, não uma compartilhada', () => {
+    const Spinner = defineEntity({
+      hitbox: box(8, 8),
+      animation: new Animation([0, 1, 2, 3], { frameDuration: 0.1 }),
+    })
+
+    const scene = new Scene()
+    const first = scene.add(new Spinner(0, 0))
+    const second = scene.add(new Spinner(100, 0))
+
+    expect(first.animation).not.toBe(second.animation)
+
+    // Com animação compartilhada, um passo da cena a avançaria duas vezes.
+    scene.update(0.1)
+    expect(first.animation?.frame).toBe(1)
+    expect(second.animation?.frame).toBe(1)
+  })
+
+  test('o sprite continua compartilhado, para a imagem carregar uma vez só', () => {
+    const sprite = new Sprite('/nao-existe.png', { frameWidth: 8, frameHeight: 8 })
+    const Rock = defineEntity({ hitbox: box(8, 8), sprite })
+
+    expect(new Rock().sprite).toBe(new Rock().sprite)
   })
 
   test('o gancho enxerga a própria instância no this', () => {

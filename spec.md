@@ -34,7 +34,7 @@ estado de interface e **Tailwind** para estilo.
 
 ### 3.1 Camadas
 
-Editor (React/Next, `app/`), ponte (Zustand, `app/state/`), engine (TS puro, `engine/`). Blocos
+Editor (React/Next, `app/`), ponte (`app/state/`), engine (TS puro, `engine/`). Blocos
 (`blocks/`) geram TS que usa só a API pública. A casca Electron (`electron/`) fornece janela,
 disco e IPC; o app roda no navegador sem ela.
 
@@ -53,10 +53,10 @@ Duas formas de ligar HTML ao jogo, ambas na Fase 1:
 Nunca a cada frame.
 
 ```tsx
-import { useGame } from 'stelty-engine/react'
+import { useGame } from '@/app/state'
 
 export function Hud() {
-  const health = useGame((game) => game.player.health)
+  const health = useGame((game: MyGame) => game.player.health)
   return <div className="hud">Vida: {health}</div>
 }
 ```
@@ -65,7 +65,7 @@ export function Hud() {
 calcular coordenada.
 
 ```tsx
-import { Anchored } from 'stelty-engine/react'
+import { Anchored } from '@/app/state'
 
 <Anchored to={npc} offsetY={-24}>
   <div className="balao">Ei, você aí!</div>
@@ -173,12 +173,26 @@ for (const target of scene.overlapping(bomb)) {
 | `Entity` | classe base com `update`, `onCollide`, `onDestroy` | `types.ts` e `Player.ts` |
 | `TileMap` | grade de tiles, resposta de parede, desenho | extraído de `World.ts` |
 | `Sprite` / `Animation` | folha de sprites, quadros, tempo por quadro | novo |
-| `Audio` | tocar efeito, tocar música em laço, volume, parar | novo |
+| `Sound` | tocar efeito, tocar música em laço, volume, parar | novo |
 | `settings` | números ajustáveis | `settings.ts` |
 | `types` | tipos compartilhados | `types.ts` |
 
 `engine/index.ts` é a única API pública, e cada símbolo exportado leva JSDoc de uma linha em
 pt-BR. O que é do jogo stealth, como guarda, nível de alerta e visão, não entra na engine.
+
+Três decisões que a implementação fechou, todas em 2026-09-09:
+
+- **`Sound`, não `Audio`.** `Audio` já é um nome do navegador, e `new Audio(url)` é idiom comum.
+  Uma classe da engine com esse nome sombrearia o global no arquivo de quem a importa. `Animation`
+  fica como está: colide com um nome do navegador também, mas quase ninguém usa aquele.
+- **Campo com `clone()` é copiado por entidade.** Em `defineEntity`, array e objeto literal já
+  eram copiados. `Animation` ganhou `clone()` e entra na mesma regra, porque animação
+  compartilhada avançaria uma vez por entidade que a usa. `Sprite` continua compartilhado de
+  propósito, para a imagem carregar uma vez só.
+- **A ponte React mora em `app/state/`.** `engine/` não pode importar React, então `useGame`,
+  `useGameInstance`, `Anchored` e `GameCanvas` ficam na camada que o CLAUDE.md já designa como a
+  ponte. Não usam Zustand: `useSyncExternalStore` sobre o `subscribe` do próprio jogo resolve, e
+  já compara o valor antes de re-renderizar.
 
 #### O que ficou deliberadamente de fora da Fase 1
 
@@ -248,7 +262,9 @@ As oito primeiras foram fechadas em 2026-09-09 e viraram §3.2 e §3.3. Restam:
 2. Canais IPC (§3.4, Fase 2)
 3. Forma do projeto do usuário em disco, schema e serialização (§4, Fase 2)
 4. Execução do TS do usuário no editor (§5, Fase 2)
-5. Confirmar ou substituir Zustand e Tailwind, herdados do protótipo (§2, Fase 2)
+5. Confirmar ou substituir Zustand e Tailwind, herdados do protótipo (§2, Fase 2). A Fase 1
+   mostrou que a ponte React não precisa de Zustand; a dependência segue no `package.json` sem
+   uso, e a decisão de tirar ou manter é da Fase 2
 6. Alternância entre blocos e TS: uma via ou duas (§6, Fase 3)
 7. Conjunto inicial de blocos (§6, Fase 3)
 8. Export estático do Next e assinatura do executável (§7, Fase 4)

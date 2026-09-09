@@ -14,9 +14,27 @@ export interface EntityConfig {
 
 const HOOKS = ['update', 'onCollide', 'onDestroy'] as const
 
-/** Objeto ou array literal é copiado por instância; o resto é compartilhado. */
+/** Algo que sabe se copiar, como a Animation, para cada entidade ter o seu. */
+interface Cloneable {
+  clone(): unknown
+}
+
+function isCloneable(value: unknown): value is Cloneable {
+  return (
+    value !== null &&
+    typeof value === 'object' &&
+    typeof (value as Cloneable).clone === 'function'
+  )
+}
+
+/**
+ * Array, objeto literal e qualquer coisa com clone() viram cópia por instância.
+ * O resto é compartilhado de propósito: um Sprite compartilhado carrega a imagem
+ * uma vez só, e é isso que se quer.
+ */
 function copyField(value: unknown): unknown {
   if (Array.isArray(value)) return [...value]
+  if (isCloneable(value)) return value.clone()
 
   const isPlainObject =
     value !== null &&
