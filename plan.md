@@ -18,32 +18,43 @@ erro do compilador diante de um erro de tipo proposital.
 
 ## Fase 1 — Núcleo da engine
 
-**Decisões a fechar antes:** pendências 1 a 8 da [spec.md §8](spec.md#8-índice-de-pendências).
-Sem elas, o desenho da API seria inventado.
+**Decisões:** fechadas em 2026-09-09. A API está desenhada em
+[spec.md §3.2 e §3.3](spec.md#33-engine--api-pública-e-módulos-da-fase-1-decidido-em-2026-09-09).
+Nenhuma pendência restante trava esta fase.
 
-Tarefas:
+Tarefas, na ordem em que se sustentam:
 1. Extrair `GameLoop`, `Input`, `Collision`, `Renderer`, `settings` e `types` do protótipo para
    `engine/`, removendo o que é do jogo stealth e normalizando ao estilo do repositório.
-2. Generalizar cena e entidade conforme a decisão tomada na pendência 3.
-3. Definir `engine/index.ts` com JSDoc de uma linha em cada símbolo exportado, e preencher o
+2. Generalizar `World` em `Scene`, com lista de entidades, remoção entre passos e buscas, e
+   extrair a grade de tiles para `TileMap`.
+3. Criar a classe base `Entity` com `update`, `onCollide` e `onDestroy`, e `defineEntity`
+   montando uma classe equivalente por baixo dos panos.
+4. Ampliar a colisão para círculo, mantendo o movimento eixo a eixo que faz deslizar na parede.
+5. Acrescentar `Sprite` e `Animation`, e generalizar o `Renderer`, que hoje conhece parede e
+   jogador por nome.
+6. Acrescentar `Audio` mínimo: efeito, música em laço, volume e parar.
+7. Implementar a camada React: hook seletor `useGame` e componente `Anchored`.
+8. Definir `engine/index.ts` com JSDoc de uma linha em cada símbolo exportado, e preencher o
    glossário PT para EN com os termos que surgirem.
-4. Implementar a camada de sobreposição HTML sobre o canvas, conforme a pendência 1.
-5. Testes Vitest em `Collision`, parar na parede, deslizar na diagonal, caixas separadas, mais um
-   teste de determinismo do passo fixo.
-6. Primeiros textos de `docs/fundamentos/` e `docs/usando/`.
+9. Testes Vitest em `Collision`, parar na parede, deslizar na diagonal, retângulos separados,
+   círculo contra retângulo, mais um teste de determinismo do passo fixo.
+10. Primeiros textos de `docs/fundamentos/` e `docs/usando/`.
 
-**Entregável:** um jogo mínimo roda no Electron importando apenas de `engine/index.ts`, com HUD
-em HTML sobre o canvas; `npm run check` verde; `stelty-engine-reviewer` sem achado bloqueante.
+**Entregável:** um jogo mínimo roda no Electron importando apenas de `engine/index.ts`, com
+sprite animado, som, HUD em HTML e um elemento ancorado a uma entidade. `npm run check` verde e
+`stelty-engine-reviewer` sem achado bloqueante.
 
 **A decidir junto:** se esse jogo mínimo vira uma pasta `examples/` versionada, ou fica só como
 validação manual.
 
 ## Fase 2 — Editor
 
-**Decisões a fechar antes:** pendências 9, 10 e 11, e a revisão de Zustand e Tailwind
-(pendência 15).
+**Decisões a fechar antes:** pendências 1 a 5 da [spec.md §8](spec.md#8-índice-de-pendências),
+ou seja, câmera, canais IPC, formato do projeto em disco, execução do TS do usuário, e a revisão
+de Zustand e Tailwind.
 
 Tarefas:
+0. Câmera, adiada da Fase 1. A API do `Anchored` já foi desenhada para absorvê-la sem mudar.
 1. Telas do editor: visão de cena, inspetor, painel de assets, console.
 2. Forma do projeto do usuário em disco, conforme decidido.
 3. IPC Electron para abrir e salvar projeto e ler assets.
@@ -55,7 +66,7 @@ rodar dentro do editor.
 
 ## Fase 3 — Blocos
 
-**Decisões a fechar antes:** pendências 12 e 13.
+**Decisões a fechar antes:** pendências 6 e 7.
 
 Tarefas:
 1. Blockly integrado ao editor, em `blocks/`.
@@ -68,7 +79,7 @@ Tarefas:
 
 ## Fase 4 — Exportação
 
-**Decisões a fechar antes:** pendência 14.
+**Decisões a fechar antes:** pendência 8.
 
 Tarefas:
 1. Build do jogo carregado localmente pelo Electron empacotado, sem depender de servidor.

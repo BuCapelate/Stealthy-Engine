@@ -18,7 +18,7 @@ sem a engine instalada.
 | Forma do produto | Um app Electron único: editor e runtime no mesmo repositório |
 | Origem do código | Extrair e generalizar `../SteltyProject/app/game/` |
 | Público | Quem já programa um pouco. TS + HTML é o modo principal; blocos são alternativa |
-| Papel do HTML | Ver §3.2. Canvas 2D desenha o mundo; HUD, menus e telas são HTML sobre ele |
+| Papel do HTML | Ver §3.2 |
 | Entrega do jogo | Desktop. Exportação web fora do MVP |
 | Repositório | Um app Next único com pastas por camada. Sem monorepo |
 | Render | Canvas 2D puro. Sem PixiJS nem WebGL |
@@ -41,46 +41,158 @@ disco e IPC; o app roda no navegador sem ela.
 Regra central: o estado do jogo vive nas classes da engine, fora do React. A engine publica no
 store só quando algo mudou, e o React nunca lê a engine dentro do frame.
 
-### 3.2 Papel do HTML (Decidido, 2026-09-09)
+### 3.2 Papel do HTML (Decidido em 2026-09-09)
 
 A experiência-alvo é a de um projeto Next. O Canvas 2D desenha o mundo do jogo: cenário,
 entidades, sprites. HUD, menus, diálogos, inventário e telas de início e fim são HTML e CSS
-posicionados por cima do canvas, escritos pelo usuário como escreveria um componente.
+escritos pelo usuário como componentes React comuns.
 
-A engine oferece a camada de sobreposição e o vínculo entre o estado do jogo e o DOM. O que não
-está decidido é a **forma** desse vínculo.
+Duas formas de ligar HTML ao jogo, ambas na Fase 1:
 
-**Pendente:** como o usuário declara a sobreposição (componente React? template HTML? elemento
-ancorado a uma entidade?); como o estado do jogo chega ao DOM sem re-render por frame; se
-elementos HTML podem ser posicionados em coordenadas de mundo, acompanhando a câmera.
+**HUD em tela.** Um hook seletor lê estado do jogo e só re-renderiza quando aquele valor muda.
+Nunca a cada frame.
 
-### 3.3 Engine — módulos (Fase 1)
+```tsx
+import { useGame } from 'stelty-engine/react'
 
-**Decidido:** os módulos abaixo existem porque há arquivo correspondente em
-`../SteltyProject/app/game/` para extrair e generalizar.
+export function Hud() {
+  const health = useGame((game) => game.player.health)
+  return <div className="hud">Vida: {health}</div>
+}
+```
 
-| Módulo | Responsabilidade | Origem real |
+**Elemento ancorado a uma entidade.** Segue a posição da entidade sozinho, sem o usuário
+calcular coordenada.
+
+```tsx
+import { Anchored } from 'stelty-engine/react'
+
+<Anchored to={npc} offsetY={-24}>
+  <div className="balao">Ei, você aí!</div>
+</Anchored>
+```
+
+Como a Fase 1 não tem câmera (§3.3), o ancorado converte posição de mundo para posição de tela
+diretamente. Quando a câmera entrar, essa conversão passa a considerá-la, sem mudar a API.
+
+### 3.3 Engine — API pública e módulos da Fase 1 (Decidido em 2026-09-09)
+
+#### Declarar uma entidade: duas formas, uma classe
+
+Ambas produzem uma classe. `defineEntity` monta uma classe por baixo dos panos, para que
+`new Player(...)` e `other instanceof Bullet` funcionem igual nos dois casos. Existe um só
+modelo mental; a forma de função é apenas menos cerimônia.
+
+```ts
+import { Entity, defineEntity, box, circle } from 'stelty-engine'
+
+export class Player extends Entity {
+  hitbox = box(10, 6)
+  speed = 80
+
+  update(step: number) {
+    const dirX = this.input.axis('left', 'right')
+    const dirY = this.input.axis('up', 'down')
+    this.move(dirX * this.speed * step, dirY * this.speed * step)
+  }
+}
+
+export const Coin = defineEntity({
+  hitbox: box(8, 8),
+  update() {},
+})
+```
+
+#### Ganchos da entidade
+
+Três, e só três: `update(step)`, `onCollide(other)` e `onDestroy()`. A criação fica no
+construtor, que a linguagem já oferece.
+
+`destroy()` marca a entidade como morta. A cena remove entre passos, nunca no meio do laço.
+Essa regra vem do protótipo e evita o bug clássico de mexer no array durante a iteração.
+
+```ts
+export class Enemy extends Entity {
+  hitbox = box(10, 6)
+  health = 30
+
+  update(step: number) {
+    this.move(-20 * step, 0)
+  }
+
+  onCollide(other: Entity) {
+    if (other instanceof Bullet) {
+      this.health -= 10
+      if (this.health <= 0) this.destroy()
+    }
+  }
+
+  onDestroy() {
+    this.scene.add(new Explosion(this.x, this.y))
+  }
+}
+```
+
+#### Cena e mapa: separados
+
+A cena guarda uma lista de entidades e nada mais. Mapa de tiles é um objeto que se adiciona à
+cena como qualquer outra coisa, então jogo sem tiles não carrega o conceito.
+
+```ts
+const scene = new Scene()
+
+scene.add(new TileMap(mapa, { tileSize: 16 }))
+scene.add(new Player(160, 120))
+```
+
+A colisão continua sem conhecer nem a cena nem o mapa: a cena pergunta ao `TileMap` se um tile é
+parede e passa a resposta adiante, como o protótipo já faz com `isWall`.
+
+#### Colisão: retângulo e círculo
+
+`box(width, height)` e `circle(radius)`, com deslocamento opcional em relação à posição da
+entidade. A engine resolve retângulo contra retângulo, círculo contra círculo e retângulo contra
+círculo. Movimento contra parede resolve um eixo por vez, que é o que faz deslizar em vez de
+grudar.
+
+```ts
+for (const target of scene.overlapping(bomb)) {
+  target.damage(50)
+}
+```
+
+#### Módulos da Fase 1
+
+| Módulo | Responsabilidade | Origem |
 |---|---|---|
 | `GameLoop` | passo fixo; quando atualiza, quando desenha; pausa ao perder foco | `GameLoop.ts` |
 | `Input` | teclado e mouse viram ações nomeadas | `Controls.ts` |
-| `Collision` | AABB e movimento resolvendo um eixo por vez; funções puras | `Collision.ts` |
-| `Renderer` | pinta no Canvas 2D; só lê | `Renderer.ts` |
+| `Collision` | retângulo e círculo; movimento eixo a eixo; funções puras | `Collision.ts`, ampliado |
+| `Renderer` | pinta no Canvas 2D; só lê | `Renderer.ts`, generalizado |
+| `Scene` | lista de entidades, remoção entre passos, buscas | `World.ts`, generalizado |
+| `Entity` | classe base com `update`, `onCollide`, `onDestroy` | `types.ts` e `Player.ts` |
+| `TileMap` | grade de tiles, resposta de parede, desenho | extraído de `World.ts` |
+| `Sprite` / `Animation` | folha de sprites, quadros, tempo por quadro | novo |
+| `Audio` | tocar efeito, tocar música em laço, volume, parar | novo |
 | `settings` | números ajustáveis | `settings.ts` |
 | `types` | tipos compartilhados | `types.ts` |
 
-`engine/index.ts` é a única API pública. O que é do jogo stealth, como guarda, nível de alerta e
-visão, não entra na engine.
+`engine/index.ts` é a única API pública, e cada símbolo exportado leva JSDoc de uma linha em
+pt-BR. O que é do jogo stealth, como guarda, nível de alerta e visão, não entra na engine.
 
-**Pendente:**
-- Forma da API pública: classes que o usuário estende, funções e composição, ou os dois.
-- Como o container de cena e a entidade se chamam e se dividem. No protótipo, `World` e `Player`
-  são específicos e `Entity` é só uma interface de dados, não uma classe com comportamento.
-- Ciclo de vida da entidade visível ao usuário e como o script dele se liga a ela.
-- Se `Camera` e `Sprite`/`Animation` entram na Fase 1. Hoje são tutoriais do protótipo em
-  `tutorialGeral/adicionando/`, não código existente.
-- Se há sistema de eventos entre entidades, e qual forma.
-- Se áudio básico entra na Fase 1.
-- Que colisão a engine oferece além de AABB.
+#### O que ficou deliberadamente de fora da Fase 1
+
+- **Câmera.** O mundo da Fase 1 cabe numa tela. Entra na Fase 2, junto do editor, e a API do
+  elemento ancorado já foi desenhada para absorvê-la sem mudar.
+- **Sistema de eventos.** Entidades se falam por referência direta e por busca na cena; o
+  `onCollide` cobre o caso mais comum, e o React lê estado pelo hook seletor. Som de evento
+  pontual é tocado direto, chamando o áudio dentro do `onCollide`. Revisitar apenas se a
+  ausência doer de verdade, nunca por completude.
+- **Física.** Sem Box2D, Rapier ou equivalente, conforme o fora de escopo do CLAUDE.md.
+- **Lançar raio contra o mapa.** Linha de visão e mira precisam disso, mas é o item mais caro da
+  colisão. Entra quando houver comportamento de IA pedindo.
+- **ECS e agrupamento de objetos.** A página de entidades do protótipo é explícita: não começar
+  por aí, não fazer antes de precisar.
 
 ### 3.4 Electron
 
@@ -130,21 +242,16 @@ implica perder rotas de API e renderização no servidor; se o executável será
 
 ## 8. Índice de pendências
 
-1. Forma do vínculo entre estado do jogo e HTML sobreposto (§3.2)
-2. Forma da API pública da engine (§3.3)
-3. Nome e divisão do container de cena e da entidade (§3.3)
-4. Ciclo de vida da entidade e ligação com o script do usuário (§3.3)
-5. `Camera` e `Sprite`/`Animation` entram na Fase 1? (§3.3)
-6. Eventos entre entidades (§3.3)
-7. Áudio na Fase 1? (§3.3)
-8. Colisão além de AABB (§3.3)
-9. Canais IPC (§3.4)
-10. Forma do projeto do usuário em disco, schema e serialização (§4)
-11. Execução do TS do usuário no editor (§5)
-12. Alternância entre blocos e TS: uma via ou duas (§6)
-13. Conjunto inicial de blocos (§6)
-14. Export estático do Next e assinatura do executável (§7)
-15. Confirmar ou substituir Zustand e Tailwind, herdados do protótipo (§2)
+As oito primeiras foram fechadas em 2026-09-09 e viraram §3.2 e §3.3. Restam:
 
-Cada pendência é fechada por decisão explícita do dono do projeto e registrada em
-[memory.md](memory.md) com data.
+1. Câmera: desenho da API e conversão de coordenadas (Fase 2)
+2. Canais IPC (§3.4, Fase 2)
+3. Forma do projeto do usuário em disco, schema e serialização (§4, Fase 2)
+4. Execução do TS do usuário no editor (§5, Fase 2)
+5. Confirmar ou substituir Zustand e Tailwind, herdados do protótipo (§2, Fase 2)
+6. Alternância entre blocos e TS: uma via ou duas (§6, Fase 3)
+7. Conjunto inicial de blocos (§6, Fase 3)
+8. Export estático do Next e assinatura do executável (§7, Fase 4)
+
+Nenhuma delas trava a Fase 1. Cada pendência é fechada por decisão explícita do dono do projeto
+e registrada em [memory.md](memory.md) com data.

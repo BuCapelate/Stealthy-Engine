@@ -7,8 +7,10 @@
 
 - **Fase 0 concluída:** scaffold e harness. Nenhuma linha de engine ainda; `engine/index.ts`
   está vazio de propósito.
-- **Próximo:** Fase 1. Antes de escrever engine, fechar as pendências 1 a 8 da
-  [spec.md §8](spec.md#8-índice-de-pendências).
+- **API da engine decidida.** As pendências que travavam a Fase 1 foram fechadas em 2026-09-09.
+  O desenho está em [spec.md §3.2 e §3.3](spec.md).
+- **Próximo:** implementar a Fase 1, seguindo as 10 tarefas de [plan.md](plan.md). Nenhuma
+  pendência restante trava essa fase.
 
 ## Como rodar
 
@@ -53,6 +55,20 @@ Entrevista de harness com o Claude Code, **2026-09-09**:
 | 23 | Agent revisor herda o modelo da sessão, sem `model` fixo no frontmatter |
 | 24 | Exportação: electron-builder, instalador por usuário sem administrador, jogo autossuficiente com runtime junto, save ao lado do executável |
 
+Fechamento das pendências 1 a 8, também em **2026-09-09**, com o código do protótipo lido antes
+de decidir. O desenho resultante está em [spec.md §3.2 e §3.3](spec.md):
+
+| # | Decisão |
+|---|---|
+| 25 | HTML se liga ao jogo de duas formas: hook seletor `useGame` para HUD, e `Anchored` para elemento que segue uma entidade |
+| 26 | Entidade se declara por classe que estende `Entity` **ou** por `defineEntity`. As duas produzem uma classe, para `instanceof` funcionar nas duas e existir um só modelo mental |
+| 27 | Cena guarda só entidades. `TileMap` é um objeto adicionado à cena, então jogo sem tiles não carrega o conceito |
+| 28 | Ganchos da entidade: `update`, `onCollide`, `onDestroy`. Criação no construtor; `destroy()` marca e a cena remove entre passos |
+| 29 | Sprites entram na Fase 1. Câmera fica para a Fase 2 |
+| 30 | Sem sistema de eventos. Referência direta, busca na cena e `onCollide` bastam; revisitar só se doer |
+| 31 | Áudio mínimo entra na Fase 1: efeito, música em laço, volume, parar |
+| 32 | Colisão entende retângulo e círculo. Lançar raio contra o mapa fica para quando houver IA pedindo |
+
 ## Notas técnicas a não esquecer
 
 - **ESLint 9, não 10.** O `npm install` marca a 9 como deprecated, mas a 10 quebra o
@@ -74,11 +90,14 @@ Entrevista de harness com o Claude Code, **2026-09-09**:
 
 ## Pendências
 
-Índice completo em [spec.md §8](spec.md#8-índice-de-pendências). As que travam a Fase 1 são as
-de número 1 a 8.
+Índice em [spec.md §8](spec.md#8-índice-de-pendências). Restam 8, todas de Fase 2 ou depois.
+Nenhuma trava a Fase 1.
 
 ## Histórico
 
 - **2026-09-09** — Harness desenhado por entrevista, revisado por banca independente
   (fidelidade ao projeto e segurança/custo), corrigido, scaffold escrito e validado, `git init`
   e primeiro commit.
+- **2026-09-09** — Pendências 1 a 8 fechadas, com o código do protótipo lido antes de decidir.
+  A API da engine passou a existir no papel: entidade, cena, colisão, ganchos e ponte com o
+  React. Fase 1 liberada.
