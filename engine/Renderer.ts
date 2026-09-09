@@ -1,0 +1,109 @@
+import { boundsInto } from './Collision'
+import { TileMap } from './TileMap'
+import { DEBUG_COLOR, DEFAULT_BACKGROUND, DEFAULT_HEIGHT, DEFAULT_WIDTH } from './settings'
+
+import type { Entity } from './Entity'
+import type { Scene } from './Scene'
+import type { Box } from './types'
+
+/** Opções de desenho. */
+export interface RendererOptions {
+  width?: number
+  height?: number
+  background?: string
+}
+
+/** Só lê a cena e a pinta. Nunca muda nada. */
+export class Renderer {
+  /** Largura interna, em pixels de mundo. */
+  readonly width: number
+
+  /** Altura interna, em pixels de mundo. */
+  readonly height: number
+
+  /** Cor de fundo pintada antes de tudo. Vazio deixa o canvas transparente. */
+  background: string
+
+  /** Liga o contorno das caixas de colisão. */
+  showDebug = false
+
+  private ctx: CanvasRenderingContext2D
+  private scratch: Box = { x: 0, y: 0, width: 0, height: 0 }
+
+  constructor(ctx: CanvasRenderingContext2D, options: RendererOptions = {}) {
+    this.ctx = ctx
+    this.width = options.width ?? DEFAULT_WIDTH
+    this.height = options.height ?? DEFAULT_HEIGHT
+    this.background = options.background ?? DEFAULT_BACKGROUND
+    ctx.imageSmoothingEnabled = false
+  }
+
+  /** Pinta a cena inteira, na ordem em que as entidades foram adicionadas. */
+  draw(scene: Scene): void {
+    const { ctx } = this
+
+    ctx.clearRect(0, 0, this.width, this.height)
+    if (this.background !== '') {
+      ctx.fillStyle = this.background
+      ctx.fillRect(0, 0, this.width, this.height)
+    }
+
+    const list = scene.entities
+    for (let i = 0; i < list.length; i++) {
+      const entity = list[i]
+      if (!entity.alive) continue
+      if (entity instanceof TileMap) this.drawTiles(entity)
+      else this.drawEntity(entity)
+    }
+
+    if (this.showDebug) this.drawDebug(scene)
+  }
+
+  private drawTiles(map: TileMap): void {
+    const { ctx } = this
+    const size = map.tileSize
+
+    for (let row = 0; row < map.rows; row++) {
+      for (let col = 0; col < map.cols; col++) {
+        const value = map.tiles[row * map.cols + col]
+        if (value === 0) continue
+        ctx.fillStyle = map.colors[value - 1] ?? map.colors[0]
+        ctx.fillRect(col * size, row * size, size, size)
+      }
+    }
+  }
+
+  private drawEntity(entity: Entity): void {
+    const { ctx } = this
+    const shape = entity.hitbox
+    ctx.fillStyle = entity.color
+
+    if (shape.kind === 'circle') {
+      ctx.beginPath()
+      ctx.arc(entity.x + shape.offsetX, entity.y + shape.offsetY, shape.radius, 0, Math.PI * 2)
+      ctx.fill()
+      return
+    }
+
+    ctx.fillRect(
+      Math.floor(entity.x + shape.offsetX),
+      Math.floor(entity.y + shape.offsetY),
+      shape.width,
+      shape.height,
+    )
+  }
+
+  private drawDebug(scene: Scene): void {
+    const { ctx } = this
+    ctx.strokeStyle = DEBUG_COLOR
+
+    const list = scene.entities
+    for (let i = 0; i < list.length; i++) {
+      const entity = list[i]
+      if (!entity.collidable || !entity.alive) continue
+
+      const rect = boundsInto(entity, this.scratch)
+      ctx.strokeRect(Math.floor(rect.x) + 0.5, Math.floor(rect.y) + 0.5, rect.width, rect.height)
+    }
+  }
+}

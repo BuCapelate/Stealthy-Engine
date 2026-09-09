@@ -1,0 +1,103 @@
+import { describe, expect, test } from 'vitest'
+
+import { boxCircleOverlap, bounds, circlesOverlap, moveAndCollide, overlaps } from './Collision'
+import { box, circle } from './shapes'
+
+const TILE = 16
+
+/** Só a coluna 2 é parede, para dar no que esbarrar. */
+const wallAtColumnTwo = (tileX: number) => tileX === 2
+
+const walker = () => ({ x: 24, y: 24, hitbox: box(10, 6, -5, -3) })
+
+describe('moveAndCollide', () => {
+  test('para antes da parede', () => {
+    const entity = walker()
+    moveAndCollide(entity, 100, 0, wallAtColumnTwo, TILE)
+    const rect = bounds(entity)
+    expect(rect.x + rect.width).toBeLessThanOrEqual(2 * TILE)
+  })
+
+  test('desliza na diagonal em vez de grudar', () => {
+    const entity = walker()
+    const yBefore = entity.y
+    moveAndCollide(entity, 100, 10, wallAtColumnTwo, TILE)
+    expect(entity.y).toBeGreaterThan(yBefore)
+  })
+
+  test('anda livre quando não há parede no caminho', () => {
+    const entity = walker()
+    moveAndCollide(entity, 4, 0, () => false, TILE)
+    expect(entity.x).toBe(28)
+  })
+
+  test('círculo também é barrado pela parede', () => {
+    const entity = { x: 24, y: 24, hitbox: circle(5) }
+    moveAndCollide(entity, 100, 0, wallAtColumnTwo, TILE)
+    const rect = bounds(entity)
+    expect(rect.x + rect.width).toBeLessThanOrEqual(2 * TILE)
+  })
+
+  test('salto grande não atravessa uma parede fina', () => {
+    const entity = walker()
+    moveAndCollide(entity, 500, 0, wallAtColumnTwo, TILE)
+    expect(bounds(entity).x + bounds(entity).width).toBeLessThanOrEqual(2 * TILE)
+  })
+
+  test('fatiar o movimento não muda o resultado em campo aberto', () => {
+    const slow = walker()
+    const fast = walker()
+    moveAndCollide(slow, 4, 3, () => false, TILE)
+    moveAndCollide(fast, 40, 30, () => false, TILE)
+    expect(slow.x).toBeCloseTo(28)
+    expect(fast.x).toBeCloseTo(64)
+    expect(fast.y).toBeCloseTo(54)
+  })
+})
+
+describe('overlaps', () => {
+  test('retângulos separados não se tocam', () => {
+    const a = { x: 0, y: 0, hitbox: box(10, 10, 0, 0) }
+    const b = { x: 20, y: 0, hitbox: box(10, 10, 0, 0) }
+    expect(overlaps(a, b)).toBe(false)
+  })
+
+  test('retângulos sobrepostos se tocam', () => {
+    const a = { x: 0, y: 0, hitbox: box(10, 10, 0, 0) }
+    const b = { x: 5, y: 5, hitbox: box(10, 10, 0, 0) }
+    expect(overlaps(a, b)).toBe(true)
+  })
+
+  test('círculos se tocam pela distância entre centros', () => {
+    const a = { x: 0, y: 0, hitbox: circle(5) }
+    const near = { x: 9, y: 0, hitbox: circle(5) }
+    const far = { x: 11, y: 0, hitbox: circle(5) }
+    expect(overlaps(a, near)).toBe(true)
+    expect(overlaps(a, far)).toBe(false)
+  })
+
+  test('o canto do retângulo não engana o círculo', () => {
+    const rect = { x: 0, y: 0, hitbox: box(10, 10, 0, 0) }
+    const diagonal = { x: 13, y: 13, hitbox: circle(4) }
+    expect(overlaps(rect, diagonal)).toBe(false)
+    expect(overlaps(diagonal, rect)).toBe(false)
+  })
+
+  test('círculo e retângulo se tocam de frente', () => {
+    const rect = { x: 0, y: 0, hitbox: box(10, 10, 0, 0) }
+    const beside = { x: 13, y: 5, hitbox: circle(4) }
+    expect(overlaps(rect, beside)).toBe(true)
+  })
+})
+
+describe('boxCircleOverlap', () => {
+  test('centro dentro da caixa sempre conta', () => {
+    expect(boxCircleOverlap({ x: 0, y: 0, width: 10, height: 10 }, 5, 5, 1)).toBe(true)
+  })
+})
+
+describe('circlesOverlap', () => {
+  test('encostar exatamente não conta como sobreposição', () => {
+    expect(circlesOverlap(0, 0, 5, 10, 0, 5)).toBe(false)
+  })
+})

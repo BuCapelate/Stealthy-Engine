@@ -1,0 +1,94 @@
+import { moveAndCollide, overlaps } from './Collision'
+import { box } from './shapes'
+import { DEFAULT_ENTITY_COLOR, DEFAULT_HITBOX_SIZE } from './settings'
+
+import type { Collidable, InputState, Shape } from './types'
+
+/** Construtor de entidade, usado para buscar por tipo na cena. */
+export type EntityClass<T extends Entity = Entity> = abstract new (...args: never[]) => T
+
+/**
+ * O que a entidade enxerga da cena. Existe para a entidade depender de um contrato
+ * e não da classe Scene, mantendo as setas de import apontando para dentro.
+ */
+export interface EntityScene {
+  /** Tamanho do tile em pixels, usado pela colisão com o mapa. */
+  readonly tileSize: number
+  /** A entrada do jogo neste momento. */
+  readonly input: InputState
+  /** Coloca uma entidade na cena. */
+  add<T extends Entity>(entity: T): T
+  /** Tira uma entidade da cena sem disparar onDestroy. */
+  remove(entity: Entity): void
+  /** Todas as entidades vivas de um tipo. */
+  find<T extends Entity>(type: EntityClass<T>): T[]
+  /** Todas as entidades que encostam nesta, exceto ela mesma. */
+  overlapping(entity: Entity): Entity[]
+  /** Responde se um tile do mapa bloqueia movimento. */
+  isSolid(tileX: number, tileY: number): boolean
+}
+
+/**
+ * Qualquer coisa que existe na cena. Estenda para dar comportamento próprio,
+ * sobrescrevendo update, onCollide e onDestroy.
+ */
+export class Entity implements Collidable {
+  /** Posição horizontal em pixels de mundo. */
+  x: number
+
+  /** Posição vertical em pixels de mundo. */
+  y: number
+
+  /** Forma de colisão. Use box() ou circle(). */
+  hitbox: Shape = box(DEFAULT_HITBOX_SIZE, DEFAULT_HITBOX_SIZE)
+
+  /** Cor de preenchimento enquanto a entidade não tiver sprite. */
+  color: string = DEFAULT_ENTITY_COLOR
+
+  /** Entidades sem colisão são desenhadas, mas ignoradas na checagem de contato. */
+  collidable = true
+
+  /** Vira falso em destroy(); a cena remove entre passos, nunca durante o laço. */
+  alive = true
+
+  /** A cena que contém esta entidade. Só existe depois de scene.add(). */
+  scene!: EntityScene
+
+  constructor(x = 0, y = 0) {
+    this.x = x
+    this.y = y
+  }
+
+  /** A entrada do jogo, atalho para scene.input. */
+  get input(): InputState {
+    return this.scene.input
+  }
+
+  /** Chamado uma vez por passo fixo. O step vem em segundos. */
+  update(step: number): void {
+    void step
+  }
+
+  /** Chamado quando esta entidade encosta em outra, uma vez por passo e por par. */
+  onCollide(other: Entity): void {
+    void other
+  }
+
+  /** Chamado quando a entidade é removida por destroy(). */
+  onDestroy(): void {}
+
+  /** Move respeitando as paredes do mapa, resolvendo um eixo por vez. */
+  move(moveX: number, moveY: number): void {
+    moveAndCollide(this, moveX, moveY, this.scene.isSolid, this.scene.tileSize)
+  }
+
+  /** Esta entidade encosta naquela? */
+  overlaps(other: Collidable): boolean {
+    return overlaps(this, other)
+  }
+
+  /** Marca para remoção. A cena tira da lista entre passos e chama onDestroy. */
+  destroy(): void {
+    this.alive = false
+  }
+}
