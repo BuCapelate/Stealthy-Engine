@@ -58,6 +58,11 @@ Entrevista de harness com o Claude Code, **2026-09-09**:
 - **ESLint 9, não 10.** O `npm install` marca a 9 como deprecated, mas a 10 quebra o
   `eslint-plugin-react` embutido no `eslint-config-next` 16.3, com erro em `getFilename`.
   Testado em 2026-09-09. Subir quando o `eslint-config-next` acompanhar.
+- **Husky precisa do `.git` existindo.** O script `prepare` só instala o gancho se o repositório
+  já foi inicializado. Rodar `npm install` antes do `git init` deixa o pre-commit silenciosamente
+  desligado, e o commit passa sem gate. Aconteceu na Fase 0, em 2026-09-09, e foi corrigido com
+  `npm run prepare`. Num clone novo a ordem já é a certa, porque o `.git` vem junto. Para
+  conferir: `git config core.hooksPath` deve responder `.husky/_`.
 - **`next-env.d.ts` é gerado.** Está no `.gitignore` e só aparece depois do primeiro `npm run
   dev` ou `npm run build`. Antes disso, `tsc` acusa erro no import de CSS em `app/layout.tsx`. O
   hook de typecheck detecta a ausência e avisa em vez de acusar erro falso.
