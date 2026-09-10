@@ -8,5 +8,9 @@ coverage/
 next-env.d.ts
 .env
 .env.*
-.claude/settings.local.json
 .DS_Store
+
+# O harness do Claude Code fica só na máquina: descreve como o assistente trabalha
+# aqui, não o que a engine é. Quem lê o projeto não precisa dele.
+CLAUDE.md
+.claude/

@@ -17,8 +17,7 @@ typecheck acusa erro no import de CSS.
 
 ## Documentação
 
-- Para o Claude Code: [CLAUDE.md](CLAUDE.md)
-- Especificação técnica e pendências: [spec.md](spec.md)
-- Roteiro por fases: [plan.md](plan.md)
-- Decisões e estado: [memory.md](memory.md)
-- Para quem usa a engine, em pt-BR: [docs/INDICE.md](docs/INDICE.md)
+Para quem usa a engine, em pt-BR: [docs/INDICE.md](docs/INDICE.md).
+
+Comece por [Seu primeiro jogo](docs/usando/01-primeiro-jogo.md) e siga para
+[Comportamento com TypeScript](docs/usando/05-scripts.md), que é onde o jogo ganha vida.
