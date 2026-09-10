@@ -2,6 +2,7 @@ import { boundsInto } from './Collision'
 import { TileMap } from './TileMap'
 import { DEBUG_COLOR, DEFAULT_BACKGROUND, DEFAULT_HEIGHT, DEFAULT_WIDTH } from './settings'
 
+import type { Camera } from './Camera'
 import type { Entity } from './Entity'
 import type { Scene } from './Scene'
 import type { Box } from './types'
@@ -38,8 +39,11 @@ export class Renderer {
     ctx.imageSmoothingEnabled = false
   }
 
-  /** Pinta a cena inteira, na ordem em que as entidades foram adicionadas. */
-  draw(scene: Scene): void {
+  /**
+   * Pinta a cena inteira, na ordem em que as entidades foram adicionadas.
+   * Sem câmera, desenha em coordenadas de tela, como se ela estivesse na origem.
+   */
+  draw(scene: Scene, camera: Camera | null = null): void {
     const { ctx } = this
 
     ctx.clearRect(0, 0, this.width, this.height)
@@ -48,23 +52,38 @@ export class Renderer {
       ctx.fillRect(0, 0, this.width, this.height)
     }
 
+    const viewX = camera === null ? 0 : camera.x
+    const viewY = camera === null ? 0 : camera.y
+
+    // O fundo é pintado em coordenadas de tela; o mundo, deslocado pela câmera.
+    ctx.save()
+    ctx.translate(-viewX, -viewY)
+
     const list = scene.entities
     for (let i = 0; i < list.length; i++) {
       const entity = list[i]
       if (!entity.alive) continue
-      if (entity instanceof TileMap) this.drawTiles(entity)
+      if (entity instanceof TileMap) this.drawTiles(entity, viewX, viewY)
       else this.drawEntity(entity)
     }
 
     if (this.showDebug) this.drawDebug(scene)
+
+    ctx.restore()
   }
 
-  private drawTiles(map: TileMap): void {
+  /** Desenha só os tiles que cabem na tela: mapa grande não custa mais que mapa pequeno. */
+  private drawTiles(map: TileMap, viewX: number, viewY: number): void {
     const { ctx } = this
     const size = map.tileSize
 
-    for (let row = 0; row < map.rows; row++) {
-      for (let col = 0; col < map.cols; col++) {
+    const firstCol = Math.max(0, Math.floor(viewX / size))
+    const lastCol = Math.min(map.cols - 1, Math.floor((viewX + this.width) / size))
+    const firstRow = Math.max(0, Math.floor(viewY / size))
+    const lastRow = Math.min(map.rows - 1, Math.floor((viewY + this.height) / size))
+
+    for (let row = firstRow; row <= lastRow; row++) {
+      for (let col = firstCol; col <= lastCol; col++) {
         const value = map.tiles[row * map.cols + col]
         if (value === 0) continue
         ctx.fillStyle = map.colors[value - 1] ?? map.colors[0]

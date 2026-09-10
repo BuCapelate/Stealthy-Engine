@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "name": "Projeto de exemplo",
+  "width": 320,
+  "height": 240,
+  "scale": 3,
+  "keys": {
+    "up": ["KeyW", "ArrowUp"],
+    "down": ["KeyS", "ArrowDown"],
+    "left": ["KeyA", "ArrowLeft"],
+    "right": ["KeyD", "ArrowRight"]
+  },
+  "scenes": ["fase1"],
+  "startScene": "fase1"
+}

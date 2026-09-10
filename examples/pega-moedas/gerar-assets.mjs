@@ -1,14 +1,19 @@
-// Gera os assets placeholder do exemplo, para o repositório não depender de arte externa.
+// Gera os assets placeholder dos exemplos, para o repositório não depender de arte externa.
 // Rode com: node examples/pega-moedas/gerar-assets.mjs
-// Saída: public/exemplo/
+//
+// Escreve nos dois lugares que precisam dos mesmos arquivos:
+//   public/exemplo/                      o que o Next serve para o Pega-moedas
+//   examples/projeto-exemplo/assets/     o projeto de exemplo, aberto pelo editor
 
 import { deflateSync } from 'node:zlib'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
-const outDir = path.join(here, '..', '..', 'public', 'exemplo')
+const root = path.join(here, '..', '..')
+const outDir = path.join(root, 'public', 'exemplo')
+const mirrorDir = path.join(root, 'examples', 'projeto-exemplo', 'assets')
 
 const CRC_TABLE = new Int32Array(256)
 for (let n = 0; n < 256; n++) {
@@ -163,7 +168,15 @@ function coinSound() {
 }
 
 mkdirSync(outDir, { recursive: true })
+mkdirSync(mirrorDir, { recursive: true })
+
 heroSheet()
 coinSheet()
 coinSound()
+
+for (const name of ['heroi.png', 'moeda.png', 'moeda.wav']) {
+  copyFileSync(path.join(outDir, name), path.join(mirrorDir, name))
+}
+
 console.log(`\nGerado em ${outDir}`)
+console.log(`Copiado para ${mirrorDir}`)

@@ -29,6 +29,12 @@ export type Shape = BoxShape | CircleShape
 /** Responde "este tile é parede?", para a colisão não precisar conhecer o mapa. */
 export type IsSolidFn = (tileX: number, tileY: number) => boolean
 
+/** Qualquer coisa que a câmera consegue seguir: basta ter posição. */
+export interface CameraTarget {
+  readonly x: number
+  readonly y: number
+}
+
 /** Qualquer coisa com posição e forma, que é tudo que a colisão exige. */
 export interface Collidable {
   x: number

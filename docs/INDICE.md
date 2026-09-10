@@ -20,6 +20,7 @@ Receitas com a API pública.
 1. [Seu primeiro jogo](usando/01-primeiro-jogo.md)
 2. [Entidades](usando/02-entidades.md)
 3. [HUD em HTML](usando/03-hud-em-html.md)
+4. [Câmera](usando/04-camera.md)
 
 ## Blocos
 

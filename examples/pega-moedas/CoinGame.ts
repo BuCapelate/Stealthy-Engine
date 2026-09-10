@@ -2,7 +2,7 @@ import { Game, TileMap } from '@/engine'
 
 import { Coin } from './Coin'
 import { Player } from './Player'
-import { COIN_SPOTS, MAP, TILE_SIZE, tileCenter } from './map'
+import { COIN_SPOTS, MAP, START, TILE_SIZE, tileCenter } from './map'
 
 import type { KeyMap } from '@/engine'
 
@@ -31,7 +31,7 @@ export class CoinGame extends Game {
 
     this.scene.add(new TileMap(MAP, { tileSize: TILE_SIZE, colors: ['#2b2f3a'] }))
 
-    const [startX, startY] = tileCenter(9, 3)
+    const [startX, startY] = tileCenter(START[0], START[1])
     this.player = this.scene.add(new Player(startX, startY))
     this.player.sound = this.sound
 
@@ -39,6 +39,10 @@ export class CoinGame extends Game {
       const [x, y] = tileCenter(col, row)
       this.scene.add(new Coin(x, y))
     }
+
+    // O mapa tem quatro telas; sem isto, metade do jogo ficaria fora de vista.
+    this.camera.follow(this.player)
+    this.camera.centerOn(startX, startY)
   }
 
   /** Quantas moedas ainda estão no chão. Conta sem alocar, porque o HUD lê isto. */

@@ -31,7 +31,10 @@ export function Anchored({ to, offsetX = 0, offsetY = 0, children }: AnchoredPro
   const { game, scale } = useStage()
 
   // Já sai posicionado: calcular só no efeito mostraria o elemento no canto por um quadro.
-  const initial = transformFor((to.x + offsetX) * scale, (to.y + offsetY) * scale)
+  const initial = transformFor(
+    (to.x + offsetX - game.camera.x) * scale,
+    (to.y + offsetY - game.camera.y) * scale,
+  )
 
   useEffect(() => {
     let lastX = Number.NaN
@@ -42,8 +45,9 @@ export function Anchored({ to, offsetX = 0, offsetY = 0, children }: AnchoredPro
       const element = ref.current
       if (element === null) return
 
-      const x = (to.x + offsetX) * scale
-      const y = (to.y + offsetY) * scale
+      // Descontar a câmera aqui é o que mantém a API igual em jogo de uma tela e de mapa grande.
+      const x = (to.x + offsetX - game.camera.x) * scale
+      const y = (to.y + offsetY - game.camera.y) * scale
       if (x === lastX && y === lastY) return
 
       lastX = x

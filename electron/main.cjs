@@ -1,16 +1,28 @@
 const path = require('node:path')
-const { app, BrowserWindow, shell } = require('electron')
+const { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } = require('electron')
+
+const projectAccess = require('./project-access.cjs')
 
 const isDev = !app.isPackaged
 const DEV_URL_FALLBACK = 'http://127.0.0.1:3000'
 const SAFE_EXTERNAL_PROTOCOLS = new Set(['http:', 'https:', 'mailto:'])
+const ASSET_SCHEME = 'stelty-asset'
 
 const appUrl = resolveAppUrl()
+let mainWindow = null
 
 if (isDev) {
   app.setPath('userData', path.join(__dirname, '..', '.electron-user-data'))
 }
 app.commandLine.appendSwitch('disable-gpu-shader-disk-cache')
+
+// Precisa acontecer antes do app ficar pronto, senao o esquema nao vale como origem.
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: ASSET_SCHEME,
+    privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true },
+  },
+])
 
 function resolveAppUrl() {
   if (!isDev) {
@@ -36,8 +48,53 @@ function resolveAppUrl() {
   return DEV_URL_FALLBACK
 }
 
+/** So a janela do editor fala com o disco. Qualquer outro remetente e recusado. */
+function fromMainWindow(event) {
+  return mainWindow !== null && event.sender === mainWindow.webContents
+}
+
+function handleProject(channel, run) {
+  ipcMain.handle(channel, async (event, ...args) => {
+    if (!fromMainWindow(event)) {
+      throw new Error('Pedido veio de uma janela que nao e o editor.')
+    }
+    return run(...args)
+  })
+}
+
+function registerProjectChannels() {
+  handleProject('project:pick', async () => {
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: 'Abrir projeto',
+      properties: ['openDirectory'],
+    })
+    if (result.canceled || result.filePaths.length === 0) return null
+    return projectAccess.openRoot(result.filePaths[0])
+  })
+
+  handleProject('project:root', () => projectAccess.currentRoot())
+  handleProject('project:close', () => projectAccess.closeRoot())
+  handleProject('project:readFile', (relative) => projectAccess.readFile(relative))
+  handleProject('project:writeFile', (relative, contents) =>
+    projectAccess.writeFile(relative, contents),
+  )
+  handleProject('project:list', (relative) => projectAccess.list(relative))
+}
+
+/** Serve assets do projeto ao navegador, passando pelo mesmo guarda da raiz. */
+function registerAssetProtocol() {
+  protocol.handle(ASSET_SCHEME, async (request) => {
+    try {
+      const relative = decodeURIComponent(new URL(request.url).pathname).replace(/^\/+/, '')
+      return net.fetch(await projectAccess.assetFileUrl(relative))
+    } catch (error) {
+      return new Response(error.message, { status: 403 })
+    }
+  })
+}
+
 function createMainWindow() {
-  const mainWindow = new BrowserWindow({
+  mainWindow = new BrowserWindow({
     width: 1280,
     height: 800,
     minWidth: 960,
@@ -87,6 +144,10 @@ function createMainWindow() {
     return { action: 'deny' }
   })
 
+  mainWindow.on('closed', () => {
+    mainWindow = null
+  })
+
   mainWindow.loadURL(appUrl).catch((error) => {
     console.error(`Nao foi possivel abrir ${appUrl}:`, error)
     mainWindow.show()
@@ -98,6 +159,8 @@ function createMainWindow() {
 }
 
 app.whenReady().then(() => {
+  registerAssetProtocol()
+  registerProjectChannels()
   createMainWindow()
 
   app.on('activate', () => {

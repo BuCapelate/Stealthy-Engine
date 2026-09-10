@@ -1,3 +1,4 @@
+import { Camera } from './Camera'
 import { GameLoop } from './GameLoop'
 import { Input } from './Input'
 import { Renderer } from './Renderer'
@@ -36,6 +37,9 @@ export class Game {
   /** Os sons do jogo. */
   readonly sound: Sound
 
+  /** O pedaço do mundo que aparece na tela. */
+  readonly camera: Camera
+
   private listeners = new Set<() => void>()
 
   constructor(options: GameOptions) {
@@ -48,6 +52,7 @@ export class Game {
     this.input = new Input(options.keys ?? {})
     this.scene = new Scene(this.input)
     this.sound = new Sound()
+    this.camera = new Camera(width, height)
     this.renderer = new Renderer(context, {
       width,
       height,
@@ -58,8 +63,10 @@ export class Game {
       update: (step) => {
         this.scene.update(step)
         this.input.endStep()
+        // Depois da cena: a câmera segue onde o alvo acabou de parar.
+        this.camera.update(this.scene.tileMap?.worldBounds ?? null)
       },
-      draw: () => this.renderer.draw(this.scene),
+      draw: () => this.renderer.draw(this.scene, this.camera),
       afterFrame: () => this.notify(),
     })
   }

@@ -16,6 +16,7 @@ export { Game } from './Game'
 export { Sprite } from './Sprite'
 export { Animation } from './Animation'
 export { Sound } from './Sound'
+export { Camera } from './Camera'
 export { box, circle } from './shapes'
 
 export {
@@ -54,6 +55,7 @@ export type { TileMapOptions } from './TileMap'
 export type {
   Box,
   BoxShape,
+  CameraTarget,
   CircleShape,
   Collidable,
   InputState,

@@ -209,27 +209,88 @@ Três decisões que a implementação fechou, todas em 2026-09-09:
 - **ECS e agrupamento de objetos.** A página de entidades do protótipo é explícita: não começar
   por aí, não fazer antes de precisar.
 
-### 3.4 Electron
+### 3.4 Câmera (Fase 2) — Decidido em 2026-09-09
 
-**Decidido:** `main.cjs` para janela e disco, `preload.cjs` com `contextBridge`,
-`contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`. IPC por canais nomeados.
-`backgroundThrottling: false` para o loop não cair ao perder o foco. A janela só carrega a
-origem própria, e links externos abrem no navegador do sistema.
+A câmera segue uma entidade e trava nas bordas, para nunca mostrar o vazio de fora do mapa.
 
-**Pendente:** lista de canais IPC (Fase 2).
+```ts
+game.camera.follow(this.player)
+game.camera.bounds = { x: 0, y: 0, width: 640, height: 480 }
+```
 
-## 4. Formato de projeto do usuário (Fase 2)
+Os limites saem do `TileMap` da cena quando houver um. Quem desenha desconta a câmera; o
+`Anchored` do HUD também, sem mudar a API que já existe. Sem suavização e sem zoom: zoom
+fracionário borra arte em pixel, e suavização precisa respeitar o passo fixo para não tremer.
 
-**Pendente, inteiro.** Um jogo precisa de uma forma em disco, mas ela não foi decidida: pasta com
-manifesto e assets ao lado, ou arquivo único. Junto vêm o schema do manifesto, a serialização da
-cena, onde ficam os scripts gerados por blocos e como se distinguem dos escritos à mão, e o
-versionamento do formato. Decidir no início da Fase 2, antes de qualquer código de IPC.
+### 3.5 Electron e o alcance no disco (Decidido em 2026-09-09)
 
-## 5. Execução do código do usuário (Fase 2)
+`main.cjs` para janela e disco, `preload.cjs` com `contextBridge`, `contextIsolation: true`,
+`nodeIntegration: false`, `sandbox: true`. `backgroundThrottling: false` para o loop não cair ao
+perder o foco. A janela só carrega a origem própria, e links externos abrem no navegador do
+sistema.
 
-**Pendente:** como o TS escrito pelo usuário é compilado e executado dentro do editor.
-Candidatos: `typescript.transpileModule`, esbuild-wasm, sucrase. Sem essa decisão, não adicionar
-dependência.
+**O processo de sistema só aceita caminhos abaixo da pasta do projeto aberto.** Essa é a
+fronteira, e ela é imposta no `main.cjs`, não pedida ao código do renderer. A engine existe para
+as pessoas trocarem jogos, e um projeto baixado traz scripts que o editor vai executar: sem esse
+limite, um script alcança a máquina inteira.
+
+Canais previstos, todos validando a raiz antes de tocar em disco:
+
+| Canal | O que faz |
+|---|---|
+| `project:pick` | abre o seletor de pasta e passa a ser a nova raiz |
+| `project:read` | lê o manifesto e a lista de cenas e scripts |
+| `project:writeFile` | grava um arquivo de texto dentro da raiz |
+| `project:readFile` | lê um arquivo de texto dentro da raiz |
+| `project:listAssets` | lista o que existe em `assets/` |
+| `project:assetUrl` | devolve uma URL que o navegador consegue carregar |
+
+No navegador, sem Electron, o editor cai num armazenamento em memória, para `npm run dev`
+continuar servindo ao trabalho de interface. Salvar de verdade só existe no app.
+
+## 4. Formato de projeto do usuário (Fase 2) — Decidido em 2026-09-09
+
+Um jogo é uma **pasta**, em texto legível, para dar para versionar no git, trocar um sprite pelo
+explorador de arquivos e abrir os scripts em qualquer editor.
+
+```
+MeuJogo/
+  projeto.json      nome, tamanho da tela, teclas, lista de cenas
+  cenas/
+    fase1.json      entidades, posições, mapa de tiles
+  scripts/
+    Player.ts       o que o usuário escreve
+  assets/
+    heroi.png
+    moeda.wav
+```
+
+**Pendente:** o schema exato de `projeto.json` e de uma cena, e o número de versão do formato.
+Fecham na rodada 1 da Fase 2, junto com o código que lê e grava.
+
+## 5. Execução do código do usuário (Fase 2) — Decidido em 2026-09-09
+
+O compilador oficial do **TypeScript**, que já está no projeto e pesa 2,4 MB. Foi escolhido por
+ser o único candidato que **também verifica tipos**: o mesmo componente que roda o jogo consegue
+dizer ao usuário que ele errou antes de rodar. esbuild-wasm e sucrase só apagam os tipos, e
+custam 13,9 MB e sintaxe parcial, respectivamente. Como o app já carrega o runtime do Electron,
+tamanho não é o critério que seria na web.
+
+O usuário escreve **import normal**, como em qualquer projeto TypeScript:
+
+```ts
+import { Entity, box } from 'stelty'
+```
+
+**Pendente:** como o especificador `stelty` é resolvido em tempo de execução, entre mapa de
+importação nativo e reescrita para uma URL de módulo. Fecha na rodada 3 da Fase 2, quando o
+código do usuário passar a rodar de fato.
+
+## 5.1 O editor de código (Fase 2) — Decidido em 2026-09-09
+
+**Monaco**, o editor do VS Code. Escolhido porque traz autocomplete e erro de tipo sobre a API da
+engine, e mostra o JSDoc em pt-BR que cada símbolo exportado já carrega. É a dependência mais
+pesada do projeto, e é o que mais serve ao objetivo de ser fácil de aprender.
 
 ## 6. Blocos (Fase 3)
 
@@ -257,18 +318,15 @@ implica perder rotas de API e renderização no servidor; se o executável será
 
 ## 8. Índice de pendências
 
-As oito primeiras foram fechadas em 2026-09-09 e viraram §3.2 e §3.3. Restam:
+Fechadas em 2026-09-09: as oito da Fase 1, que viraram §3.2 e §3.3, e as cinco que travavam a
+Fase 2, que viraram §3.4, §3.5, §4, §5 e §5.1. Restam:
 
-1. Câmera: desenho da API e conversão de coordenadas (Fase 2)
-2. Canais IPC (§3.4, Fase 2)
-3. Forma do projeto do usuário em disco, schema e serialização (§4, Fase 2)
-4. Execução do TS do usuário no editor (§5, Fase 2)
-5. Confirmar ou substituir Zustand e Tailwind, herdados do protótipo (§2, Fase 2). A Fase 1
-   mostrou que a ponte React não precisa de Zustand; a dependência segue no `package.json` sem
-   uso, e a decisão de tirar ou manter é da Fase 2
-6. Alternância entre blocos e TS: uma via ou duas (§6, Fase 3)
-7. Conjunto inicial de blocos (§6, Fase 3)
-8. Export estático do Next e assinatura do executável (§7, Fase 4)
+1. Schema de `projeto.json` e de uma cena, e o número de versão do formato (§4, rodada 1 da
+   Fase 2)
+2. Como o especificador `stelty` é resolvido em tempo de execução (§5, rodada 3 da Fase 2)
+3. Alternância entre blocos e TS: uma via ou duas (§6, Fase 3)
+4. Conjunto inicial de blocos (§6, Fase 3)
+5. Export estático do Next e assinatura do executável (§7, Fase 4)
 
-Nenhuma delas trava a Fase 1. Cada pendência é fechada por decisão explícita do dono do projeto
-e registrada em [memory.md](memory.md) com data.
+Cada pendência é fechada por decisão explícita do dono do projeto e registrada em
+[memory.md](memory.md) com data.

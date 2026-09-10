@@ -40,19 +40,44 @@ segue o personagem e o botão de pausa congela o jogo. `npm run check` verde.
 **Glossário PT para EN:** continua vazio. Os termos que surgiram na Fase 1 já nasceram em inglês
 no código e não aparecem na interface, que é o gatilho para entrar na tabela.
 
-## Fase 2 — Editor
+## Fase 2 — Editor (em andamento)
 
-**Decisões a fechar antes:** pendências 1 a 5 da [spec.md §8](spec.md#8-índice-de-pendências),
-ou seja, câmera, canais IPC, formato do projeto em disco, execução do TS do usuário, e a revisão
-de Zustand e Tailwind.
+**Decisões:** fechadas em 2026-09-09, em [spec.md §3.4, §3.5, §4, §5 e §5.1](spec.md). Câmera
+que segue e trava nas bordas; projeto como pasta em texto legível; disco limitado à raiz do
+projeto; TypeScript oficial compilando o script do usuário; Monaco como editor de código.
 
-Tarefas:
-0. Câmera, adiada da Fase 1. A API do `Anchored` já foi desenhada para absorvê-la sem mudar.
-1. Telas do editor: visão de cena, inspetor, painel de assets, console.
-2. Forma do projeto do usuário em disco, conforme decidido.
-3. IPC Electron para abrir e salvar projeto e ler assets.
-4. Rodar o jogo dentro do editor, com play e stop.
-5. `docs/usando/` cobrindo o fluxo do editor.
+### Rodada 1 — Câmera e o projeto em disco ✅ (2026-09-10)
+
+- [x] `Camera` na engine: segue uma entidade, trava nos limites, e o renderizador a desconta,
+      recortando os tiles visíveis. `Anchored` desconta a câmera sem mudar a API
+- [x] Formato em `app/project/`: tipos, validação com mensagem em pt-BR e caminho do erro, e o
+      carregador que monta a cena na engine (fecha a pendência 1)
+- [x] IPC no Electron, com a raiz imposta no processo de sistema, protocolo próprio para assets
+      e a regra de nome de arquivo compartilhada entre o leitor e a cerca
+- [x] Armazenamento com implementação Electron e de memória, para `npm run dev` seguir servindo
+- [x] `examples/projeto-exemplo/`, um projeto de verdade em disco
+- [x] `docs/usando/04-camera.md`
+
+**Entregável, verificado no navegador:** o editor abre o projeto de exemplo, monta a cena vinda
+de arquivo com sprite e mapa, anda, colide e a câmera segue num mundo de quatro telas.
+
+**Temporário, sai na rodada 3:** `app/editor/PreviewWalker.ts` dá movimento a quem a câmera
+segue, porque entidade de arquivo ainda não tem script.
+
+### Rodada 2 — Telas do editor
+
+1. Visão de cena, inspetor, painel de assets e console.
+2. Estado compartilhado entre painéis, em Zustand.
+3. Salvar a cena de volta em disco.
+
+**Entregável:** abrir um projeto, mexer numa entidade pelo inspetor e ver o arquivo mudar.
+
+### Rodada 3 — Código do usuário
+
+1. Monaco, com os tipos da engine carregados para autocomplete e erro de tipo.
+2. Compilar o TS do usuário e resolver o especificador `stelty` (fecha a pendência 2).
+3. Rodar o jogo dentro do editor, com play e stop.
+4. `docs/usando/` cobrindo o fluxo do editor.
 
 **Entregável:** criar um projeto, colocar um sprite, escrever um script TS com HUD em HTML e
 rodar dentro do editor.

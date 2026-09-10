@@ -7,8 +7,11 @@
 
 - **Fases 0 e 1 concluídas.** O harness existe e o núcleo da engine roda: o Pega-moedas foi
   verificado no navegador em `/exemplo`.
-- **Próximo:** Fase 2, o editor. Antes de começar, fechar as pendências 1 a 5 de
-  [spec.md §8](spec.md#8-índice-de-pendências), a começar pela câmera.
+- **Fase 2 em andamento**, em três rodadas. As cinco pendências que a travavam foram fechadas em
+  2026-09-09 e estão em [spec.md §3.4, §3.5, §4, §5 e §5.1](spec.md).
+- **Rodada 1 da Fase 2 concluída** em 2026-09-10: câmera, formato de projeto em disco, IPC com a
+  raiz imposta no processo de sistema, e o projeto de exemplo abrindo no editor.
+- **Agora:** rodada 2, as telas do editor.
 
 ## Como rodar
 
@@ -77,6 +80,22 @@ Decisões que a implementação da Fase 1 fechou, **2026-09-09**:
 | 36 | O jogo mínimo é `examples/pega-moedas/`, versionado, importando só de `@/engine` |
 | 37 | Assets do exemplo são placeholders gerados por script, em `public/exemplo/` |
 
+Decisões que abrem a Fase 2, **2026-09-09**:
+
+| # | Decisão |
+|---|---|
+| 38 | A câmera segue uma entidade e trava nas bordas do mapa. Sem suavização e sem zoom |
+| 39 | O editor de código é o Monaco, escolhido pelo autocomplete e pelo erro de tipo sobre a API da engine |
+| 40 | O TS do usuário é compilado pelo compilador oficial do TypeScript, o único candidato que também verifica tipos |
+| 41 | Um jogo é uma pasta em texto legível: `projeto.json`, `cenas/`, `scripts/`, `assets/` |
+| 42 | O usuário escreve `import { … } from 'stelty'`, como em qualquer projeto TypeScript |
+| 43 | O processo de sistema só aceita caminhos abaixo da pasta do projeto aberto, imposto no `main.cjs` |
+| 44 | Zustand fica e passa a ser usado no estado compartilhado do editor |
+| 45 | A Fase 2 sai em três rodadas: câmera e disco, telas do editor, Monaco e execução |
+
+| 46 | A regra de nome de arquivo mora em `electron/safe-name.cjs`, e o leitor de projeto e a cerca do disco usam a mesma. Duas cópias divergiam, e um nome recusado numa passava na outra |
+| 47 | Erro de disco é traduzido para pt-BR na borda, em `project-access.cjs`, porque o texto chega ao usuário |
+
 ## Notas técnicas a não esquecer
 
 - **ESLint 9, não 10.** O `npm install` marca a 9 como deprecated, mas a 10 quebra o
@@ -114,6 +133,18 @@ Decisões que a implementação da Fase 1 fechou, **2026-09-09**:
   `tutorialGeral/engine/14-testes-e-checklist.md` falha: mover 100 pixels de uma vez atravessa a
   parede sem tocá-la. A engine passou a fatiar o movimento em pedaços de meio tile por causa
   disso. Trate exemplo de código não executado como não verificado.
+- **`realpath` devolve `ENOENT` para duas coisas diferentes:** caminho que não existe, e link
+  simbólico cujo alvo não existe. Tratar as duas igual abriu uma fuga da pasta do projeto: a
+  gravação seguia o link e escrevia fora. Quem separa é `lstat`, que enxerga o link em si.
+  Foi o segundo furo da mesma cerca; o primeiro era não resolver os links do caminho ao gravar
+  arquivo novo.
+- **`test.skipIf` é decidido quando os testes são coletados, não quando rodam.** Uma condição
+  calculada em `beforeAll` chega tarde, e o teste é pulado sempre, em silêncio. Descubra a
+  capacidade no topo do arquivo.
+- **No Windows, junction de pasta se cria sem privilégio; symlink de arquivo não.** Teste de
+  fuga por link tem que usar junction, ou falha com `EPERM` em máquina comum.
+- **Teste de segurança que pode passar vazio não vale nada.** A primeira versão dos testes de
+  link fazia `return` quando não conseguia criar o link, e ficava verde sem asserção nenhuma.
 - **O deny do `settings.json` funciona.** Uma tentativa de `rm -rf` num diretório temporário foi
   barrada pela regra do projeto. Para apagar algo de propósito, `rm` do arquivo e `rmdir` da
   pasta passam.
@@ -149,3 +180,11 @@ Nenhuma trava a Fase 1.
   Verificado no navegador em `/exemplo`: anda, desliza na parede, para no limite do mapa, pega
   moeda com som, o HUD conta, o balão ancorado segue o personagem e a pausa congela o jogo.
   51 testes verdes.
+
+- **2026-09-10** — Fase 2, rodada 1: câmera, formato de projeto em disco e o IPC com a raiz
+  imposta no processo de sistema. A revisão encontrou **duas fugas da pasta do projeto** em
+  rodadas seguidas, as duas na mesma função: gravar arquivo novo através de um link de pasta, e
+  depois gravar através de um link **pendurado**, cujo alvo ainda não existe. As duas foram
+  fechadas e cada uma tem teste que falha se a correção voltar. A regra de nome de arquivo, que
+  estava duplicada e discordante entre o leitor e a cerca, virou um módulo só. 127 testes verdes,
+  nenhum pulado.
