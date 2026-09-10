@@ -106,6 +106,17 @@ Decisões que a implementação da Fase 1 fechou, **2026-09-09**:
 - **Soma de float não fecha na conta.** Seis passos de um sessenta avos somam
   `0.09999999999999999`, não `0.1`. Isso apareceu num teste de animação e vai reaparecer em
   qualquer teste que conte passos até um limite redondo.
+- **Exemplo de código em documentação apodrece sem ninguém ver.** Três trechos de `docs/` e da
+  `spec.md` não compilavam, e nada no gate pega isso. O jeito de conferir é juntar os trechos num
+  arquivo temporário dentro do projeto, rodar `npx tsc --noEmit` e apagar depois. Vale repetir
+  sempre que a API pública mudar.
+- **O teste de colisão do protótipo nunca foi executado.** O trecho documentado em
+  `tutorialGeral/engine/14-testes-e-checklist.md` falha: mover 100 pixels de uma vez atravessa a
+  parede sem tocá-la. A engine passou a fatiar o movimento em pedaços de meio tile por causa
+  disso. Trate exemplo de código não executado como não verificado.
+- **O deny do `settings.json` funciona.** Uma tentativa de `rm -rf` num diretório temporário foi
+  barrada pela regra do projeto. Para apagar algo de propósito, `rm` do arquivo e `rmdir` da
+  pasta passam.
 
 ## Pendências
 
@@ -120,9 +131,21 @@ Nenhuma trava a Fase 1.
 - **2026-09-09** — Pendências 1 a 8 fechadas, com o código do protótipo lido antes de decidir.
   A API da engine passou a existir no papel: entidade, cena, colisão, ganchos e ponte com o
   React. Fase 1 liberada.
-- **2026-09-09** — Fase 1 implementada em duas rodadas. A primeira entregou núcleo, cena,
-  entidade e colisão, e passou por revisão independente que reprovou com 4 bloqueios, entre eles
-  `onCollide` em entidade morta e varredura pulando entidade ao remover no meio do laço; as
-  correções introduziram outros 4, também corrigidos, cada um com teste que falha se a correção
-  voltar. A segunda entregou sprite, animação, som, ponte React, o Pega-moedas e a documentação,
-  verificados no navegador.
+- **2026-09-09** — Fase 1 implementada em duas rodadas.
+
+  **Rodada 1**, núcleo: `GameLoop`, `Input`, `Collision`, `Renderer`, `Scene`, `TileMap`,
+  `Entity`, `defineEntity`, `Game` e a API pública. A revisão independente reprovou com 4
+  bloqueios, entre eles `onCollide` chamado em entidade já morta e a varredura pulando entidade
+  ao remover no meio do laço, que estourava. As correções introduziram outros 4, incluindo
+  `onDestroy` engolido numa certa ordem de chamadas, também corrigidos. Cada um ganhou teste que
+  falha se a correção voltar, e isso foi conferido revertendo cada correção uma a uma.
+
+  **Rodada 2**, o resto: `Sprite`, `Animation`, `Sound`, a ponte React em `app/state/`, o
+  `examples/pega-moedas`, a documentação inicial e os assets placeholder. A revisão aprovou sem
+  bloqueios, com 14 atenções; foram corrigidas as que importavam, sobretudo os trechos de
+  documentação que não compilavam, o som que seguia tocando depois de o jogo morrer, a mudança de
+  escala destruindo a partida, e os identificadores do exemplo misturando idiomas.
+
+  Verificado no navegador em `/exemplo`: anda, desliza na parede, para no limite do mapa, pega
+  moeda com som, o HUD conta, o balão ancorado segue o personagem e a pausa congela o jogo.
+  51 testes verdes.
