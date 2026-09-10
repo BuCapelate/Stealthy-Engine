@@ -1,4 +1,4 @@
-import { Entity, box } from '@/engine'
+import { Entity } from '@/engine'
 
 /**
  * Andarilho de prévia. **É temporário**, e sai na rodada 3, quando o script do
@@ -15,12 +15,8 @@ export class PreviewWalker extends Entity {
   /** Não entra na checagem de contato: ele não é parte do jogo. */
   collidable = false
 
-  /**
-   * Caixa de lado zero para o renderizador não pintar nada. É o mesmo recurso que o
-   * TileMap usa, e a segunda vez que ele aparece: a engine provavelmente quer um
-   * campo `visible` em vez disto.
-   */
-  hitbox = box(0, 0, 0, 0)
+  /** Nem no desenho: quem aparece na tela é a entidade que ele empurra. */
+  visible = false
 
   /** Pixels por segundo. */
   speed = 80

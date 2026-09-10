@@ -1,4 +1,14 @@
-import { Animation, Entity, Game, Sprite, TileMap, box, circle } from '@/engine'
+import {
+  Animation,
+  DEFAULT_ENTITY_COLOR,
+  DEFAULT_HITBOX_SIZE,
+  Entity,
+  Game,
+  Sprite,
+  TileMap,
+  box,
+  circle,
+} from '@/engine'
 
 import { assetPath } from './format'
 
@@ -62,12 +72,26 @@ export function toTileMap(data: TileMapData): TileMap {
   return new TileMap(grid, { tileSize: data.tileSize, colors: data.colors })
 }
 
+/**
+ * Reflete na entidade viva o que o editor mudou no arquivo. Só os campos que o
+ * inspetor mexe: refazer o sprite recarregaria a imagem a cada tecla digitada.
+ */
+export function syncEntity(entity: LoadedEntity, data: EntityData): void {
+  entity.x = data.x
+  entity.y = data.y
+  entity.color = data.color ?? DEFAULT_ENTITY_COLOR
+  entity.visible = data.visible ?? true
+  entity.hitbox =
+    data.hitbox === undefined
+      ? box(DEFAULT_HITBOX_SIZE, DEFAULT_HITBOX_SIZE)
+      : toShape(data.hitbox)
+}
+
 /** Constrói uma entidade da engine a partir do que está no arquivo. */
 export function toEntity(data: EntityData, options: LoadOptions): LoadedEntity {
   const entity = new LoadedEntity(data)
 
-  if (data.hitbox !== undefined) entity.hitbox = toShape(data.hitbox)
-  if (data.color !== undefined) entity.color = data.color
+  syncEntity(entity, data)
   if (data.sprite !== undefined) entity.sprite = toSprite(data.sprite, options)
   if (data.animation !== undefined) entity.animation = toAnimation(data.animation)
 

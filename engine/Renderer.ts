@@ -62,7 +62,7 @@ export class Renderer {
     const list = scene.entities
     for (let i = 0; i < list.length; i++) {
       const entity = list[i]
-      if (!entity.alive) continue
+      if (!entity.alive || !entity.visible) continue
       if (entity instanceof TileMap) this.drawTiles(entity, viewX, viewY)
       else this.drawEntity(entity)
     }

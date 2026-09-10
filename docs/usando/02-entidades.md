@@ -89,6 +89,29 @@ retângulo que o envolve.
 O movimento resolve um eixo por vez, e é isso que faz o personagem **deslizar** ao longo da parede
 em vez de grudar nela ao andar na diagonal.
 
+## Aparecer e colidir são coisas separadas
+
+Duas chaves independentes:
+
+```ts
+const Gatilho = defineEntity({
+  hitbox: box(48, 32),
+  visible: false, // não é desenhada, mas continua encostando em quem passa
+  onCollide() {
+    console.log('alguém entrou na sala')
+  },
+})
+
+const Fumaca = defineEntity({
+  hitbox: circle(8),
+  collidable: false, // aparece na tela, mas ninguém esbarra nela
+})
+```
+
+`visible` tira do desenho; `collidable` tira da checagem de contato. Uma entidade invisível
+continua recebendo `update` e continua colidindo: é assim que se faz zona de gatilho, região de
+dano e ponto de entrada de fase. No editor ela aparece na lista da cena, marcada como invisível.
+
 ## Buscar outras entidades
 
 De dentro de uma entidade:

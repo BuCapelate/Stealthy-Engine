@@ -55,6 +55,13 @@ class ElectronProjectStore implements ProjectStore {
 const DEMO_ROOT = 'projeto-exemplo (em memória)'
 
 /**
+ * Os assets do exemplo não passam pelo mapa de arquivos: são binários, e quem os serve
+ * no navegador é o Next, de public/exemplo/. Ficam nomeados aqui para o painel de assets
+ * ter o que mostrar com `npm run dev`.
+ */
+const DEMO_ASSETS = ['heroi.png', 'moeda.png', 'moeda.wav']
+
+/**
  * O que roda no navegador, com `npm run dev`. Serve o projeto de exemplo e aceita
  * gravação, que vive só enquanto a aba estiver aberta. Salvar de verdade é no app.
  */
@@ -106,11 +113,15 @@ class MemoryProjectStore implements ProjectStore {
 
   async list(relativePath: string) {
     const prefix = `${relativePath}/`
-    const names: string[] = []
+
+    // Conjunto, e não lista: gravar por cima de um asset do exemplo mostraria o
+    // mesmo nome duas vezes no painel.
+    const names = new Set(relativePath === FOLDERS.assets ? DEMO_ASSETS : [])
+
     for (const key of this.files.keys()) {
-      if (key.startsWith(prefix)) names.push(key.slice(prefix.length))
+      if (key.startsWith(prefix)) names.add(key.slice(prefix.length))
     }
-    return names
+    return [...names]
   }
 
   /** Os assets do exemplo já são servidos pelo Next, em `public/exemplo/`. */

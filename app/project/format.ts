@@ -76,6 +76,8 @@ export interface EntityData {
   /** Arquivo em `scripts/` que dá comportamento a ela. Usado a partir da rodada 3. */
   script?: string
   color?: string
+  /** Falso deixa a entidade fora do desenho, sem tirar a colisão. */
+  visible?: boolean
   hitbox?: ShapeData
   sprite?: SpriteData
   animation?: AnimationData

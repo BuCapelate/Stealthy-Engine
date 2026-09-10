@@ -64,13 +64,22 @@ de arquivo com sprite e mapa, anda, colide e a câmera segue num mundo de quatro
 **Temporário, sai na rodada 3:** `app/editor/PreviewWalker.ts` dá movimento a quem a câmera
 segue, porque entidade de arquivo ainda não tem script.
 
-### Rodada 2 — Telas do editor
+### Rodada 2 — Telas do editor ✅ (2026-09-10)
 
-1. Visão de cena, inspetor, painel de assets e console.
-2. Estado compartilhado entre painéis, em Zustand.
-3. Salvar a cena de volta em disco.
+- [x] Visão de cena parada, com clique para selecionar e arrasto para mover, mais a lista da
+      cena, o inspetor, o painel de assets e o console
+- [x] Estado compartilhado entre os painéis, em Zustand, só no editor
+- [x] Salvar a cena de volta em disco preservando o que o leitor ainda não modela
+- [x] `Entity.visible` na engine, separando aparecer de colidir
+- [x] Geometria do clique em `app/editor/pick.ts`, com teste
 
-**Entregável:** abrir um projeto, mexer numa entidade pelo inspetor e ver o arquivo mudar.
+**Entregável, verificado no navegador:** o editor abre o projeto, arrasta uma moeda, marca a
+entidade como invisível e ela some do desenho, o inspetor aceita coordenada negativa, e o botão
+Salvar grava a cena; reabrir traz a mudança de volta. O caminho até o disco de verdade tem teste
+próprio, passando pela mesma cerca que o Electron usa.
+
+**Não fica pronto aqui:** o mapa de tiles ainda não se edita, e a prévia continua movida pelo
+`PreviewWalker`.
 
 ### Rodada 3 — Código do usuário
 

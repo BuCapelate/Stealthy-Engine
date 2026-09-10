@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
-import { Scene, TileMap } from '@/engine'
-import { LoadedEntity, populateScene, toEntity, toTileMap } from './load'
+import { DEFAULT_ENTITY_COLOR, Scene, TileMap } from '@/engine'
+import { LoadedEntity, populateScene, syncEntity, toEntity, toTileMap } from './load'
 
 import type { EntityData, TileMapData } from './format'
 import type { LoadOptions } from './load'
@@ -135,5 +135,48 @@ describe('populateScene', () => {
     )
 
     expect(entity.scene).toBe(scene)
+  })
+})
+
+describe('syncEntity', () => {
+  test('leva ao vivo o que o inspetor mudou', () => {
+    const entity = toEntity(entityData(), options)
+
+    syncEntity(entity, {
+      ...entityData(),
+      x: 100,
+      y: 8,
+      color: '#ff0000',
+      visible: false,
+      hitbox: { kind: 'circle', radius: 4 },
+    })
+
+    expect(entity.x).toBe(100)
+    expect(entity.y).toBe(8)
+    expect(entity.color).toBe('#ff0000')
+    expect(entity.visible).toBe(false)
+    expect(entity.hitbox.kind).toBe('circle')
+  })
+
+  test('campo tirado do arquivo volta ao padrão da engine, em vez de ficar preso', () => {
+    const entity = toEntity({ ...entityData(), color: '#ff0000', visible: false }, options)
+    expect(entity.visible).toBe(false)
+
+    syncEntity(entity, entityData())
+
+    expect(entity.visible).toBe(true)
+    expect(entity.color).toBe(DEFAULT_ENTITY_COLOR)
+  })
+
+  test('não mexe no sprite: recarregar a imagem a cada tecla digitada seria visível', () => {
+    const entity = toEntity(
+      { ...entityData(), sprite: { asset: 'heroi.png', frameWidth: 16, frameHeight: 16 } },
+      options,
+    )
+    const sprite = entity.sprite
+
+    syncEntity(entity, { ...entityData(), x: 1 })
+
+    expect(entity.sprite).toBe(sprite)
   })
 })

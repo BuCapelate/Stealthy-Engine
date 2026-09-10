@@ -8,7 +8,11 @@ import type { ProjectStore } from './store'
 export interface OpenProject {
   root: string
   project: ProjectFile
+  /** Nome do arquivo da cena aberta, sem a extensão. */
+  sceneName: string
   scene: SceneFile
+  /** O JSON da cena como veio do disco. A gravação parte dele para não perder campo. */
+  rawScene: unknown
   /** Transforma um caminho do projeto na URL que o navegador carrega. */
   assetUrl: (relativePath: string) => string
 }
@@ -34,12 +38,15 @@ export async function openProject(store: ProjectStore, root: string): Promise<Op
   // O caminho vai como prefixo do erro: com várias cenas, "cena.entities[3].x" não
   // diria qual arquivo está quebrado.
   const startPath = scenePath(project.startScene)
-  const scene = readSceneFile(parse(await store.readFile(startPath), startPath), startPath)
+  const rawScene = parse(await store.readFile(startPath), startPath)
+  const scene = readSceneFile(rawScene, startPath)
 
   return {
     root,
     project,
+    sceneName: project.startScene,
     scene,
+    rawScene,
     assetUrl: (relativePath) => store.assetUrl(relativePath),
   }
 }

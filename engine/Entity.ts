@@ -53,6 +53,9 @@ export class Entity implements Collidable {
   /** Animação que escolhe o quadro do sprite. A cena avança o tempo dela sozinha. */
   animation: Animation | null = null
 
+  /** Entidade invisível some do desenho, mas continua colidindo e recebendo update. */
+  visible = true
+
   /** Entidades sem colisão são desenhadas, mas ignoradas na checagem de contato. */
   collidable = true
 

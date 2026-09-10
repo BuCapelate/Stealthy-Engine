@@ -11,7 +11,9 @@
   2026-09-09 e estão em [spec.md §3.4, §3.5, §4, §5 e §5.1](spec.md).
 - **Rodada 1 da Fase 2 concluída** em 2026-09-10: câmera, formato de projeto em disco, IPC com a
   raiz imposta no processo de sistema, e o projeto de exemplo abrindo no editor.
-- **Agora:** rodada 2, as telas do editor.
+- **Rodada 2 da Fase 2 concluída** em 2026-09-10: cena, inspetor, assets e console, com a cena
+  voltando para o disco sem perder o que o leitor não modela.
+- **Agora:** rodada 3, Monaco e o script do usuário rodando.
 
 ## Como rodar
 
@@ -95,6 +97,8 @@ Decisões que abrem a Fase 2, **2026-09-09**:
 
 | 46 | A regra de nome de arquivo mora em `electron/safe-name.cjs`, e o leitor de projeto e a cerca do disco usam a mesma. Duas cópias divergiam, e um nome recusado numa passava na outra |
 | 47 | Erro de disco é traduzido para pt-BR na borda, em `project-access.cjs`, porque o texto chega ao usuário |
+| 48 | `Entity.visible` separa aparecer de colidir. Entidade invisível continua recebendo `update` e continua batendo, que é como se faz zona de gatilho |
+| 49 | Gravar cena parte do JSON como veio do disco e escreve só os campos que o inspetor mexe. Serializar a partir dos nossos tipos apagaria o que o usuário escreveu à mão |
 
 ## Notas técnicas a não esquecer
 
@@ -149,6 +153,32 @@ Decisões que abrem a Fase 2, **2026-09-09**:
   barrada pela regra do projeto. Para apagar algo de propósito, `rm` do arquivo e `rmdir` da
   pasta passam.
 
+- **Trocar uma validação frouxa por uma estrita quebra arquivo que já existe.** O `loop` da
+  animação era lido como `raw.loop === true`, então `"loop": 1` virava `false` calado; agora
+  é `asBoolean` e recusa a cena inteira. É melhor assim, mas é mudança de compatibilidade do
+  formato, e mudança de compatibilidade se anota.
+- **Campo de número controlado não deixa digitar negativo.** `"-"` sozinho não é número, o
+  guarda descarta a tecla e o React reescreve o valor antigo. Guarde o texto sendo digitado e
+  converta na saída.
+- **Zerar "não salvo" depois de uma gravação assíncrona perde edição.** Entre serializar e o
+  disco responder cabe um arrasto inteiro. Compare a cena gravada com a cena atual antes de
+  limpar a marca.
+- **Falhar ao abrir um projeto não pode fechar o que já estava aberto.** A primeira versão
+  chamava `closed()` no `catch`, então um JSON quebrado em outra pasta descartava o trabalho
+  em andamento.
+
+## Pendências conhecidas do editor
+
+Não travam a rodada 3, mas ficam registradas porque são perda silenciosa se esquecidas:
+
+- **O `rawScene` é do momento da abertura.** Editar o JSON à mão com o editor aberto e depois
+  salvar apaga a edição feita fora, sem aviso. Falta comparar o arquivo antes de gravar.
+- **A gravação é direta, sem temp e rename.** Queda de energia no meio trunca a cena.
+- **Fechar a aba com edição pendente não pergunta nada.** Só a troca de projeto pergunta.
+- **Sprite que falha ao carregar não avisa ninguém**, só um `console.error`. O editor espera
+  8 segundos e desiste, e a mensagem não chega ao console dele. O certo é a `Sprite` sinalizar
+  o fim da tentativa, o que é mudança na API pública e precisa de aprovação.
+
 ## Pendências
 
 Índice em [spec.md §8](spec.md#8-índice-de-pendências). Restam 8, todas de Fase 2 ou depois.
@@ -180,6 +210,19 @@ Nenhuma trava a Fase 1.
   Verificado no navegador em `/exemplo`: anda, desliza na parede, para no limite do mapa, pega
   moeda com som, o HUD conta, o balão ancorado segue o personagem e a pausa congela o jogo.
   51 testes verdes.
+
+- **2026-09-10** — Fase 2, rodada 2: as telas do editor. Cena parada com clique e arrasto,
+  inspetor, lista da cena, painel de assets e console, com o estado dividido em Zustand, e a
+  gravação de volta em disco. `Entity.visible` entrou na engine, aprovado pelo dono do projeto,
+  e o `PreviewWalker` deixou de fingir invisibilidade com caixa de lado zero. A revisão
+  independente **reprovou com 2 bloqueios**, os dois de perda silenciosa de trabalho: limpar a
+  marca de não salvo depois de uma gravação que não incluía a última edição, e o `catch` do
+  "abrir projeto" fechando o projeto que já estava aberto. Além deles, 25 atenções, das quais
+  foram corrigidas as que mudavam o comportamento: mescla da forma de colisão na gravação,
+  contorno que mentia sobre a caixa de colisão, campo de número que não aceitava negativo, cor
+  padrão errada no balde, sincronização de cena inteira a cada quadro de arrasto, redesenho
+  eterno quando um sprite falha, e a geometria do clique extraída para `app/editor/pick.ts` com
+  teste. 177 testes verdes.
 
 - **2026-09-10** — Fase 2, rodada 1: câmera, formato de projeto em disco e o IPC com a raiz
   imposta no processo de sistema. A revisão encontrou **duas fugas da pasta do projeto** em

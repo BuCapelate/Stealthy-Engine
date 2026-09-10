@@ -216,3 +216,30 @@ describe('cena', () => {
     expect(errorFrom(() => readSceneFile(broken))).toContain('cena.entities[1].x')
   })
 })
+
+describe('visível', () => {
+  test('aceita false e o carrega como está', () => {
+    const file = readSceneFile({
+      ...scene(),
+      entities: [{ id: 'p1', name: 'Gatilho', x: 0, y: 0, visible: false }],
+    })
+
+    expect(file.entities[0].visible).toBe(false)
+  })
+
+  test('ausente fica indefinido, e a engine decide o padrão', () => {
+    expect(readSceneFile(scene()).entities[0].visible).toBeUndefined()
+  })
+
+  test('texto no lugar de true ou false é recusado, com o caminho do erro', () => {
+    const message = errorFrom(() =>
+      readSceneFile({
+        ...scene(),
+        entities: [{ id: 'p1', name: 'Gatilho', x: 0, y: 0, visible: 'sim' }],
+      }),
+    )
+
+    expect(message).toContain('cena.entities[0].visible')
+    expect(message).toContain('true ou false')
+  })
+})

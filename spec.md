@@ -28,8 +28,9 @@ sem a engine instalada.
 | Formatação | Aspas simples, sem ponto-e-vírgula, 2 espaços |
 
 Herdados do protótipo, não decididos em entrevista: **Tailwind** para estilo, em uso, e
-**Zustand**, que a Fase 1 mostrou ser desnecessário e hoje está no `package.json` sem nenhum
-import. Tirar ou manter é decisão da Fase 2 (pendência 5).
+**Zustand**, que a Fase 1 mostrou ser desnecessário na ponte com o jogo. Na rodada 2 da Fase 2 ele
+ficou, com um lugar definido: o estado que os painéis do editor dividem, e nada do caminho do
+quadro.
 
 ## 3. Arquitetura
 
@@ -193,7 +194,7 @@ Três decisões que a implementação fechou, todas em 2026-09-09:
 - **A ponte React mora em `app/state/`.** `engine/` não pode importar React, então `useGame`,
   `useGameInstance`, `Anchored` e `GameCanvas` ficam na camada que o CLAUDE.md já designa como a
   ponte. Não usam Zustand: `useSyncExternalStore` sobre o `subscribe` do próprio jogo resolve, e
-  já compara o valor antes de re-renderizar.
+  já compara o valor antes de re-renderizar. O Zustand do editor é outro assunto, e não toca nisto.
 
 #### O que ficou deliberadamente de fora da Fase 1
 

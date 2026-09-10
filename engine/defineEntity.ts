@@ -6,6 +6,7 @@ import type { Shape } from './types'
 export interface EntityConfig {
   hitbox?: Shape
   color?: string
+  visible?: boolean
   collidable?: boolean
   update?(step: number): void
   onCollide?(other: Entity): void

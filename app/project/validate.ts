@@ -15,7 +15,6 @@ import type {
 /** Maior valor de tile que cabe na grade, que é de bytes. */
 const MAX_TILE_VALUE = 255
 
-
 /**
  * Erro de leitura de projeto. A mensagem é em pt-BR e diz onde está o problema,
  * porque quem lê é o usuário da engine, não quem a escreveu.
@@ -52,6 +51,12 @@ function asRecord(value: unknown, path: string): Record<string, unknown> {
 function asString(value: unknown, path: string): string {
   present(value, path)
   if (typeof value !== 'string' || value === '') fail(path, 'deveria ser um texto não vazio')
+  return value
+}
+
+function asBoolean(value: unknown, path: string): boolean {
+  present(value, path)
+  if (typeof value !== 'boolean') fail(path, 'deveria ser true ou false')
   return value
 }
 
@@ -204,7 +209,7 @@ function readAnimation(value: unknown, path: string): AnimationData {
   return {
     frames,
     frameDuration: optional(raw.frameDuration, `${path}.frameDuration`, asNumber),
-    loop: raw.loop === undefined ? undefined : raw.loop === true,
+    loop: optional(raw.loop, `${path}.loop`, asBoolean),
   }
 }
 
@@ -266,6 +271,7 @@ function readEntity(value: unknown, path: string): EntityData {
     y: asNumber(raw.y, `${path}.y`),
     script: optional(raw.script, `${path}.script`, asSafeName),
     color: optional(raw.color, `${path}.color`, asString),
+    visible: optional(raw.visible, `${path}.visible`, asBoolean),
     hitbox: optional(raw.hitbox, `${path}.hitbox`, readShape),
     sprite: optional(raw.sprite, `${path}.sprite`, readSprite),
     animation: optional(raw.animation, `${path}.animation`, readAnimation),
