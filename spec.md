@@ -27,8 +27,9 @@ sem a engine instalada.
 | Idiomas | Código em inglês; UI, docs e mensagens em pt-BR |
 | Formatação | Aspas simples, sem ponto-e-vírgula, 2 espaços |
 
-Herdados do protótipo, não decididos em entrevista, revisáveis na Fase 2: **Zustand** para
-estado de interface e **Tailwind** para estilo.
+Herdados do protótipo, não decididos em entrevista: **Tailwind** para estilo, em uso, e
+**Zustand**, que a Fase 1 mostrou ser desnecessário e hoje está no `package.json` sem nenhum
+import. Tirar ou manter é decisão da Fase 2 (pendência 5).
 
 ## 3. Arquitetura
 
