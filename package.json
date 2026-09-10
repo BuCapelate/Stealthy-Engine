@@ -20,6 +20,7 @@
     "next": "^16.3.4",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "typescript": "^6.0.0",
     "zustand": "^5.0.0"
   },
   "devDependencies": {
@@ -32,7 +33,6 @@
     "eslint-config-next": "^16.3.4",
     "husky": "^9.1.7",
     "tailwindcss": "^4.3.0",
-    "typescript": "^6.0.0",
     "vitest": "^5.0.0"
   }
 }
