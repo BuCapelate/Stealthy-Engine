@@ -1,4 +1,4 @@
-import { FOLDERS, PROJECT_FILE, scenePath } from './format'
+import { FOLDERS, PROJECT_FILE, scenePath, scriptPath } from './format'
 
 /** De onde os arquivos do projeto vêm. */
 export type StoreKind = 'electron' | 'memory'
@@ -62,6 +62,23 @@ const DEMO_ROOT = 'projeto-exemplo (em memória)'
 const DEMO_ASSETS = ['heroi.png', 'moeda.png', 'moeda.wav']
 
 /**
+ * Os scripts do exemplo vêm por busca no servidor, do mesmo `public/exemplo/`, porque
+ * o registro de módulos precisa do **texto** do arquivo, e um import comum devolveria
+ * a classe já compilada. A cópia em `examples/` é a que vale para o disco, e um teste
+ * garante que as duas são iguais.
+ */
+const DEMO_SCRIPTS = ['Heroi.ts', 'Moeda.ts']
+
+/** O texto de um arquivo servido pelo Next, em `public/`. */
+async function fetchText(url: string): Promise<string> {
+  const response = await fetch(url)
+  if (!response.ok) {
+    throw new Error(`O exemplo não carregou "${url}": o servidor respondeu ${response.status}.`)
+  }
+  return response.text()
+}
+
+/**
  * O que roda no navegador, com `npm run dev`. Serve o projeto de exemplo e aceita
  * gravação, que vive só enquanto a aba estiver aberta. Salvar de verdade é no app.
  */
@@ -78,13 +95,20 @@ class MemoryProjectStore implements ProjectStore {
   private async seed(): Promise<void> {
     if (this.files.size > 0) return
 
-    const [project, scene] = await Promise.all([
+    const [project, scene, ...scripts] = await Promise.all([
       import('@/examples/projeto-exemplo/projeto.json'),
       import('@/examples/projeto-exemplo/cenas/fase1.json'),
+      // Nome junto do texto: casar por posição de array quebra calado ao mexer na lista.
+      ...DEMO_SCRIPTS.map(async (name) => ({
+        name,
+        source: await fetchText(`/exemplo/scripts/${name}`),
+      })),
     ])
 
     this.files.set(PROJECT_FILE, JSON.stringify(project.default, null, 2))
     this.files.set(scenePath('fase1'), JSON.stringify(scene.default, null, 2))
+
+    for (const script of scripts) this.files.set(scriptPath(script.name), script.source)
   }
 
   async root() {

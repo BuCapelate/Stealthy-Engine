@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
-import { DEFAULT_ENTITY_COLOR, Scene, TileMap } from '@/engine'
-import { LoadedEntity, populateScene, syncEntity, toEntity, toTileMap } from './load'
+import { DEFAULT_ENTITY_COLOR, Entity, Scene, TileMap } from '@/engine'
+import { populateScene, syncEntity, toEntity, toTileMap } from './load'
 
 import type { EntityData, TileMapData } from './format'
 import type { LoadOptions } from './load'
@@ -47,12 +47,10 @@ describe('toTileMap', () => {
 })
 
 describe('toEntity', () => {
-  test('guarda o id e o nome do arquivo', () => {
+  test('sem script, nasce uma entidade comum, na posição do arquivo', () => {
     const entity = toEntity(entityData(), options)
 
-    expect(entity).toBeInstanceOf(LoadedEntity)
-    expect(entity.id).toBe('p1')
-    expect(entity.label).toBe('Jogador')
+    expect(entity).toBeInstanceOf(Entity)
     expect(entity.x).toBe(40)
     expect(entity.y).toBe(24)
   })
@@ -109,7 +107,7 @@ describe('populateScene', () => {
 
     expect(scene.entities[0]).toBeInstanceOf(TileMap)
     expect(loaded).toHaveLength(2)
-    expect(loaded.map((entity) => entity.id)).toEqual(['p1', 'p2'])
+    expect(loaded.map((placed) => placed.id)).toEqual(['p1', 'p2'])
     expect(scene.tileMap).toBe(scene.entities[0])
     expect(scene.tileSize).toBe(16)
   })
@@ -128,13 +126,14 @@ describe('populateScene', () => {
 
   test('a entidade carregada já sabe em que cena está', () => {
     const scene = new Scene()
-    const [entity] = populateScene(
+    const [placed] = populateScene(
       scene,
       { format: 1, name: 'Fase 1', tileMap: tileMapData(), entities: [entityData()] },
       options,
     )
 
-    expect(entity.scene).toBe(scene)
+    expect(placed.id).toBe('p1')
+    expect(placed.entity.scene).toBe(scene)
   })
 })
 
@@ -178,5 +177,71 @@ describe('syncEntity', () => {
     syncEntity(entity, { ...entityData(), x: 1 })
 
     expect(entity.sprite).toBe(sprite)
+  })
+})
+
+describe('entidade com script', () => {
+  class Heroi extends Entity {
+    speed = 90
+    color = '#00ff00'
+    steps = 0
+
+    update(): void {
+      this.steps++
+    }
+  }
+
+  const withScript = (): LoadOptions => ({ ...options, entityClass: () => Heroi })
+
+  test('a entidade nasce da classe do script, com o comportamento dela', () => {
+    const entity = toEntity(entityData(), withScript())
+
+    expect(entity).toBeInstanceOf(Heroi)
+    expect((entity as Heroi).speed).toBe(90)
+  })
+
+  test('o arquivo manda na posição, sempre', () => {
+    const entity = toEntity({ ...entityData(), x: 7, y: 9 }, withScript())
+
+    expect(entity.x).toBe(7)
+    expect(entity.y).toBe(9)
+  })
+
+  test('o que o arquivo diz vence o que o script escolheu', () => {
+    const entity = toEntity({ ...entityData(), color: '#ff0000' }, withScript())
+    expect(entity.color).toBe('#ff0000')
+  })
+
+  test('o que o arquivo cala fica como o script deixou', () => {
+    // Sem cor no arquivo: apagar aqui o verde do script seria apagar decisão de código.
+    const entity = toEntity(entityData(), withScript())
+    expect(entity.color).toBe('#00ff00')
+  })
+
+  test('o update do script roda dentro da cena', () => {
+    const scene = new Scene()
+    const [placed] = populateScene(
+      scene,
+      { format: 1, name: 'Fase 1', tileMap: null, entities: [entityData()] },
+      withScript(),
+    )
+
+    scene.update(1 / 60)
+    expect((placed.entity as Heroi).steps).toBe(1)
+  })
+
+  test('entidade sem script na mesma cena continua comum', () => {
+    const scene = new Scene()
+    const scripted = { ...entityData(), id: 'p1', script: 'Heroi.ts' }
+    const plain = { ...entityData(), id: 'p2' }
+
+    const placed = populateScene(
+      scene,
+      { format: 1, name: 'Fase 1', tileMap: null, entities: [scripted, plain] },
+      { ...options, entityClass: (data) => (data.script === undefined ? null : Heroi) },
+    )
+
+    expect(placed[0].entity).toBeInstanceOf(Heroi)
+    expect(placed[1].entity).not.toBeInstanceOf(Heroi)
   })
 })

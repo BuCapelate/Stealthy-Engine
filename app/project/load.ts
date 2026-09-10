@@ -23,25 +23,31 @@ import type {
 } from './format'
 import type { Scene, Shape } from '@/engine'
 
+/**
+ * Uma classe de entidade que dá para instanciar, que é o que o script do usuário
+ * exporta como default. Não é o `EntityClass` da engine: aquele é abstrato, serve
+ * para procurar por tipo na cena, e não pode ser construído.
+ */
+export type EntityMaker = new (x?: number, y?: number) => Entity
+
+/** Quem sabe dizer a classe de cada entidade da cena. */
+export type EntityClassFor = (data: EntityData) => EntityMaker | null
+
 /** O que o carregador precisa saber do mundo de fora. */
 export interface LoadOptions {
   /** Transforma um caminho dentro do projeto na URL que o navegador consegue carregar. */
   assetUrl: (path: string) => string
+  /**
+   * A classe que dá comportamento a esta entidade, ou null para uma entidade sem
+   * script. Só existe quando o jogo está rodando: o editor mostra a cena parada.
+   */
+  entityClass?: EntityClassFor
 }
 
-/** Uma entidade vinda de arquivo. Guarda o id, para o editor saber quem é quem. */
-export class LoadedEntity extends Entity {
-  /** O id que a entidade tem no arquivo da cena. */
-  readonly id: string
-
-  /** O nome que aparece no editor. */
-  readonly label: string
-
-  constructor(data: EntityData) {
-    super(data.x, data.y)
-    this.id = data.id
-    this.label = data.name
-  }
+/** Uma entidade já colocada na cena, com o id que ela tem no arquivo. */
+export interface PlacedEntity {
+  id: string
+  entity: Entity
 }
 
 function toShape(data: ShapeData): Shape {
@@ -73,10 +79,13 @@ export function toTileMap(data: TileMapData): TileMap {
 }
 
 /**
- * Reflete na entidade viva o que o editor mudou no arquivo. Só os campos que o
- * inspetor mexe: refazer o sprite recarregaria a imagem a cada tecla digitada.
+ * Reflete na entidade viva o que o **editor** mudou no arquivo. Campo apagado no
+ * inspetor volta ao padrão da engine, que é o que o usuário acabou de pedir ao apagar.
+ *
+ * Não sirva para montar o jogo: lá o script manda no que o arquivo não diz, e este
+ * aqui apagaria o que o script escolheu. Quem monta é applyData.
  */
-export function syncEntity(entity: LoadedEntity, data: EntityData): void {
+export function syncEntity(entity: Entity, data: EntityData): void {
   entity.x = data.x
   entity.y = data.y
   entity.color = data.color ?? DEFAULT_ENTITY_COLOR
@@ -87,33 +96,47 @@ export function syncEntity(entity: LoadedEntity, data: EntityData): void {
       : toShape(data.hitbox)
 }
 
-/** Constrói uma entidade da engine a partir do que está no arquivo. */
-export function toEntity(data: EntityData, options: LoadOptions): LoadedEntity {
-  const entity = new LoadedEntity(data)
+/**
+ * Escreve na entidade o que o arquivo da cena diz, e **só** isso. O que o arquivo
+ * cala fica como o script deixou: o script é o comportamento e os padrões, o arquivo
+ * é onde a entidade está e o que aquela cópia tem de diferente.
+ */
+function applyData(entity: Entity, data: EntityData, options: LoadOptions): void {
+  entity.x = data.x
+  entity.y = data.y
 
-  syncEntity(entity, data)
+  if (data.hitbox !== undefined) entity.hitbox = toShape(data.hitbox)
+  if (data.color !== undefined) entity.color = data.color
+  if (data.visible !== undefined) entity.visible = data.visible
   if (data.sprite !== undefined) entity.sprite = toSprite(data.sprite, options)
   if (data.animation !== undefined) entity.animation = toAnimation(data.animation)
+}
 
+/** Constrói a entidade que o arquivo descreve, com o script dela quando houver um. */
+export function toEntity(data: EntityData, options: LoadOptions): Entity {
+  const Made = options.entityClass?.(data) ?? null
+  const entity = Made === null ? new Entity(data.x, data.y) : new Made(data.x, data.y)
+
+  applyData(entity, data, options)
   return entity
 }
 
 /** Põe na cena o mapa e as entidades do arquivo. A cena já existente é preservada. */
-export function populateScene(scene: Scene, file: SceneFile, options: LoadOptions): LoadedEntity[] {
+export function populateScene(scene: Scene, file: SceneFile, options: LoadOptions): PlacedEntity[] {
   if (file.tileMap !== null) scene.add(toTileMap(file.tileMap))
 
-  const loaded: LoadedEntity[] = []
+  const placed: PlacedEntity[] = []
   for (const data of file.entities) {
-    loaded.push(scene.add(toEntity(data, options)))
+    placed.push({ id: data.id, entity: scene.add(toEntity(data, options)) })
   }
 
-  return loaded
+  return placed
 }
 
-/** Um jogo montado a partir de arquivos, sem nenhum código do usuário ainda. */
+/** Um jogo montado a partir dos arquivos do projeto. */
 export class ProjectGame extends Game {
   /** As entidades da cena, na ordem em que estão no arquivo. */
-  readonly entities: LoadedEntity[]
+  readonly entities: PlacedEntity[]
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -126,10 +149,10 @@ export class ProjectGame extends Game {
     this.entities = populateScene(this.scene, scene, options)
 
     if (scene.cameraFollows !== undefined) {
-      const target = this.entities.find((entity) => entity.id === scene.cameraFollows)
+      const target = this.entities.find((placed) => placed.id === scene.cameraFollows)
       if (target !== undefined) {
-        this.camera.follow(target)
-        this.camera.centerOn(target.x, target.y)
+        this.camera.follow(target.entity)
+        this.camera.centerOn(target.entity.x, target.entity.y)
       }
     }
   }

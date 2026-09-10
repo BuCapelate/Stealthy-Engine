@@ -283,9 +283,25 @@ O usuário escreve **import normal**, como em qualquer projeto TypeScript:
 import { Entity, box } from 'stelty'
 ```
 
-**Pendente:** como o especificador `stelty` é resolvido em tempo de execução, entre mapa de
-importação nativo e reescrita para uma URL de módulo. Fecha na rodada 3 da Fase 2, quando o
-código do usuário passar a rodar de fato.
+**Como o `stelty` é resolvido (Decidido em 2026-09-10).** Por um **registro de módulos**
+próprio, em `app/project/ModuleRegistry.ts`, e não pelo mapa de importação do navegador. Cada
+arquivo do usuário é compilado para CommonJS e avaliado uma vez; o `require` que o registro
+entrega devolve a API pública da engine para `stelty` e os outros arquivos do projeto para
+caminho relativo. Importar qualquer outra coisa é recusado com uma frase que diz o que vale.
+
+Escolhido em cima da alternativa nativa porque não depende de recurso do navegador, roda igual
+no editor, no aplicativo e no jogo exportado da Fase 4, e mantém o erro apontando para o `.ts`
+que a pessoa escreveu, em vez de para uma URL `blob:`.
+
+**Onde compila (Decidido em 2026-09-10).** No próprio editor, junto do Monaco, e não no processo
+de sistema. Uma cópia só do compilador serve o autocomplete e a execução, e `npm run dev`
+continua rodando o fluxo inteiro no navegador. O compilador entra por import dinâmico, quando o
+usuário manda jogar: carregá-lo junto com a página trava a interface antes de ela existir.
+
+**O que um script é.** Um arquivo em `scripts/` que exporta como `default` uma classe de
+entidade, nas duas formas que a engine já tem. A entidade da cena aponta para ele pelo campo
+`script`. O script manda no comportamento e nos padrões; o arquivo da cena manda na posição e
+no que aquela cópia tem de diferente.
 
 ## 5.1 O editor de código (Fase 2) — Decidido em 2026-09-09
 
@@ -322,12 +338,12 @@ implica perder rotas de API e renderização no servidor; se o executável será
 Fechadas em 2026-09-09: as oito da Fase 1, que viraram §3.2 e §3.3, e as cinco que travavam a
 Fase 2, que viraram §3.4, §3.5, §4, §5 e §5.1. Restam:
 
-1. Schema de `projeto.json` e de uma cena, e o número de versão do formato (§4, rodada 1 da
-   Fase 2)
-2. Como o especificador `stelty` é resolvido em tempo de execução (§5, rodada 3 da Fase 2)
-3. Alternância entre blocos e TS: uma via ou duas (§6, Fase 3)
-4. Conjunto inicial de blocos (§6, Fase 3)
-5. Export estático do Next e assinatura do executável (§7, Fase 4)
+Fechadas depois: o schema de `projeto.json` e de uma cena, em 2026-09-10, que virou o §4 e o
+código de `app/project/`; e a resolução do `stelty`, em 2026-09-10, que virou o §5. Restam:
+
+1. Alternância entre blocos e TS: uma via ou duas (§6, Fase 3)
+2. Conjunto inicial de blocos (§6, Fase 3)
+3. Export estático do Next e assinatura do executável (§7, Fase 4)
 
 Cada pendência é fechada por decisão explícita do dono do projeto e registrada em
 [memory.md](memory.md) com data.

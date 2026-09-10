@@ -3,8 +3,13 @@
   "name": "Fase 1",
   "tileMap": {
     "tileSize": 16,
-    "legend": { ".": 0, "#": 1 },
-    "colors": ["#2b2f3a"],
+    "legend": {
+      ".": 0,
+      "#": 1
+    },
+    "colors": [
+      "#2b2f3a"
+    ],
     "rows": [
       "########################################",
       "#......................................#",
@@ -35,7 +40,13 @@
       "name": "Herói",
       "x": 328,
       "y": 24,
-      "hitbox": { "kind": "box", "width": 10, "height": 6, "offsetX": -5, "offsetY": -4 },
+      "hitbox": {
+        "kind": "box",
+        "width": 10,
+        "height": 6,
+        "offsetX": -5,
+        "offsetY": -4
+      },
       "sprite": {
         "asset": "heroi.png",
         "frameWidth": 16,
@@ -43,14 +54,27 @@
         "originX": -8,
         "originY": -14
       },
-      "animation": { "frames": [0, 1, 2, 3], "frameDuration": 0.12, "loop": true }
+      "animation": {
+        "frames": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "frameDuration": 0.12,
+        "loop": true
+      },
+      "script": "Heroi.ts"
     },
     {
       "id": "moeda-1",
       "name": "Moeda da esquerda",
       "x": 56,
       "y": 120,
-      "hitbox": { "kind": "circle", "radius": 5 },
+      "hitbox": {
+        "kind": "circle",
+        "radius": 5
+      },
       "sprite": {
         "asset": "moeda.png",
         "frameWidth": 8,
@@ -58,14 +82,27 @@
         "originX": -4,
         "originY": -4
       },
-      "animation": { "frames": [0, 1, 2, 3], "frameDuration": 0.14, "loop": true }
+      "animation": {
+        "frames": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "frameDuration": 0.14,
+        "loop": true
+      },
+      "script": "Moeda.ts"
     },
     {
       "id": "moeda-2",
       "name": "Moeda da direita",
       "x": 600,
       "y": 264,
-      "hitbox": { "kind": "circle", "radius": 5 },
+      "hitbox": {
+        "kind": "circle",
+        "radius": 5
+      },
       "sprite": {
         "asset": "moeda.png",
         "frameWidth": 8,
@@ -73,7 +110,17 @@
         "originX": -4,
         "originY": -4
       },
-      "animation": { "frames": [0, 1, 2, 3], "frameDuration": 0.14, "loop": true }
+      "animation": {
+        "frames": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "frameDuration": 0.14,
+        "loop": true
+      },
+      "script": "Moeda.ts"
     },
     {
       "id": "placa",
@@ -81,7 +128,11 @@
       "x": 360,
       "y": 24,
       "color": "#f2c94c",
-      "hitbox": { "kind": "box", "width": 6, "height": 10 }
+      "hitbox": {
+        "kind": "box",
+        "width": 6,
+        "height": 10
+      }
     }
   ]
 }

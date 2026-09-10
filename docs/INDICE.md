@@ -21,6 +21,7 @@ Receitas com a API pública.
 2. [Entidades](usando/02-entidades.md)
 3. [HUD em HTML](usando/03-hud-em-html.md)
 4. [Câmera](usando/04-camera.md)
+5. [Comportamento com TypeScript](usando/05-scripts.md)
 
 ## Blocos
 

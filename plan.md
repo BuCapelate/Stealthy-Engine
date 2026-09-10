@@ -81,12 +81,26 @@ próprio, passando pela mesma cerca que o Electron usa.
 **Não fica pronto aqui:** o mapa de tiles ainda não se edita, e a prévia continua movida pelo
 `PreviewWalker`.
 
-### Rodada 3 — Código do usuário
+### Rodada 3a — O script do usuário rodando ✅ (2026-09-10)
 
-1. Monaco, com os tipos da engine carregados para autocomplete e erro de tipo.
-2. Compilar o TS do usuário e resolver o especificador `stelty` (fecha a pendência 2).
-3. Rodar o jogo dentro do editor, com play e stop.
-4. `docs/usando/` cobrindo o fluxo do editor.
+- [x] `compile.ts`: o compilador oficial do TypeScript, carregado sob demanda, com as
+      mensagens de erro em pt-BR
+- [x] `ModuleRegistry.ts`: o registro que resolve `stelty` e os caminhos relativos
+      entre os arquivos do projeto (fecha a pendência 2)
+- [x] A entidade nasce da classe que o script dela exporta; o arquivo da cena manda no que diz
+- [x] Play e stop no editor, com pausa; o `PreviewWalker` saiu
+- [x] `examples/projeto-exemplo/scripts/` com herói e moeda de verdade, conferidos pelo gate
+- [x] `docs/usando/05-scripts.md`
+
+**Entregável, preso em teste:** os arquivos de verdade do exemplo compilam, viram classes e
+movem as entidades: o herói anda com o teclado, para na parede, não corre mais na diagonal, e a
+moeda some ao encostar nele. Tirar o campo `script` da cena derruba exatamente esses testes.
+
+### Rodada 3b — Monaco
+
+1. Monaco no editor, com os tipos da engine carregados para autocomplete e erro de tipo.
+2. Editar o script dentro do editor e salvar em disco.
+3. `docs/usando/` cobrindo o fluxo do editor de ponta a ponta.
 
 **Entregável:** criar um projeto, colocar um sprite, escrever um script TS com HUD em HTML e
 rodar dentro do editor.

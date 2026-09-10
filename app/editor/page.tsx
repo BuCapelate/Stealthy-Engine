@@ -1,11 +1,8 @@
 'use client'
 
-import { useCallback, useState } from 'react'
+import { useState } from 'react'
 
-import { Entity } from '@/engine'
-import { GameCanvas } from '@/app/state'
 import { FOLDERS, scenePath } from '@/app/project/format'
-import { ProjectGame } from '@/app/project/load'
 import { openProject } from '@/app/project/open'
 import { saveScene } from '@/app/project/save'
 import { projectStore } from '@/app/project/store'
@@ -13,12 +10,12 @@ import { projectStore } from '@/app/project/store'
 import { AssetPanel } from './AssetPanel'
 import { Console } from './Console'
 import { Inspector } from './Inspector'
-import { PreviewWalker } from './PreviewWalker'
+import { Play } from './Play'
 import { SceneTree } from './SceneTree'
 import { SceneView } from './SceneView'
 import { useEditor } from './store'
 
-type Mode = 'edit' | 'preview'
+type Mode = 'edit' | 'play'
 
 const BUTTON =
   'rounded px-3 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40'
@@ -102,10 +99,10 @@ export default function EditorPage() {
           {project !== null && (
             <button
               type="button"
-              onClick={() => setMode(mode === 'edit' ? 'preview' : 'edit')}
+              onClick={() => setMode(mode === 'edit' ? 'play' : 'edit')}
               className={`${BUTTON} bg-neutral-800 text-neutral-100 hover:bg-neutral-700`}
             >
-              {mode === 'edit' ? 'Prévia' : 'Voltar a editar'}
+              {mode === 'edit' ? 'Jogar' : 'Parar'}
             </button>
           )}
 
@@ -134,15 +131,15 @@ export default function EditorPage() {
       ) : (
         <div className="grid flex-1 grid-cols-1 gap-4 lg:grid-cols-[1fr_20rem]">
           <div className="flex min-w-0 flex-col gap-4">
-            {mode === 'edit' ? <SceneView /> : <Preview key={generation} />}
+            {mode === 'edit' ? <SceneView /> : <Play key={generation} />}
             <Console />
           </div>
 
           <div className="flex flex-col gap-4">
-            {mode === 'preview' && (
+            {mode === 'play' && (
               <p className="rounded border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
-                A prévia é um retrato de quando você entrou nela. Editar aqui muda o arquivo, mas
-                não o que está rodando: volte a editar e entre de novo para ver.
+                O jogo é um retrato de quando você mandou jogar. Editar aqui muda o arquivo, mas
+                não a partida em andamento: pare e jogue de novo para ver.
               </p>
             )}
             <SceneTree />
@@ -152,49 +149,5 @@ export default function EditorPage() {
         </div>
       )}
     </main>
-  )
-}
-
-/** O jogo rodando de verdade. Ainda sem script do usuário: isso é a rodada 3. */
-function Preview() {
-  const scene = useEditor((state) => state.scene)
-  const project = useEditor((state) => state.project)
-  const assetUrl = useEditor((state) => state.assetUrl)
-
-  const create = useCallback(
-    (canvas: HTMLCanvasElement) => {
-      // A guarda de render abaixo já garante os três; isto é o que o tipo pede.
-      if (scene === null || project === null || assetUrl === null) {
-        throw new Error('A prévia só existe com um projeto aberto.')
-      }
-
-      const game = new ProjectGame(canvas, project, scene, { assetUrl })
-
-      // Temporário, sai na rodada 3: dá movimento a quem a câmera segue, para
-      // dar para conferir mapa, colisão e câmera com o que veio do disco.
-      const followed = game.camera.following
-      if (followed instanceof Entity) game.scene.add(new PreviewWalker(followed))
-
-      return game
-    },
-    [scene, project, assetUrl],
-  )
-
-  if (scene === null || project === null || assetUrl === null) return null
-
-  return (
-    // A tela do jogo tem o tamanho que o projeto pediu, e pode ser maior que a coluna:
-    // rolar é melhor que encolher, porque encolher borraria a arte em pixel.
-    <div className="flex max-w-full flex-col items-center gap-2 overflow-auto">
-      <GameCanvas
-        create={create}
-        width={project.width}
-        height={project.height}
-        scale={project.scale}
-      />
-      <p className="text-xs text-neutral-500">
-        WASD ou setas movem quem a câmera segue. Clique no canvas antes de usar o teclado.
-      </p>
-    </div>
   )
 }

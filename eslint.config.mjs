@@ -6,6 +6,19 @@ const eslintConfig = [
   ...nextVitals,
   ...nextTypescript,
   {
+    // "stelty" é o nome que o jogo do usuário usa. Dentro do repositório o caminho é
+    // @/engine, e ter dois nomes para a mesma coisa esconderia import errado numa busca.
+    rules: {
+      'no-restricted-imports': ['error', { paths: [{ name: 'stelty', message: 'Use @/engine.' }] }],
+    },
+  },
+  {
+    files: ['examples/**/*.ts', 'public/**/*.ts'],
+    rules: {
+      'no-restricted-imports': 'off',
+    },
+  },
+  {
     files: ['electron/**/*.cjs'],
     rules: {
       '@typescript-eslint/no-require-imports': 'off',

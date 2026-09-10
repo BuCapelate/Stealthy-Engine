@@ -13,7 +13,9 @@
   raiz imposta no processo de sistema, e o projeto de exemplo abrindo no editor.
 - **Rodada 2 da Fase 2 concluída** em 2026-09-10: cena, inspetor, assets e console, com a cena
   voltando para o disco sem perder o que o leitor não modela.
-- **Agora:** rodada 3, Monaco e o script do usuário rodando.
+- **Rodada 3a concluída** em 2026-09-10: o TypeScript do usuário compila e roda dentro do editor,
+  com play, pausa e stop.
+- **Agora:** rodada 3b, o Monaco.
 
 ## Como rodar
 
@@ -99,6 +101,10 @@ Decisões que abrem a Fase 2, **2026-09-09**:
 | 47 | Erro de disco é traduzido para pt-BR na borda, em `project-access.cjs`, porque o texto chega ao usuário |
 | 48 | `Entity.visible` separa aparecer de colidir. Entidade invisível continua recebendo `update` e continua batendo, que é como se faz zona de gatilho |
 | 49 | Gravar cena parte do JSON como veio do disco e escreve só os campos que o inspetor mexe. Serializar a partir dos nossos tipos apagaria o que o usuário escreveu à mão |
+| 50 | O `stelty` é resolvido por registro de módulos próprio, e não pelo mapa de importação do navegador: roda igual no editor, no app e no jogo exportado, e o erro aponta o `.ts` do usuário |
+| 51 | O compilador roda no editor, junto do Monaco, e entra por import dinâmico ao mandar jogar |
+| 52 | Um script exporta `default` uma classe de entidade; o script manda no comportamento, o arquivo da cena manda na posição e no que aquela cópia tem de diferente |
+| 53 | Um jogo só importa `stelty` e os arquivos do próprio projeto. Pacote de fora é recusado com a frase que diz o que vale |
 
 ## Notas técnicas a não esquecer
 
@@ -153,6 +159,16 @@ Decisões que abrem a Fase 2, **2026-09-09**:
   barrada pela regra do projeto. Para apagar algo de propósito, `rm` do arquivo e `rmdir` da
   pasta passam.
 
+- **`?raw` não funciona neste Next.** `import x from './Arquivo.ts?raw'` devolve o **módulo
+  compilado**, ignorando a query: o registro recebeu uma classe onde esperava texto, e o erro que
+  apareceu foi "falta o export default", a três camadas de distância da causa. Os scripts do
+  exemplo passaram a vir por `fetch` de `public/exemplo/`.
+- **Importar o compilador estaticamente trava a página antes de ela existir.** Com o TypeScript
+  no pacote inicial do editor, a hidratação não terminava e nenhum botão respondia, sem erro
+  nenhum no console. Carregue peça grande por import dinâmico, na hora em que ela é usada.
+- **A ferramenta de clique automatizado erra o alvo às vezes**, mesmo com a coordenada certa.
+  Quando um clique "não faz nada" e o elemento está hidratado, clique pelo DOM antes de suspeitar
+  do código.
 - **Trocar uma validação frouxa por uma estrita quebra arquivo que já existe.** O `loop` da
   animação era lido como `raw.loop === true`, então `"loop": 1` virava `false` calado; agora
   é `asBoolean` e recusa a cena inteira. É melhor assim, mas é mudança de compatibilidade do
@@ -168,6 +184,23 @@ Decisões que abrem a Fase 2, **2026-09-09**:
   em andamento.
 
 ## Pendências conhecidas do editor
+
+- **`typescript` ainda está em `devDependencies`** e agora roda dentro do app. Mover para
+  `dependencies` depende de `npm install`, que precisa de autorização por escrito.
+- **O projeto de exemplo existe em duas cópias**, `examples/projeto-exemplo/` e
+  `public/exemplo/`, porque o Next só serve o que está em `public/`. Um teste garante que os
+  scripts das duas são iguais; os assets ainda são cópia manual sem guarda.
+- **O `stelty` que o script recebe é a instância viva da engine.** Um script que mexa no
+  `prototype` de `Entity` contamina também a cena parada do editor, e o estrago sobrevive ao
+  "Parar": o registro morre a cada partida, o módulo não. Isolamento de verdade, com iframe ou
+  worker, é assunto da Fase 4.
+- **Parar o jogo não desfaz o que o script criou fora da engine.** `setInterval`,
+  `addEventListener` e afins seguem vivos em modo de edição. Está escrito na documentação.
+- **Na rodada 3b o mesmo botão vai juntar script salvo com cena não salva:** os scripts vêm do
+  disco, a cena vem do store do editor, que pode estar suja. Decidir o que "jogar" significa
+  antes de o Monaco chegar.
+- **O script do usuário roda com o mesmo poder da página.** Não há sandbox: a cerca é a pasta do
+  projeto, no processo de sistema. Vale escrito porque a Fase 4 distribui projeto de terceiros.
 
 Não travam a rodada 3, mas ficam registradas porque são perda silenciosa se esquecidas:
 
@@ -210,6 +243,14 @@ Nenhuma trava a Fase 1.
   Verificado no navegador em `/exemplo`: anda, desliza na parede, para no limite do mapa, pega
   moeda com som, o HUD conta, o balão ancorado segue o personagem e a pausa congela o jogo.
   51 testes verdes.
+
+- **2026-09-10** — Fase 2, rodada 3a: o script do usuário rodando. O compilador oficial do
+  TypeScript, carregado sob demanda e falando pt-BR, mais um registro de módulos que resolve o
+  `stelty` e os caminhos relativos entre os arquivos do projeto. A entidade passa a nascer da
+  classe que o script dela exporta, e o `PreviewWalker` foi aposentado. Três descobertas caras
+  no caminho: `?raw` não funciona neste Next, importar o compilador estaticamente trava a
+  hidratação, e o clique automatizado erra o alvo. O caminho inteiro ficou preso em teste, com os
+  arquivos de verdade do exemplo. 212 testes verdes.
 
 - **2026-09-10** — Fase 2, rodada 2: as telas do editor. Cena parada com clique e arrasto,
   inspetor, lista da cena, painel de assets e console, com o estado dividido em Zustand, e a

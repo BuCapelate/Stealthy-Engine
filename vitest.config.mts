@@ -12,6 +12,7 @@ export default defineConfig({
       'blocks/**/*.test.ts',
       'app/**/*.test.ts',
       'electron/**/*.test.ts',
+      'examples/**/*.test.ts',
     ],
   },
 })

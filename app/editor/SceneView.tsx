@@ -7,8 +7,7 @@ import { populateScene, syncEntity } from '@/app/project/load'
 import { pickAt, worldSize } from './pick'
 import { useEditor } from './store'
 
-import type { LoadedEntity } from '@/app/project/load'
-import type { Box } from '@/engine'
+import type { Box, Entity } from '@/engine'
 import type { EntityData, ProjectFile, SceneFile } from '@/app/project/format'
 import type { PointerEvent } from 'react'
 
@@ -41,7 +40,7 @@ function size(scene: SceneFile | null, project: ProjectFile | null) {
  * Marca a entidade selecionada. A caixa é a de colisão de verdade, sem o aumento que
  * o clique usa: o contorno não pode mentir sobre onde a entidade encosta.
  */
-function outline(ctx: CanvasRenderingContext2D, entity: LoadedEntity, area: Box): void {
+function outline(ctx: CanvasRenderingContext2D, entity: Entity, area: Box): void {
   const x = Math.floor(entity.x) + 0.5
   const y = Math.floor(entity.y) + 0.5
 
@@ -69,7 +68,7 @@ function outline(ctx: CanvasRenderingContext2D, entity: LoadedEntity, area: Box)
  */
 function reflect(
   scene: SceneFile,
-  byId: Map<string, LoadedEntity>,
+  byId: Map<string, Entity>,
   shown: Map<string, EntityData>,
 ): boolean {
   let changed = false
@@ -114,9 +113,9 @@ export function SceneView() {
 
     const assetUrl = start.assetUrl
     const engineScene = new Scene()
-    const byId = new Map<string, LoadedEntity>()
-    for (const entity of populateScene(engineScene, start.scene, { assetUrl })) {
-      byId.set(entity.id, entity)
+    const byId = new Map<string, Entity>()
+    for (const placed of populateScene(engineScene, start.scene, { assetUrl })) {
+      byId.set(placed.id, placed.entity)
     }
 
     const renderer = new Renderer(ctx, { width: canvas.width, height: canvas.height })
