@@ -15,7 +15,9 @@
   voltando para o disco sem perder o que o leitor não modela.
 - **Rodada 3a concluída** em 2026-09-10: o TypeScript do usuário compila e roda dentro do editor,
   com play, pausa e stop.
-- **Agora:** rodada 3b, o Monaco.
+- **Rodada 3b concluída** em 2026-09-10: Monaco no editor, com autocomplete e erro de tipo sobre a
+  API da engine. **Fase 2 fechada.**
+- **Agora:** Fase 3, os blocos. Fechar antes as pendências 1 e 2 do índice.
 
 ## Como rodar
 
@@ -105,6 +107,9 @@ Decisões que abrem a Fase 2, **2026-09-09**:
 | 51 | O compilador roda no editor, junto do Monaco, e entra por import dinâmico ao mandar jogar |
 | 52 | Um script exporta `default` uma classe de entidade; o script manda no comportamento, o arquivo da cena manda na posição e no que aquela cópia tem de diferente |
 | 53 | Um jogo só importa `stelty` e os arquivos do próprio projeto. Pacote de fora é recusado com a frase que diz o que vale |
+| 54 | O Monaco entra por cópia local em `public/monaco`, posta pelo `npm install`, e não por CDN nem pelo empacotador: o app tem que abrir sem internet |
+| 55 | As declarações da engine são geradas e **entram no git**, e o gate refaz e compara. Arquivo gerado que ninguém confere vira autocomplete mentindo |
+| 56 | Jogar roda o que está na tela, salvo ou não. Cena e script saem da memória do editor |
 
 ## Notas técnicas a não esquecer
 
@@ -159,6 +164,12 @@ Decisões que abrem a Fase 2, **2026-09-09**:
   barrada pela regra do projeto. Para apagar algo de propósito, `rm` do arquivo e `rmdir` da
   pasta passam.
 
+- **O `vs/nls` do Monaco 0.56 trava o carregamento.** Pedir a tradução pelo caminho oficial faz
+  o carregador AMD esperar um `define` que o arquivo de mensagens não tem, e `editor.main`
+  nunca chama de volta — sem erro nenhum, só uma tela vazia. O jeito que funciona é carregar
+  `nls/lang/pt-br.js` como script comum antes do carregador: ele só preenche uma global.
+- **O ESLint varria os 24 MB do Monaco copiado.** O gate foi de 15 s para minutos sem ninguém
+  entender por quê. Pasta de terceiro em `public/` precisa entrar em `ignores`.
 - **`?raw` não funciona neste Next.** `import x from './Arquivo.ts?raw'` devolve o **módulo
   compilado**, ignorando a query: o registro recebeu uma classe onde esperava texto, e o erro que
   apareceu foi "falta o export default", a três camadas de distância da causa. Os scripts do
@@ -185,8 +196,20 @@ Decisões que abrem a Fase 2, **2026-09-09**:
 
 ## Pendências conhecidas do editor
 
-- **`typescript` ainda está em `devDependencies`** e agora roda dentro do app. Mover para
-  `dependencies` depende de `npm install`, que precisa de autorização por escrito.
+- **Não dá para criar** projeto, cena ou arquivo de script pelo editor: só editar o que já existe.
+- **Fechar a aba ou a janela com texto não salvo perde tudo, sem pergunta.** Não há
+  `beforeunload` em lugar nenhum. Antes da 3b só a cena estava em jogo; agora é código, e o
+  custo subiu.
+- **Salvar sobrescreve o disco sem conferir se ele mudou**, e isso agora vale para script também:
+  editar um arquivo por fora com o projeto aberto e depois salvar apaga a edição externa calado.
+- **Trocar de aba descarta o desfazer** do editor de código: os modelos do Monaco são criados e
+  destruídos junto com o painel.
+- **O editor aceita import mais fundo do que o runtime.** As declarações entram todas sob
+  `node_modules/stelty/`, então `import { moveAndCollide } from 'stelty/Collision'` completa e
+  passa na verificação de tipos, e só é recusado na hora de jogar. O conserto é emitir um
+  `index.d.ts` achatado, ou registrar os módulos internos fora do alcance do resolvedor.
+- **O erro de tipo do Monaco sai em inglês.** A interface dele está em pt-BR, mas a mensagem vem
+  do compilador embutido, que não usa as mensagens traduzidas que o `compile.ts` carrega.
 - **O projeto de exemplo existe em duas cópias**, `examples/projeto-exemplo/` e
   `public/exemplo/`, porque o Next só serve o que está em `public/`. Um teste garante que os
   scripts das duas são iguais; os assets ainda são cópia manual sem guarda.
@@ -243,6 +266,13 @@ Nenhuma trava a Fase 1.
   Verificado no navegador em `/exemplo`: anda, desliza na parede, para no limite do mapa, pega
   moeda com som, o HUD conta, o balão ancorado segue o personagem e a pausa congela o jogo.
   51 testes verdes.
+
+- **2026-09-10** — Fase 2, rodada 3b: o Monaco. Cópia local posta pelo `npm install`, abas
+  Cena e Código, um modelo por script para um arquivo enxergar o outro, e as declarações da
+  engine registradas como `node_modules/stelty`. Verificado no navegador: `this.move('texto', 0)`
+  acusa o tipo errado contra a assinatura de verdade, e a dica mostra o JSDoc em pt-BR que a
+  convenção do CLAUDE.md existe para produzir. Jogar passou a rodar o que está na tela: quebrar o
+  script sem salvar e mandar jogar mostra o erro do texto editado. **Fase 2 fechada.**
 
 - **2026-09-10** — Fase 2, rodada 3a: o script do usuário rodando. O compilador oficial do
   TypeScript, carregado sob demanda e falando pt-BR, mais um registro de módulos que resolve o

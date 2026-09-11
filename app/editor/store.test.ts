@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from 'vitest'
 
-import { useEditor } from './store'
+import { unsavedScripts, useEditor } from './store'
 
 import type { ProjectFile, SceneFile } from '@/app/project/format'
 import type { OpenProject } from '@/app/project/open'
@@ -45,7 +45,7 @@ function opened(): OpenProject {
 beforeEach(() => {
   useEditor.getState().closed()
   useEditor.setState({ messages: [] })
-  useEditor.getState().opened(opened(), [])
+  useEditor.getState().opened(opened(), [], [])
 })
 
 describe('abrir', () => {
@@ -59,7 +59,7 @@ describe('abrir', () => {
 
   test('cada abertura sobe a geração, para a cena ser remontada do zero', () => {
     const before = useEditor.getState().generation
-    useEditor.getState().opened(opened(), [])
+    useEditor.getState().opened(opened(), [], [])
 
     expect(useEditor.getState().generation).toBe(before + 1)
   })
@@ -148,5 +148,61 @@ describe('fechar', () => {
     expect(state.scene).toBeNull()
     expect(state.project).toBeNull()
     expect(state.dirty).toBe(false)
+  })
+})
+
+describe('scripts', () => {
+  const withScripts = () => {
+    useEditor.getState().closed()
+    useEditor
+      .getState()
+      .opened(opened(), [], [{ file: 'scripts/Heroi.ts', source: 'export default 1' }])
+  }
+
+  test('abrir traz o texto de cada script e deixa o primeiro na tela', () => {
+    withScripts()
+    const state = useEditor.getState()
+
+    expect(state.scripts['scripts/Heroi.ts']).toBe('export default 1')
+    expect(state.openScript).toBe('scripts/Heroi.ts')
+    expect(unsavedScripts(state)).toEqual([])
+  })
+
+  test('digitar marca o arquivo como não salvo', () => {
+    withScripts()
+    useEditor.getState().editScript('scripts/Heroi.ts', 'export default 2')
+
+    expect(unsavedScripts(useEditor.getState())).toEqual(['scripts/Heroi.ts'])
+  })
+
+  test('gravar o texto que foi para o disco limpa a marca', () => {
+    withScripts()
+    useEditor.getState().editScript('scripts/Heroi.ts', 'export default 2')
+    useEditor.getState().scriptsSaved({ 'scripts/Heroi.ts': 'export default 2' })
+
+    expect(unsavedScripts(useEditor.getState())).toEqual([])
+  })
+
+  test('tecla digitada durante a gravação continua não salva', () => {
+    withScripts()
+    useEditor.getState().editScript('scripts/Heroi.ts', 'export default 2')
+
+    // O que foi serializado é o texto deste instante; gravar é assíncrono.
+    const written = useEditor.getState().scripts['scripts/Heroi.ts']
+
+    // Enquanto o disco respondia, o usuário digitou mais.
+    useEditor.getState().editScript('scripts/Heroi.ts', 'export default 3')
+    useEditor.getState().scriptsSaved({ 'scripts/Heroi.ts': written })
+
+    expect(unsavedScripts(useEditor.getState())).toEqual(['scripts/Heroi.ts'])
+  })
+
+  test('fechar não deixa script do projeto anterior', () => {
+    withScripts()
+    useEditor.getState().closed()
+
+    const state = useEditor.getState()
+    expect(state.scripts).toEqual({})
+    expect(state.openScript).toBeNull()
   })
 })

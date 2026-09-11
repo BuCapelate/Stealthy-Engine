@@ -13,10 +13,17 @@
     "lint": "eslint .",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
-    "check": "npm run typecheck && npm run lint && npm test",
-    "prepare": "husky"
+    "check": "npm run monaco && npm run typecheck && npm run lint && npm run types:check && npm test",
+    "prepare": "husky",
+    "postinstall": "node tools/copy-monaco.mjs",
+    "monaco": "node tools/copy-monaco.mjs",
+    "types": "node tools/generate-types.mjs",
+    "types:check": "node tools/generate-types.mjs --check",
+    "predev": "node tools/copy-monaco.mjs",
+    "predesktop": "node tools/copy-monaco.mjs"
   },
   "dependencies": {
+    "monaco-editor": "0.56.0",
     "next": "^16.3.4",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
@@ -34,5 +41,8 @@
     "husky": "^9.1.7",
     "tailwindcss": "^4.3.0",
     "vitest": "^5.0.0"
+  },
+  "engines": {
+    "node": ">=20.11"
   }
 }

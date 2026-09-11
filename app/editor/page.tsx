@@ -5,40 +5,77 @@ import { useState } from 'react'
 import { FOLDERS, scenePath } from '@/app/project/format'
 import { openProject } from '@/app/project/open'
 import { saveScene } from '@/app/project/save'
+import { readScriptSources } from '@/app/project/scripts'
 import { projectStore } from '@/app/project/store'
 
 import { AssetPanel } from './AssetPanel'
+import { CodeEditor } from './CodeEditor'
 import { Console } from './Console'
 import { Inspector } from './Inspector'
 import { Play } from './Play'
 import { SceneTree } from './SceneTree'
 import { SceneView } from './SceneView'
-import { useEditor } from './store'
+import { unsavedScripts, useEditor } from './store'
 
-type Mode = 'edit' | 'play'
+type Tab = 'scene' | 'code'
 
 const BUTTON =
   'rounded px-3 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40'
+
+const TAB = 'rounded px-3 py-1 text-sm'
+
+function TabButton({
+  active,
+  disabled,
+  onClick,
+  children,
+}: {
+  active: boolean
+  disabled: boolean
+  onClick: () => void
+  children: string
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={`${TAB} ${active ? 'bg-neutral-700 text-neutral-100' : 'text-neutral-400 hover:text-neutral-200'} disabled:opacity-40`}
+    >
+      {children}
+    </button>
+  )
+}
 
 function describe(problem: unknown): string {
   return problem instanceof Error ? problem.message : String(problem)
 }
 
 export default function EditorPage() {
-  const [mode, setMode] = useState<Mode>('edit')
+  const [tab, setTab] = useState<Tab>('scene')
+  const [playing, setPlaying] = useState(false)
   const [busy, setBusy] = useState(false)
 
   const project = useEditor((state) => state.project)
   const root = useEditor((state) => state.root)
-  const dirty = useEditor((state) => state.dirty)
+  const sceneDirty = useEditor((state) => state.dirty)
+  const scriptsDirty = useEditor((state) => unsavedScripts(state).length)
   const generation = useEditor((state) => state.generation)
+
+  const dirty = sceneDirty || scriptsDirty > 0
 
   const open = async () => {
     const editor = useEditor.getState()
 
     // Trocar de projeto joga fora o que não foi gravado, então quem decide é o usuário.
-    const warning = 'Há mudanças não salvas. Abrir outro projeto mesmo assim?'
-    if (editor.dirty && !window.confirm(warning)) return
+    // Cena e script: olhar só a cena deixava o texto digitado sumir sem pergunta.
+    const pending = unsavedScripts(editor)
+    const unsaved = editor.dirty || pending.length > 0
+
+    const parts = [...(editor.dirty ? ['a cena'] : []), ...pending]
+    const warning = `Há mudanças não salvas em ${parts.join(', ')}. Abrir outro projeto mesmo assim?`
+
+    if (unsaved && !window.confirm(warning)) return
 
     setBusy(true)
     try {
@@ -47,9 +84,15 @@ export default function EditorPage() {
       if (chosen === null) return
 
       const opened = await openProject(store, chosen)
-      editor.opened(opened, await store.list(FOLDERS.assets))
+      const [assets, scripts] = await Promise.all([
+        store.list(FOLDERS.assets),
+        readScriptSources(store),
+      ])
+
+      editor.opened(opened, assets, scripts)
       editor.log('info', `Projeto "${opened.project.name}" aberto em ${opened.root}.`)
-      setMode('edit')
+      setTab('scene')
+      setPlaying(false)
     } catch (problem) {
       // O projeto que já estava aberto continua aberto: falhar ao ler outro arquivo
       // não pode fechar, e muito menos descartar, o trabalho em andamento.
@@ -67,6 +110,19 @@ export default function EditorPage() {
     setBusy(true)
     try {
       const store = projectStore()
+
+      const waiting = unsavedScripts(editor)
+
+      for (const file of waiting) {
+        // O texto é lido antes da gravação e marcado depois dela, um arquivo por vez:
+        // falhar no terceiro não pode deixar os dois primeiros parecendo não salvos.
+        const source = editor.scripts[file]
+        await store.writeFile(file, source)
+        editor.scriptsSaved({ [file]: source })
+      }
+
+      if (waiting.length > 0) editor.log('info', `Gravado: ${waiting.join(', ')}.`)
+
       const text = await saveScene(store, editor.sceneName, written, editor.rawScene)
       editor.saved(text, written)
       editor.log('info', `Gravado em ${scenePath(editor.sceneName)}.`)
@@ -97,13 +153,28 @@ export default function EditorPage() {
 
         <div className="flex items-center gap-2">
           {project !== null && (
-            <button
-              type="button"
-              onClick={() => setMode(mode === 'edit' ? 'play' : 'edit')}
-              className={`${BUTTON} bg-neutral-800 text-neutral-100 hover:bg-neutral-700`}
-            >
-              {mode === 'edit' ? 'Jogar' : 'Parar'}
-            </button>
+            <>
+              <div className="flex items-center gap-1 rounded bg-neutral-900 p-1">
+                <TabButton
+                  active={tab === 'scene'}
+                  disabled={playing}
+                  onClick={() => setTab('scene')}
+                >
+                  Cena
+                </TabButton>
+                <TabButton active={tab === 'code'} disabled={playing} onClick={() => setTab('code')}>
+                  Código
+                </TabButton>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setPlaying(!playing)}
+                className={`${BUTTON} bg-neutral-800 text-neutral-100 hover:bg-neutral-700`}
+              >
+                {playing ? 'Parar' : 'Jogar'}
+              </button>
+            </>
           )}
 
           <button
@@ -131,12 +202,18 @@ export default function EditorPage() {
       ) : (
         <div className="grid flex-1 grid-cols-1 gap-4 lg:grid-cols-[1fr_20rem]">
           <div className="flex min-w-0 flex-col gap-4">
-            {mode === 'edit' ? <SceneView /> : <Play key={generation} />}
+            {playing ? (
+              <Play key={generation} />
+            ) : tab === 'scene' ? (
+              <SceneView />
+            ) : (
+              <CodeEditor />
+            )}
             <Console />
           </div>
 
           <div className="flex flex-col gap-4">
-            {mode === 'play' && (
+            {playing && (
               <p className="rounded border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
                 O jogo é um retrato de quando você mandou jogar. Editar aqui muda o arquivo, mas
                 não a partida em andamento: pare e jogue de novo para ver.

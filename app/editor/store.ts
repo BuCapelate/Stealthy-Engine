@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 
 import type { EntityData, ProjectFile, SceneFile } from '@/app/project/format'
+import type { ScriptSource } from '@/app/project/ModuleRegistry'
 import type { OpenProject } from '@/app/project/open'
 import type { EditedField } from '@/app/project/save'
 
@@ -39,6 +40,14 @@ interface EditorState {
   rawScene: unknown
   assets: string[]
   assetUrl: ((path: string) => string) | null
+
+  /** Os scripts do projeto como estão agora, na memória: caminho para texto. */
+  scripts: Record<string, string>
+  /** Os mesmos, como estão no disco. A diferença entre os dois é o que falta salvar. */
+  scriptsOnDisk: Record<string, string>
+  /** Qual script o editor de código está mostrando. */
+  openScript: string | null
+
   selectedId: string | null
   /** Há mudança que ainda não foi para o disco? */
   dirty: boolean
@@ -46,10 +55,13 @@ interface EditorState {
   /** Sobe a cada abertura: é a chave que manda remontar a cena do zero. */
   generation: number
 
-  opened(project: OpenProject, assets: string[]): void
+  opened(project: OpenProject, assets: string[], scripts: readonly ScriptSource[]): void
   closed(): void
   select(id: string | null): void
   edit(id: string, changes: EntityEdit): void
+  openScriptFile(file: string | null): void
+  editScript(file: string, source: string): void
+  scriptsSaved(written: Record<string, string>): void
   saved(text: string, written: SceneFile): void
   log(kind: Message['kind'], text: string): void
   clearMessages(): void
@@ -64,24 +76,35 @@ export const useEditor = create<EditorState>((set) => ({
   rawScene: null,
   assets: [],
   assetUrl: null,
+  scripts: {},
+  scriptsOnDisk: {},
+  openScript: null,
   selectedId: null,
   dirty: false,
   messages: [],
   generation: 0,
 
-  opened: (project, assets) =>
-    set((state) => ({
-      root: project.root,
-      project: project.project,
-      sceneName: project.sceneName,
-      scene: project.scene,
-      rawScene: project.rawScene,
-      assets,
-      assetUrl: project.assetUrl,
-      selectedId: project.scene.entities[0]?.id ?? null,
-      dirty: false,
-      generation: state.generation + 1,
-    })),
+  opened: (project, assets, scripts) =>
+    set((state) => {
+      const sources: Record<string, string> = {}
+      for (const script of scripts) sources[script.file] = script.source
+
+      return {
+        root: project.root,
+        project: project.project,
+        sceneName: project.sceneName,
+        scene: project.scene,
+        rawScene: project.rawScene,
+        assets,
+        assetUrl: project.assetUrl,
+        scripts: sources,
+        scriptsOnDisk: { ...sources },
+        openScript: Object.keys(sources)[0] ?? null,
+        selectedId: project.scene.entities[0]?.id ?? null,
+        dirty: false,
+        generation: state.generation + 1,
+      }
+    }),
 
   // Sem chamador em produção por enquanto: falhar ao abrir outro projeto deixou de
   // fechar o que já estava aberto. Volta a ter uso quando existir "fechar projeto".
@@ -94,6 +117,9 @@ export const useEditor = create<EditorState>((set) => ({
       rawScene: null,
       assets: [],
       assetUrl: null,
+      scripts: {},
+      scriptsOnDisk: {},
+      openScript: null,
       selectedId: null,
       dirty: false,
     }),
@@ -111,6 +137,16 @@ export const useEditor = create<EditorState>((set) => ({
       return { scene: { ...state.scene, entities }, dirty: true }
     }),
 
+  openScriptFile: (file) => set({ openScript: file }),
+
+  editScript: (file, source) =>
+    set((state) => ({ scripts: { ...state.scripts, [file]: source } })),
+
+  // Recebe o texto que foi para o disco, e não só o nome: entre serializar e o
+  // disco responder cabe uma tecla, e ela não pode virar "salvo" sem ter sido.
+  scriptsSaved: (written) =>
+    set((state) => ({ scriptsOnDisk: { ...state.scriptsOnDisk, ...written } })),
+
   saved: (text, written) =>
     set((state) => ({
       // O disco passa a ser o que acabou de sair daqui, sempre.
@@ -127,6 +163,16 @@ export const useEditor = create<EditorState>((set) => ({
 
   clearMessages: () => set({ messages: [] }),
 }))
+
+/** Os scripts que mudaram e ainda não foram para o disco. */
+export function unsavedScripts(state: {
+  scripts: Record<string, string>
+  scriptsOnDisk: Record<string, string>
+}): string[] {
+  return Object.keys(state.scripts).filter(
+    (file) => state.scripts[file] !== state.scriptsOnDisk[file],
+  )
+}
 
 /** A entidade selecionada agora, ou null. */
 export function useSelected(): EntityData | null {

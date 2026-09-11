@@ -309,6 +309,19 @@ no que aquela cópia tem de diferente.
 engine, e mostra o JSDoc em pt-BR que cada símbolo exportado já carrega. É a dependência mais
 pesada do projeto, e é o que mais serve ao objetivo de ser fácil de aprender.
 
+**Como ele entra (Decidido em 2026-09-10).** Cópia local em `public/monaco`, posta pelo
+`npm install`, carregada pelo AMD do próprio Monaco. Não é CDN, porque o aplicativo tem que
+abrir sem internet, e não é o empacotador, porque o Monaco carrega os próprios workers por
+caminho. São 24 MB, fora do git.
+
+**Como ele conhece a engine.** As declarações são geradas por `npm run types` a partir de
+`engine/` e registradas como se fossem `node_modules/stelty`: assim o `import ... from 'stelty'`
+resolve pela regra de sempre. Entram no git, e `npm run check` refaz e compara — arquivo gerado
+que ninguém confere vira autocomplete mentindo.
+
+**O que "Jogar" roda (Decidido em 2026-09-10).** O que está na tela, salvo ou não: cena e scripts
+saem da memória do editor. É o laço curto de mudar uma linha e ver o efeito.
+
 ## 6. Blocos (Fase 3)
 
 **Decidido:** Blockly integrado ao editor, blocos definidos sobre a API pública da engine,

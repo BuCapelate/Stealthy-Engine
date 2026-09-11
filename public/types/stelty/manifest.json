@@ -1,0 +1,21 @@
+{
+  "files": [
+    "Animation.d.ts",
+    "Camera.d.ts",
+    "Collision.d.ts",
+    "defineEntity.d.ts",
+    "Entity.d.ts",
+    "Game.d.ts",
+    "GameLoop.d.ts",
+    "index.d.ts",
+    "Input.d.ts",
+    "Renderer.d.ts",
+    "Scene.d.ts",
+    "settings.d.ts",
+    "shapes.d.ts",
+    "Sound.d.ts",
+    "Sprite.d.ts",
+    "TileMap.d.ts",
+    "types.d.ts"
+  ]
+}

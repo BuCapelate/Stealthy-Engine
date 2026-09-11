@@ -1,0 +1,66 @@
+import type { Animation } from './Animation';
+import type { Sprite } from './Sprite';
+import type { Collidable, InputState, Shape } from './types';
+/** Construtor de entidade, usado para buscar por tipo na cena. */
+export type EntityClass<T extends Entity = Entity> = abstract new (...args: never[]) => T;
+/**
+ * O que a entidade enxerga da cena. Existe para a entidade depender de um contrato
+ * e não da classe Scene, mantendo as setas de import apontando para dentro.
+ */
+export interface EntityScene {
+    /** Tamanho do tile em pixels, usado pela colisão com o mapa. */
+    readonly tileSize: number;
+    /** A entrada do jogo neste momento. */
+    readonly input: InputState;
+    /** Coloca uma entidade na cena. */
+    add<T extends Entity>(entity: T): T;
+    /** Tira uma entidade da cena sem disparar onDestroy. */
+    remove(entity: Entity): void;
+    /** Todas as entidades vivas de um tipo. */
+    find<T extends Entity>(type: EntityClass<T>): T[];
+    /** Todas as entidades que encostam nesta, exceto ela mesma. */
+    overlapping(entity: Entity): Entity[];
+    /** Responde se um tile do mapa bloqueia movimento. */
+    isSolid(tileX: number, tileY: number): boolean;
+}
+/**
+ * Qualquer coisa que existe na cena. Estenda para dar comportamento próprio,
+ * sobrescrevendo update, onCollide e onDestroy.
+ */
+export declare class Entity implements Collidable {
+    /** Posição horizontal em pixels de mundo. */
+    x: number;
+    /** Posição vertical em pixels de mundo. */
+    y: number;
+    /** Forma de colisão. Use box() ou circle(). */
+    hitbox: Shape;
+    /** Cor de preenchimento enquanto a entidade não tiver sprite. */
+    color: string;
+    /** Folha de sprites desta entidade. Sem ela, a entidade é desenhada com a cor. */
+    sprite: Sprite | null;
+    /** Animação que escolhe o quadro do sprite. A cena avança o tempo dela sozinha. */
+    animation: Animation | null;
+    /** Entidade invisível some do desenho, mas continua colidindo e recebendo update. */
+    visible: boolean;
+    /** Entidades sem colisão são desenhadas, mas ignoradas na checagem de contato. */
+    collidable: boolean;
+    /** Vira falso em destroy(); a cena remove entre passos, nunca durante o laço. */
+    alive: boolean;
+    /** A cena que contém esta entidade. Só existe depois de scene.add(). */
+    scene: EntityScene;
+    constructor(x?: number, y?: number);
+    /** A entrada do jogo, atalho para scene.input. */
+    get input(): InputState;
+    /** Chamado uma vez por passo fixo. O step vem em segundos. */
+    update(step: number): void;
+    /** Chamado quando esta entidade encosta em outra, uma vez por passo e por par. */
+    onCollide(other: Entity): void;
+    /** Chamado quando a entidade é removida por destroy(). */
+    onDestroy(): void;
+    /** Move respeitando as paredes do mapa, resolvendo um eixo por vez. */
+    move(moveX: number, moveY: number): void;
+    /** Esta entidade encosta naquela? */
+    overlaps(other: Collidable): boolean;
+    /** Marca para remoção. A cena tira da lista entre passos e chama onDestroy. */
+    destroy(): void;
+}

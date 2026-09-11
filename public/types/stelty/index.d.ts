@@ -1,0 +1,31 @@
+/**
+ * API pública da Stelty Engine.
+ *
+ * Tudo que um jogo precisa sai daqui. Cada símbolo carrega a documentação
+ * na sua própria declaração, e é ela que aparece no autocomplete.
+ */
+export { Entity } from './Entity';
+export { defineEntity } from './defineEntity';
+export { Scene } from './Scene';
+export { TileMap } from './TileMap';
+export { Input } from './Input';
+export { Renderer } from './Renderer';
+export { GameLoop, stepsFor } from './GameLoop';
+export { Game } from './Game';
+export { Sprite } from './Sprite';
+export { Animation } from './Animation';
+export { Sound } from './Sound';
+export { Camera } from './Camera';
+export { box, circle } from './shapes';
+export { bounds, boundsInto, boxCircleOverlap, boxesOverlap, circlesOverlap, moveAndCollide, overlaps, } from './Collision';
+export { DEBUG_COLOR, DEFAULT_BACKGROUND, DEFAULT_ENTITY_COLOR, DEFAULT_HEIGHT, DEFAULT_HITBOX_SIZE, DEFAULT_TILE_COLOR, DEFAULT_TILE_SIZE, DEFAULT_WIDTH, FIXED_STEP, MAX_FRAME_TIME, } from './settings';
+export type { AnimationOptions } from './Animation';
+export type { EntityClass, EntityScene } from './Entity';
+export type { EntityConfig } from './defineEntity';
+export type { SpriteOptions } from './Sprite';
+export type { GameOptions } from './Game';
+export type { GameLoopOptions } from './GameLoop';
+export type { KeyMap } from './Input';
+export type { RendererOptions } from './Renderer';
+export type { TileMapOptions } from './TileMap';
+export type { Box, BoxShape, CameraTarget, CircleShape, Collidable, InputState, IsSolidFn, Shape, } from './types';

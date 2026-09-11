@@ -22,6 +22,7 @@ Receitas com a API pública.
 3. [HUD em HTML](usando/03-hud-em-html.md)
 4. [Câmera](usando/04-camera.md)
 5. [Comportamento com TypeScript](usando/05-scripts.md)
+6. [O editor, de ponta a ponta](usando/06-o-editor.md)
 
 ## Blocos
 

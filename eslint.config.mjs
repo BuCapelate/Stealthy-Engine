@@ -2,7 +2,18 @@ import nextVitals from 'eslint-config-next/core-web-vitals'
 import nextTypescript from 'eslint-config-next/typescript'
 
 const eslintConfig = [
-  { ignores: ['.next/**', 'out/**', 'dist/**', 'node_modules/**', '.electron-user-data/**'] },
+  {
+    ignores: [
+      '.next/**',
+      'out/**',
+      'dist/**',
+      'node_modules/**',
+      '.electron-user-data/**',
+      // Cópia do Monaco e declarações geradas: não é código nosso para revisar.
+      'public/monaco/**',
+      'public/types/**',
+    ],
+  },
   ...nextVitals,
   ...nextTypescript,
   {

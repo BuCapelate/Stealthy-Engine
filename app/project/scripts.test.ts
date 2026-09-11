@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, test } from 'vitest'
 import { Entity } from '@/engine'
 import { loadCompiler } from './compile'
 import { ModuleRegistry } from './ModuleRegistry'
-import { entityClassFrom, readScripts } from './scripts'
+import { entityClassFrom, readScriptSources } from './scripts'
 
 import type { EntityData } from './format'
 import type { ProjectStore } from './store'
@@ -49,33 +49,27 @@ const entity = (script?: string): EntityData => ({
 })
 
 describe('ler a pasta de scripts', () => {
-  test('pega os .ts do projeto', async () => {
-    const registry = await readScripts(
-      storeWith({
-        'scripts/Heroi.ts': `import { Entity } from 'stelty'\nexport default class extends Entity {}`,
-      }),
-    )
+  test('pega os .ts do projeto, com o texto de cada um', async () => {
+    const sources = await readScriptSources(storeWith({ 'scripts/Heroi.ts': 'export default 1' }))
 
-    expect(registry.check()).toEqual([])
+    expect(sources).toEqual([{ file: 'scripts/Heroi.ts', source: 'export default 1' }])
   })
 
   test('ignora o que não é script', async () => {
-    const registry = await readScripts(
+    const sources = await readScriptSources(
       storeWith({
         'scripts/leia-me.md': 'não sou código',
         'scripts/tipos.d.ts': 'declare const x: number',
-        'scripts/Heroi.ts': `export default 1`,
+        'scripts/Heroi.ts': 'export default 1',
       }),
     )
 
-    // Só o Heroi entrou: os outros dois nem chegam a ser compilados.
-    expect(registry.check()).toEqual([])
-    expect(() => registry.load('scripts/tipos.d.ts')).toThrow()
+    // Declaração de tipo não vira módulo, e markdown não é código.
+    expect(sources.map((one) => one.file)).toEqual(['scripts/Heroi.ts'])
   })
 
   test('projeto sem pasta de scripts não é erro', async () => {
-    const registry = await readScripts(storeWith({ 'projeto.json': '{}' }))
-    expect(registry.check()).toEqual([])
+    expect(await readScriptSources(storeWith({ 'projeto.json': '{}' }))).toEqual([])
   })
 })
 

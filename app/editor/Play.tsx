@@ -4,11 +4,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { Game } from '@/engine'
 import { GameCanvas } from '@/app/state'
-import { describeProblem } from '@/app/project/compile'
-import { SCRIPT_ORIGIN } from '@/app/project/ModuleRegistry'
+import { describeProblem, loadCompiler } from '@/app/project/compile'
+import { ModuleRegistry, SCRIPT_ORIGIN } from '@/app/project/ModuleRegistry'
 import { ProjectGame } from '@/app/project/load'
-import { entityClassFrom, readScripts } from '@/app/project/scripts'
-import { projectStore } from '@/app/project/store'
+import { entityClassFrom } from '@/app/project/scripts'
 import { useEditor } from './store'
 
 import type { EntityClassFor } from '@/app/project/load'
@@ -19,6 +18,9 @@ import type { EntityClassFor } from '@/app/project/load'
  * Erro de script é tratado como borda: o console do editor recebe a mensagem em
  * pt-BR com o arquivo, e a tela fica vazia em vez de a página inteira cair. Quem
  * está aprendendo precisa da frase, não de um retângulo branco.
+ *
+ * Roda o que está na tela: cena e scripts saem da memória do editor, salvos ou não.
+ * É o laço curto de mudar uma linha, apertar Jogar e ver o efeito.
  */
 
 type Status = 'compiling' | 'running' | 'failed'
@@ -56,8 +58,14 @@ export function Play() {
     const editor = useEditor.getState()
 
     const prepare = async () => {
-      const registry = await readScripts(projectStore())
+      await loadCompiler()
       if (cancelled) return
+
+      const sources = Object.entries(useEditor.getState().scripts).map(([file, source]) => ({
+        file,
+        source,
+      }))
+      const registry = new ModuleRegistry(sources)
 
       const problems = registry.check()
       if (problems.length > 0) {

@@ -1,15 +1,15 @@
 import { Entity } from '@/engine'
 
-import { loadCompiler } from './compile'
 import { FOLDERS, scriptPath } from './format'
-import { ModuleRegistry, ScriptError } from './ModuleRegistry'
+import { ScriptError } from './ModuleRegistry'
 
+import type { ModuleRegistry, ScriptSource } from './ModuleRegistry'
 import type { EntityClassFor, EntityMaker } from './load'
 import type { ProjectStore } from './store'
 
 /**
- * Liga a pasta `scripts/` do projeto ao registro de módulos: lê o que está em disco,
- * compila e entrega, para cada entidade, a classe que o script dela define.
+ * Liga a pasta `scripts/` do projeto às classes que a cena usa: lê o texto do disco
+ * e, dado um registro já montado, diz qual classe dá comportamento a cada entidade.
  */
 
 /** Extensões que valem como script. `.tsx` não entra: um jogo não desenha com JSX. */
@@ -18,23 +18,24 @@ const SCRIPT_EXTENSION = '.ts'
 /** Arquivo que é só declaração de tipo não vira módulo, e compilá-lo daria vazio. */
 const TYPES_EXTENSION = '.d.ts'
 
-/** Lê todos os scripts do projeto e monta o registro. Pasta ausente devolve vazio. */
-export async function readScripts(store: ProjectStore): Promise<ModuleRegistry> {
-  await loadCompiler()
-
+/**
+ * Lê o texto de todos os scripts do projeto. Pasta ausente devolve lista vazia.
+ *
+ * Só o texto: quem compila é o registro, e ele nasce na hora de jogar, a partir do
+ * que está na memória do editor. Assim rodar mostra o que está na tela, salvo ou não.
+ */
+export async function readScriptSources(store: ProjectStore): Promise<ScriptSource[]> {
   const names = (await store.list(FOLDERS.scripts)).filter((name) => {
     const lowered = name.toLowerCase()
     return lowered.endsWith(SCRIPT_EXTENSION) && !lowered.endsWith(TYPES_EXTENSION)
   })
 
-  const sources = await Promise.all(
+  return Promise.all(
     names.map(async (name) => ({
       file: scriptPath(name),
       source: await store.readFile(scriptPath(name)),
     })),
   )
-
-  return new ModuleRegistry(sources)
 }
 
 /** O valor exportado é mesmo uma classe de entidade? */

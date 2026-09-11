@@ -96,14 +96,22 @@ próprio, passando pela mesma cerca que o Electron usa.
 movem as entidades: o herói anda com o teclado, para na parede, não corre mais na diagonal, e a
 moeda some ao encostar nele. Tirar o campo `script` da cena derruba exatamente esses testes.
 
-### Rodada 3b — Monaco
+### Rodada 3b — Monaco ✅ (2026-09-10)
 
-1. Monaco no editor, com os tipos da engine carregados para autocomplete e erro de tipo.
-2. Editar o script dentro do editor e salvar em disco.
-3. `docs/usando/` cobrindo o fluxo do editor de ponta a ponta.
+- [x] Monaco por cópia local em `public/monaco`, posta pelo `npm install`, sem CDN
+- [x] Declarações da engine geradas por `npm run types` e conferidas pelo gate
+- [x] Abas Cena e Código; cada script vira um modelo, e um enxerga o outro
+- [x] Editar e salvar o script em disco, com marca de não salvo por arquivo
+- [x] Jogar roda o que está na tela, salvo ou não
+- [x] `docs/usando/06-o-editor.md`
 
-**Entregável:** criar um projeto, colocar um sprite, escrever um script TS com HUD em HTML e
-rodar dentro do editor.
+**Entregável, verificado no navegador:** o editor abre o projeto, mostra o script com realce,
+completa a API da engine e mostra o JSDoc em pt-BR na dica. Erro de tipo aparece na hora, contra
+a assinatura de verdade: `this.move('texto', 0)` acusa string onde se espera número. Quebrar o
+script sem salvar e mandar jogar mostra o erro do texto editado, o que prova que roda o que está
+na tela.
+
+**Não fica pronto aqui:** criar projeto, cena ou arquivo de script pelo editor, e desenhar o mapa.
 
 ## Fase 3 — Blocos
 
