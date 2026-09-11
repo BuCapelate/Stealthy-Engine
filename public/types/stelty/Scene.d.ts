@@ -3,15 +3,15 @@ import { TileMap } from './TileMap';
 import type { Entity, EntityClass, EntityScene } from './Entity';
 import type { InputState } from './types';
 /**
- * Tudo que existe no jogo agora. Guarda entidades e nada mais:
- * o mapa de tiles é uma entidade como outra qualquer.
+ * Tudo que existe no jogo agora: as entidades, mais o teclado e o som que elas
+ * usam. O mapa de tiles é uma entidade como outra qualquer.
  */
 export declare class Scene implements EntityScene {
     /** As entidades desta cena, na ordem em que são desenhadas. */
     readonly entities: Entity[];
     /** A entrada do jogo. A cena repassa às entidades. */
     input: InputState;
-    /** Os sons do jogo. A entidade chega neles por aqui, sem ninguém ligar nada à mão. */
+    /** Os sons do jogo, o mesmo objeto que `game.sound`. Numa cena solta, cale com `stopAll`. */
     readonly sound: Sound;
     /** Tamanho do tile, herdado do primeiro TileMap adicionado. */
     tileSize: number;

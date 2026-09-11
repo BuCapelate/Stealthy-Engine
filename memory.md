@@ -18,7 +18,8 @@
 - **Rodada 3b concluída** em 2026-09-10: Monaco no editor, com autocomplete e erro de tipo sobre a
   API da engine. **Fase 2 fechada.**
 - **Agora:** Fase 3, os blocos. As duas pendências que a travavam foram fechadas em 2026-09-10 e
-  viraram o [spec.md §6](spec.md). Resta uma pendência no projeto inteiro, e é de Fase 4.
+  viraram o [spec.md §6](spec.md). A primeira metade, o gerador provado por teste, está pronta;
+  falta a aba de blocos no editor. Resta uma pendência no projeto inteiro, e é de Fase 4.
 
 ## Como rodar
 
@@ -113,6 +114,10 @@ Decisões que abrem a Fase 2, **2026-09-09**:
 | 56 | Jogar roda o que está na tela, salvo ou não. Cena e script saem da memória do editor |
 | 57 | Blocos geram TS em mão única. Editar o TS à mão desconecta aquele arquivo dos blocos, com aviso, e o arquivo de blocos **não** é apagado |
 | 58 | O conjunto inicial de blocos é o mínimo do pega-moedas: update, tecla, mover, encostar, destruir, variável e som |
+| 59 | A cena carrega o som, e a entidade chega nele por `this.scene.sound`. Sem isso o bloco "tocar som" não tinha código limpo para gerar |
+| 60 | O modelo de blocos é dado puro em `blocks/`, separado do Blockly, pela mesma razão que a engine é separada do React |
+| 61 | O projeto mora em `BuMoreira/Stelty-Engine`, privado. O `Stelty-Project`, público, ficou com a história até `686c723` e não recebe mais nada |
+| 62 | Arquivos do usuário que se importam um ao outro são aceitos, como no TypeScript. Muda na segunda metade da Fase 3; herança dentro do círculo tem que virar erro explicado |
 
 ## Notas técnicas a não esquecer
 
@@ -197,9 +202,21 @@ Decisões que abrem a Fase 2, **2026-09-09**:
   chamava `closed()` no `catch`, então um JSON quebrado em outra pasta descartava o trabalho
   em andamento.
 
+- **Teste que compara texto não prova que o texto compila.** O gerador de blocos passava em todos
+  os testes de texto e gerava dois `onCollide` na mesma classe, que não compila. Quem pegou foi a
+  revisão. Todo gerador precisa de ao menos um teste que passe a saída pelo compilador de verdade.
+
 ## Pendências conhecidas do editor
 
 - **Não dá para criar** projeto, cena ou arquivo de script pelo editor: só editar o que já existe.
+- **Blocos que filtram um pelo outro formam um círculo de import**, e o registro recusa. Decidido
+  aceitar, como o TypeScript aceita (decisão 62); até a segunda metade da Fase 3 continua assim. Montar
+  "o herói encostou na moeda" e "a moeda encostou no herói" é o jeito natural em blocos, e hoje
+  não roda. Pior: o `check()` compila arquivo por arquivo e não vê o círculo, então o editor diria
+  que compila e falharia só no play.
+- **O editor não carrega os sons do projeto.** `this.scene.sound.play('moeda')` só toca se alguém
+  tiver chamado `sound.load` antes, e nada no editor faz isso com os arquivos de `assets/`. Hoje o
+  bloco "tocar som" gera o código certo e não toca nada dentro do editor.
 - **Fechar a aba ou a janela com texto não salvo perde tudo, sem pergunta.** Não há
   `beforeunload` em lugar nenhum. Antes da 3b só a cena estava em jogo; agora é código, e o
   custo subiu.
@@ -269,6 +286,15 @@ Nenhuma trava a Fase 1.
   Verificado no navegador em `/exemplo`: anda, desliza na parede, para no limite do mapa, pega
   moeda com som, o HUD conta, o balão ancorado segue o personagem e a pausa congela o jogo.
   51 testes verdes.
+
+- **2026-09-10** — Fase 3, primeira metade. As duas pendências fechadas por entrevista: mão única
+  entre blocos e TS, e o conjunto mínimo do pega-moedas. A cena passou a carregar o som, mudança na
+  API pública aprovada, porque sem ela o bloco "tocar som" não tinha código limpo para gerar. O
+  gerador em `blocks/` trabalha sobre dado e é testado comparando texto escrito à mão. A revisão
+  aprovou sem bloqueios, mas achou quatro casos de código gerado que não compila ou faz a coisa
+  errada, como uma variável `x` jogando a entidade para a origem sem aviso; corrigidos, cada um
+  com teste provado revertendo a correção. O projeto mudou para o repositório privado
+  `Stelty-Engine`.
 
 - **2026-09-10** — Fase 2, rodada 3b: o Monaco. Cópia local posta pelo `npm install`, abas
   Cena e Código, um modelo por script para um arquivo enxergar o outro, e as declarações da

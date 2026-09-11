@@ -127,6 +127,30 @@ centenas, prefira resolver o contato pelo `onCollide`, que a engine já calcula 
 De fora, a partir do jogo, existe também `game.scene.first(Inimigo)`, que devolve a primeira ou
 `null`. A entidade não enxerga esse atalho: ela conhece um contrato menor da cena, de propósito.
 
+## Tocar som
+
+O som mora na cena, e toda entidade chega nele por `this.scene.sound`, do mesmo jeito que
+chega no teclado por `this.input`:
+
+```ts
+import { Entity } from 'stelty'
+
+import Heroi from './Heroi'
+
+export default class Moeda extends Entity {
+  onCollide(other: Entity): void {
+    if (!(other instanceof Heroi)) return
+
+    this.scene.sound.play('moeda')
+    this.destroy()
+  }
+}
+```
+
+O efeito precisa ter sido carregado antes, com um nome curto, por quem monta o jogo:
+`game.sound.load('moeda', '/sons/moeda.wav')`. Tocar um nome que ninguém carregou não
+quebra o jogo: avisa no console qual nome faltou.
+
 ## O que é copiado e o que é compartilhado
 
 Em `defineEntity`, a configuração é escrita uma vez e vale para todas as entidades daquele tipo.

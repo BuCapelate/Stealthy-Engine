@@ -113,18 +113,29 @@ na tela.
 
 **Não fica pronto aqui:** criar projeto, cena ou arquivo de script pelo editor, e desenhar o mapa.
 
-## Fase 3 — Blocos
+## Fase 3 — Blocos (em andamento)
 
-**Decisões a fechar antes:** pendências 6 e 7.
+**Decisões:** fechadas em 2026-09-10, em [spec.md §6](spec.md). Mão única entre blocos e TS, e o
+conjunto mínimo do pega-moedas.
 
-Tarefas:
-1. Blockly integrado ao editor, em `blocks/`.
-2. Definição dos blocos sobre a API pública da engine.
-3. Gerador de TS legível a partir dos blocos.
-4. Alternância entre blocos e TS conforme decidido.
-5. `docs/blocos/`.
+### Primeira metade — o gerador ✅ (2026-09-10)
 
-**Entregável:** o mesmo jogo mínimo da Fase 1 refeito só em blocos, gerando TS equivalente.
+- [x] A cena carrega o som; a entidade chega nele por `this.scene.sound`
+- [x] Modelo de blocos como dado, em `blocks/model.ts`
+- [x] Gerador de TS em `blocks/generate.ts`, com os sete blocos do mínimo
+- [x] Teste comparando o texto gerado com saída escrita à mão, e um de ponta a ponta pelo registro
+
+**Entregável, preso em teste:** o pega-moedas descrito em blocos gera o TypeScript que alguém
+escreveria, e esse código roda: o herói anda, conta a moeda, toca o som e a moeda some.
+
+### Segunda metade — a aba de blocos
+
+1. Blockly no editor, por cópia local, desenhando e editando o modelo de `blocks/`.
+2. A aba Blocos ao lado de Cena e Código, e o aviso ao desconectar um script dos blocos.
+3. `examples/` com o pega-moedas refeito só em blocos.
+4. `docs/blocos/`.
+
+**Entregável:** o mesmo jogo mínimo da Fase 1 refeito só em blocos, dentro do editor.
 
 ## Fase 4 — Exportação
 

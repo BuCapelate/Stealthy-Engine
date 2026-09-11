@@ -137,7 +137,7 @@ export class Enemy extends Entity {
 
 #### Cena e mapa: separados
 
-A cena guarda uma lista de entidades e nada mais. Mapa de tiles é um objeto que se adiciona à
+A cena guarda a lista de entidades, mais o teclado e o som que elas usam. Mapa de tiles é um objeto que se adiciona à
 cena como qualquer outra coisa, então jogo sem tiles não carrega o conceito.
 
 ```ts
@@ -288,6 +288,12 @@ próprio, em `app/project/ModuleRegistry.ts`, e não pelo mapa de importação d
 arquivo do usuário é compilado para CommonJS e avaliado uma vez; o `require` que o registro
 entrega devolve a API pública da engine para `stelty` e os outros arquivos do projeto para
 caminho relativo. Importar qualquer outra coisa é recusado com uma frase que diz o que vale.
+
+**Arquivos que se importam um ao outro (Decidido em 2026-09-10).** São aceitos, como num projeto
+TypeScript comum. Hoje o registro recusa o círculo com uma frase clara; a regra muda na segunda
+metade da Fase 3, porque em blocos o círculo é o jeito natural de montar — o herói filtra a moeda
+e a moeda filtra o herói. O custo aceito: uma classe que herda de outra dentro do círculo daria
+um erro confuso, e esse caso tem que ser detectado e explicado em pt-BR.
 
 Escolhido em cima da alternativa nativa porque não depende de recurso do navegador, roda igual
 no editor, no aplicativo e no jogo exportado da Fase 4, e mantém o erro apontando para o `.ts`

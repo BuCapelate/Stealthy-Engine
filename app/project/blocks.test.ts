@@ -20,6 +20,9 @@ const number = (value: number): Value => ({ kind: 'number', value })
 const axis = (negative: string, positive: string): Value => ({ kind: 'axis', negative, positive })
 const times = (left: Value, right: Value): Value => ({ kind: 'multiply', left, right })
 
+/** Um segundo de jogo, em passos fixos, sem supor quanto vale cada passo. */
+const ONE_SECOND = Math.round(1 / FIXED_STEP)
+
 const hero: BlockScript = {
   name: 'Heroi',
   variables: [{ name: 'moedas', value: 0 }],
@@ -36,7 +39,7 @@ const hero: BlockScript = {
     },
     {
       kind: 'collide',
-      with: 'Moeda',
+      target: 'Moeda',
       body: [
         { kind: 'changeVariable', name: 'moedas', by: number(1) },
         { kind: 'playSound', name: 'moeda' },
@@ -49,7 +52,7 @@ const hero: BlockScript = {
 const coin: BlockScript = {
   name: 'Moeda',
   variables: [],
-  handlers: [{ kind: 'collide', with: null, body: [{ kind: 'destroy' }] }],
+  handlers: [{ kind: 'collide', target: null, body: [{ kind: 'destroy' }] }],
 }
 
 /** Uma entrada que o teste controla. */
@@ -86,9 +89,10 @@ describe('o código gerado roda', () => {
     const scene = new Scene(heldInput(held))
     const player = scene.add(new Heroi(100, 100))
 
-    for (let i = 0; i < 60; i++) scene.update(FIXED_STEP)
+    for (let i = 0; i < ONE_SECOND; i++) scene.update(FIXED_STEP)
 
-    expect(player.x - 100).toBeCloseTo(80, 0)
+    // 80 pixels por segundo, durante o tempo que os passos somaram.
+    expect(player.x - 100).toBeCloseTo(80 * ONE_SECOND * FIXED_STEP, 0)
   })
 
   test('encostar na moeda conta um, toca o som, e a moeda some', () => {
@@ -128,6 +132,36 @@ describe('o código gerado roda', () => {
     expect(player.moedas).toBe(0)
     expect(sign.alive).toBe(true)
   })
+
+  test('vários "quando encostar" no mesmo script compilam, e cada um responde ao seu', () => {
+    const spike: BlockScript = { name: 'Espinho', variables: [], handlers: [] }
+    const brave: BlockScript = {
+      name: 'Heroi',
+      variables: [
+        { name: 'moedas', value: 0 },
+        { name: 'vidas', value: 3 },
+      ],
+      handlers: [
+        { kind: 'collide', target: 'Moeda', body: [{ kind: 'changeVariable', name: 'moedas', by: number(1) }] },
+        { kind: 'collide', target: 'Espinho', body: [{ kind: 'changeVariable', name: 'vidas', by: number(-1) }] },
+      ],
+    }
+
+    const registry = registryFor(brave, coin, spike)
+    expect(registry.check()).toEqual([])
+
+    const Heroi = registry.loadDefault('scripts/Heroi.ts') as EntityMaker
+    const Espinho = registry.loadDefault('scripts/Espinho.ts') as EntityMaker
+
+    const scene = new Scene()
+    const player = scene.add(new Heroi(100, 100)) as Entity & { moedas: number; vidas: number }
+    scene.add(new Espinho(100, 100))
+
+    scene.update(FIXED_STEP)
+
+    expect(player.vidas).toBe(2)
+    expect(player.moedas).toBe(0)
+  })
 })
 
 describe('o limite que esta rodada não resolve', () => {
@@ -137,7 +171,7 @@ describe('o limite que esta rodada não resolve', () => {
     const coinThatFilters: BlockScript = {
       name: 'Moeda',
       variables: [],
-      handlers: [{ kind: 'collide', with: 'Heroi', body: [{ kind: 'destroy' }] }],
+      handlers: [{ kind: 'collide', target: 'Heroi', body: [{ kind: 'destroy' }] }],
     }
 
     const registry = registryFor(hero, coinThatFilters)

@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 
 import { Entity } from './Entity'
 import { Scene } from './Scene'
@@ -280,10 +280,17 @@ describe('som da cena', () => {
     expect(scene.sound).toBe(sound)
   })
 
-  test('cena sem som declarado ganha um próprio, e tocar não quebra fora do navegador', () => {
-    const scene = new Scene()
+  test('cena sem som declarado ganha um próprio', () => {
+    expect(new Scene().sound).toBeInstanceOf(Sound)
+  })
 
-    expect(scene.sound).toBeInstanceOf(Sound)
+  test('tocar som que não foi carregado avisa no console, sem quebrar o jogo', () => {
+    const scene = new Scene()
+    const warning = vi.spyOn(console, 'error').mockImplementation(() => {})
+
     expect(() => scene.sound.play('inexistente')).not.toThrow()
+    expect(warning).toHaveBeenCalled()
+
+    warning.mockRestore()
   })
 })

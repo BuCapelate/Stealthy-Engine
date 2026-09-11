@@ -27,8 +27,8 @@ export type Statement =
 export type Handler =
   /** Roda a cada passo do jogo. */
   | { kind: 'update'; body: Statement[] }
-  /** Roda ao encostar em alguém. `with` limita a quem, pelo nome do outro script. */
-  | { kind: 'collide'; with: string | null; body: Statement[] }
+  /** Roda ao encostar em alguém. `target` limita a quem, pelo nome do outro script. */
+  | { kind: 'collide'; target: string | null; body: Statement[] }
 
 /** Um número que a entidade guarda entre um passo e outro. */
 export interface Variable {
