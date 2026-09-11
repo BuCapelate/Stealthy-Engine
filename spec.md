@@ -327,9 +327,26 @@ saem da memória do editor. É o laço curto de mudar uma linha e ver o efeito.
 **Decidido:** Blockly integrado ao editor, blocos definidos sobre a API pública da engine,
 gerando TS legível, com o usuário alternando entre blocos e TS.
 
-**Pendente:** se a alternância é só de blocos para TS, com o TS editado à mão deixando de ter
-blocos, ou bidirecional; conjunto inicial de blocos; como o TS gerado é executado, o que depende
-do §5.
+**Alternância: mão única (Decidido em 2026-09-10).** Blocos geram TypeScript. Editar o TS à mão
+é uma **porta de saída**, não uma ponte: aquele arquivo deixa de ser regenerado a partir dos
+blocos, e o editor avisa antes de desconectar.
+
+Escolhido em cima da mão dupla porque ler TS de volta prenderia o que o usuário escreve a um
+subconjunto que o leitor entende, e qualquer coisa fora dele quebraria a volta — caro e frágil.
+E em cima de "blocos como fonte" porque o jogo tem que continuar sendo TypeScript de verdade em
+disco, legível e versionável, que é o §4.
+
+**O arquivo de blocos não é apagado** quando o usuário desconecta. Ele fica, o editor marca o
+script como desconectado, e os blocos seguem visíveis. Apagar trabalho do usuário para manter
+uma invariante nossa é o tipo de troca que este projeto não faz.
+
+**Conjunto inicial: o mínimo do exemplo (Decidido em 2026-09-10).** O que basta para refazer o
+pega-moedas: `update`, ler tecla, mover com colisão, quando encostar, destruir, variável e som.
+Nada além. Ver o gerador funcionando de ponta a ponta vale mais que trinta blocos que ninguém
+usou ainda.
+
+**Como o TS gerado roda:** pelo mesmo caminho de qualquer script, o registro de módulos do §5.
+Blocos não ganham execução própria.
 
 ## 7. Exportação (Fase 4) — Decidido em 2026-09-09
 
@@ -348,15 +365,19 @@ implica perder rotas de API e renderização no servidor; se o executável será
 
 ## 8. Índice de pendências
 
-Fechadas em 2026-09-09: as oito da Fase 1, que viraram §3.2 e §3.3, e as cinco que travavam a
-Fase 2, que viraram §3.4, §3.5, §4, §5 e §5.1. Restam:
+Fechadas, e onde cada uma virou decisão escrita:
 
-Fechadas depois: o schema de `projeto.json` e de uma cena, em 2026-09-10, que virou o §4 e o
-código de `app/project/`; e a resolução do `stelty`, em 2026-09-10, que virou o §5. Restam:
+| Quando | O que fechou | Virou |
+|---|---|---|
+| 2026-09-09 | As oito da Fase 1 | §3.2 e §3.3 |
+| 2026-09-09 | As cinco que travavam a Fase 2 | §3.4, §3.5, §4, §5 e §5.1 |
+| 2026-09-10 | Schema de `projeto.json` e de uma cena | §4, mais o código de `app/project/` |
+| 2026-09-10 | Como o `stelty` é resolvido | §5 |
+| 2026-09-10 | Alternância entre blocos e TS, e o conjunto inicial | §6 |
 
-1. Alternância entre blocos e TS: uma via ou duas (§6, Fase 3)
-2. Conjunto inicial de blocos (§6, Fase 3)
-3. Export estático do Next e assinatura do executável (§7, Fase 4)
+Resta uma:
+
+1. Export estático do Next e assinatura do executável (§7, Fase 4)
 
 Cada pendência é fechada por decisão explícita do dono do projeto e registrada em
 [memory.md](memory.md) com data.

@@ -1,3 +1,4 @@
+import { Sound } from './Sound';
 import { TileMap } from './TileMap';
 import type { Entity, EntityClass, EntityScene } from './Entity';
 import type { InputState } from './types';
@@ -10,13 +11,15 @@ export declare class Scene implements EntityScene {
     readonly entities: Entity[];
     /** A entrada do jogo. A cena repassa às entidades. */
     input: InputState;
+    /** Os sons do jogo. A entidade chega neles por aqui, sem ninguém ligar nada à mão. */
+    readonly sound: Sound;
     /** Tamanho do tile, herdado do primeiro TileMap adicionado. */
     tileSize: number;
     private map;
     private stepping;
     private silent;
     private dying;
-    constructor(input?: InputState);
+    constructor(input?: InputState, sound?: Sound);
     /** O mapa de tiles da cena, se houver um. */
     get tileMap(): TileMap | null;
     /** Coloca uma entidade na cena e devolve a própria, para encadear. */

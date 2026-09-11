@@ -50,8 +50,8 @@ export class Game {
     if (context === null) throw new Error('Este navegador não deu um contexto 2d para o canvas.')
 
     this.input = new Input(options.keys ?? {})
-    this.scene = new Scene(this.input)
     this.sound = new Sound()
+    this.scene = new Scene(this.input, this.sound)
     this.camera = new Camera(width, height)
     this.renderer = new Renderer(context, {
       width,

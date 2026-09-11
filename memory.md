@@ -17,7 +17,8 @@
   com play, pausa e stop.
 - **Rodada 3b concluída** em 2026-09-10: Monaco no editor, com autocomplete e erro de tipo sobre a
   API da engine. **Fase 2 fechada.**
-- **Agora:** Fase 3, os blocos. Fechar antes as pendências 1 e 2 do índice.
+- **Agora:** Fase 3, os blocos. As duas pendências que a travavam foram fechadas em 2026-09-10 e
+  viraram o [spec.md §6](spec.md). Resta uma pendência no projeto inteiro, e é de Fase 4.
 
 ## Como rodar
 
@@ -110,6 +111,8 @@ Decisões que abrem a Fase 2, **2026-09-09**:
 | 54 | O Monaco entra por cópia local em `public/monaco`, posta pelo `npm install`, e não por CDN nem pelo empacotador: o app tem que abrir sem internet |
 | 55 | As declarações da engine são geradas e **entram no git**, e o gate refaz e compara. Arquivo gerado que ninguém confere vira autocomplete mentindo |
 | 56 | Jogar roda o que está na tela, salvo ou não. Cena e script saem da memória do editor |
+| 57 | Blocos geram TS em mão única. Editar o TS à mão desconecta aquele arquivo dos blocos, com aviso, e o arquivo de blocos **não** é apagado |
+| 58 | O conjunto inicial de blocos é o mínimo do pega-moedas: update, tecla, mover, encostar, destruir, variável e som |
 
 ## Notas técnicas a não esquecer
 

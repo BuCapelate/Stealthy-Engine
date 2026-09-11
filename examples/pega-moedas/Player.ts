@@ -1,7 +1,5 @@
 import { Animation, Entity, Sprite, box } from '@/engine'
 
-import type { Sound } from '@/engine'
-
 /** O personagem que o jogador controla. */
 export class Player extends Entity {
   hitbox = box(10, 6, -5, -4)
@@ -19,9 +17,6 @@ export class Player extends Entity {
   /** Quantas moedas já foram pegas. É isto que o HUD lê. */
   coins = 0
 
-  /** Os sons do jogo. Quem monta o jogo entrega isto depois de criar o jogador. */
-  sound: Sound | null = null
-
   private idle = new Animation([0])
   private walk = new Animation([0, 1, 2, 3], { frameDuration: 0.12 })
 
@@ -33,7 +28,7 @@ export class Player extends Entity {
   /** Registra uma moeda pega e toca o som. */
   collect(): void {
     this.coins++
-    this.sound?.play('coin')
+    this.scene.sound.play('coin')
   }
 
   update(step: number): void {

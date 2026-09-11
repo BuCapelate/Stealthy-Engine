@@ -1,4 +1,5 @@
 import { overlaps } from './Collision'
+import { Sound } from './Sound'
 import { TileMap } from './TileMap'
 import { DEFAULT_TILE_SIZE } from './settings'
 
@@ -24,6 +25,9 @@ export class Scene implements EntityScene {
   /** A entrada do jogo. A cena repassa às entidades. */
   input: InputState
 
+  /** Os sons do jogo. A entidade chega neles por aqui, sem ninguém ligar nada à mão. */
+  readonly sound: Sound
+
   /** Tamanho do tile, herdado do primeiro TileMap adicionado. */
   tileSize = DEFAULT_TILE_SIZE
 
@@ -32,8 +36,9 @@ export class Scene implements EntityScene {
   private silent = new Set<Entity>()
   private dying: Entity[] = []
 
-  constructor(input: InputState = NO_INPUT) {
+  constructor(input: InputState = NO_INPUT, sound: Sound = new Sound()) {
     this.input = input
+    this.sound = sound
   }
 
   /** O mapa de tiles da cena, se houver um. */

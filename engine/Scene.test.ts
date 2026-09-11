@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import { Entity } from './Entity'
 import { Scene } from './Scene'
+import { Sound } from './Sound'
 import { TileMap } from './TileMap'
 import { box } from './shapes'
 import { FIXED_STEP } from './settings'
@@ -261,5 +262,28 @@ describe('buscas e mapa', () => {
     expect(scene.isSolid(0, 0)).toBe(true)
     expect(scene.isSolid(1, 1)).toBe(false)
     expect(scene.isSolid(9, 9)).toBe(true)
+  })
+})
+
+describe('som da cena', () => {
+  test('a entidade chega ao som sem ninguém ligar nada à mão', () => {
+    const scene = new Scene()
+    const entity = scene.add(new Entity(0, 0))
+
+    expect(entity.scene.sound).toBe(scene.sound)
+  })
+
+  test('a cena aceita o som de fora, que é como o jogo entrega o dele', () => {
+    const sound = new Sound()
+    const scene = new Scene(undefined, sound)
+
+    expect(scene.sound).toBe(sound)
+  })
+
+  test('cena sem som declarado ganha um próprio, e tocar não quebra fora do navegador', () => {
+    const scene = new Scene()
+
+    expect(scene.sound).toBeInstanceOf(Sound)
+    expect(() => scene.sound.play('inexistente')).not.toThrow()
   })
 })

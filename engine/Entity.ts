@@ -3,6 +3,7 @@ import { box } from './shapes'
 import { DEFAULT_ENTITY_COLOR, DEFAULT_HITBOX_SIZE } from './settings'
 
 import type { Animation } from './Animation'
+import type { Sound } from './Sound'
 import type { Sprite } from './Sprite'
 import type { Collidable, InputState, Shape } from './types'
 
@@ -18,6 +19,8 @@ export interface EntityScene {
   readonly tileSize: number
   /** A entrada do jogo neste momento. */
   readonly input: InputState
+  /** Os sons do jogo. */
+  readonly sound: Sound
   /** Coloca uma entidade na cena. */
   add<T extends Entity>(entity: T): T
   /** Tira uma entidade da cena sem disparar onDestroy. */

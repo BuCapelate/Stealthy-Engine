@@ -1,0 +1,45 @@
+/**
+ * O que um script em blocos é, como dado.
+ *
+ * Este modelo existe separado do Blockly de propósito, pela mesma razão que a engine
+ * existe separada do React: o gerador trabalha sobre dado, e dá para testá-lo sem
+ * arrastar nada na tela. O Blockly entra depois, só para desenhar e editar isto.
+ */
+
+/** Um valor que um bloco produz, para encaixar no buraco de outro. */
+export type Value =
+  | { kind: 'number'; value: number }
+  | { kind: 'variable'; name: string }
+  /** Quanto o teclado está pedindo num eixo: -1, 0 ou 1. */
+  | { kind: 'axis'; negative: string; positive: string }
+  | { kind: 'multiply'; left: Value; right: Value }
+
+/** Uma ação, das que se empilham dentro de um gancho. */
+export type Statement =
+  /** Move respeitando as paredes. Os valores são velocidade, em pixels por segundo. */
+  | { kind: 'move'; x: Value; y: Value }
+  | { kind: 'destroy' }
+  | { kind: 'setVariable'; name: string; to: Value }
+  | { kind: 'changeVariable'; name: string; by: Value }
+  | { kind: 'playSound'; name: string }
+
+/** Onde uma pilha de blocos se encaixa. */
+export type Handler =
+  /** Roda a cada passo do jogo. */
+  | { kind: 'update'; body: Statement[] }
+  /** Roda ao encostar em alguém. `with` limita a quem, pelo nome do outro script. */
+  | { kind: 'collide'; with: string | null; body: Statement[] }
+
+/** Um número que a entidade guarda entre um passo e outro. */
+export interface Variable {
+  name: string
+  value: number
+}
+
+/** Um script inteiro, montado em blocos. Vira uma classe de entidade. */
+export interface BlockScript {
+  /** Nome da classe gerada, e do arquivo. */
+  name: string
+  variables: Variable[]
+  handlers: Handler[]
+}

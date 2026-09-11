@@ -33,7 +33,6 @@ export class CoinGame extends Game {
 
     const [startX, startY] = tileCenter(START[0], START[1])
     this.player = this.scene.add(new Player(startX, startY))
-    this.player.sound = this.sound
 
     for (const [col, row] of COIN_SPOTS) {
       const [x, y] = tileCenter(col, row)
