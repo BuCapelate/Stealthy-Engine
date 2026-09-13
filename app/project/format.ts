@@ -1,20 +1,44 @@
+import layout from './layout.json'
+
 /**
  * O formato de um jogo em disco. Tudo aqui é texto legível de propósito:
  * dá para versionar no git e resolver um conflito na mão.
+ *
+ * Os nomes de arquivo e de pasta moram em `layout.json` porque a exportação, que roda
+ * fora do editor, precisa dos mesmos, e duas cópias acabariam divergindo.
  */
 
 /** Versão do formato. Sobe quando uma mudança quebra a leitura do que já existe. */
 export const FORMAT_VERSION = 1
 
 /** Nome do manifesto dentro da pasta do projeto. */
-export const PROJECT_FILE = 'projeto.json'
+export const PROJECT_FILE = layout.projectFile
+
+/**
+ * O manifesto do jogo exportado, ao lado do `projeto.json`. Não é versionado: quem o
+ * grava e quem o lê saem juntos no mesmo pacote, da mesma versão da engine.
+ */
+export const GAME_MANIFEST = layout.gameManifest
+
+/** Um arquivo do usuário já compilado para JavaScript, como sai da exportação. */
+export interface CompiledScript {
+  /** Caminho dentro do projeto, como `scripts/Heroi.ts`. */
+  file: string
+  code: string
+}
+
+/** `jogo.json`: os scripts já compilados e os assets que vieram no pacote. */
+export interface GameManifest {
+  scripts: CompiledScript[]
+  /** Nomes dos arquivos em `assets/`. */
+  assets: string[]
+}
+
+/** A pasta que o jogo exportado lê ao abrir, servida pela casca em `/dados`. */
+export const GAME_DATA_FOLDER = layout.gameDataFolder
 
 /** Onde cada tipo de arquivo mora, a partir da raiz do projeto. */
-export const FOLDERS = {
-  scenes: 'cenas',
-  scripts: 'scripts',
-  assets: 'assets',
-} as const
+export const FOLDERS: Readonly<typeof layout.folders> = layout.folders
 
 /** `projeto.json`: o que vale para o jogo inteiro. */
 export interface ProjectFile {

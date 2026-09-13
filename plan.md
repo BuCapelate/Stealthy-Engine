@@ -142,15 +142,32 @@ reescreve `Moeda.ts` na hora; editar o `.ts` à mão faz a aba avisar e parar de
 
 ## Fase 4 — Exportação
 
-**Decisões a fechar antes:** pendência 8.
+**Decisões:** fechadas em 2026-09-13, em [spec.md §7](spec.md). Export estático sem assinatura,
+scripts compilados na exportação, botão no editor do repositório, Windows e Linux `.tar.gz`,
+save de chave e valor pela cena.
 
-Tarefas:
-1. Build do jogo carregado localmente pelo Electron empacotado, sem depender de servidor.
-2. electron-builder configurado como instalador por usuário, sem exigir administrador.
-3. Ícone e nome definidos pelo usuário na exportação.
-4. Save ao lado do executável, com reserva na pasta do usuário quando a pasta for somente
-   leitura.
-5. Script de distribuição.
+### Rodada 1 — O jogo roda sozinho ✅ (2026-09-13)
 
-**Entregável:** instalar o jogo mínimo, copiar a pasta instalada para um pendrive, rodar em
-outro PC sem a engine e confirmar que o save acompanhou.
+- [x] electron-builder 26.15.3. Testado à mão, fora do repositório, com uma janela vazia:
+      instalador e pasta do Windows e `.tar.gz` do Linux saem do Windows. A configuração de
+      verdade do empacotamento entra na rodada 3
+- [x] O registro de módulos roda scripts já compilados, sem carregar o TypeScript
+- [x] Next em export estático, e a tela `/jogo`, que monta o jogo a partir de uma pasta de dados
+- [x] Casca Electron só do jogo, com protocolo próprio e sem canal de disco
+- [x] `npm run jogo:dados` monta os dados; `npm run jogo:local` abre o projeto na casca
+
+**Entregável, verificado:** o projeto de exemplo abre na casca do jogo, sem servidor e sem
+editor, e desenha herói, moedas e mapa. A página não referencia o pedaço do compilador.
+
+### Rodada 2 — Save
+
+- `Save` na engine, com `this.scene.save.get` e `.set`, e os blocos de save.
+- `save.json` ao lado do executável, com reserva na pasta do usuário quando for somente leitura.
+
+### Rodada 3 — Botão Exportar
+
+- Botão no editor e canal `project:export`; instalador e pasta do Windows, `.tar.gz` do Linux.
+- Nome e ícone do jogo no `projeto.json`; o jogo leva só a tela `/jogo`, sem o editor.
+
+**Entregável da fase:** instalar o jogo mínimo, copiar a pasta instalada para um pendrive, rodar
+em outro PC sem a engine e confirmar que o save acompanhou.

@@ -15,6 +15,9 @@ next-env.d.ts
 public/monaco/
 public/blockly/
 
+# Dados de jogo montados para testar a tela /jogo no navegador: saída de npm run jogo:dados.
+public/jogo-local/
+
 # O harness do Claude Code fica só na máquina: descreve como o assistente trabalha
 # aqui, não o que a engine é. Quem lê o projeto não precisa dele.
 CLAUDE.md

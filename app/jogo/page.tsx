@@ -1,0 +1,147 @@
+'use client'
+
+import { useCallback, useEffect, useState } from 'react'
+
+import { GameCanvas } from '@/app/state'
+import { GAME_DATA_FOLDER, GAME_MANIFEST, PROJECT_FILE, scenePath } from '@/app/project/format'
+import { ProjectGame, soundsFrom } from '@/app/project/load'
+import { ModuleRegistry } from '@/app/project/ModuleRegistry'
+import { entityClassFrom } from '@/app/project/scripts'
+import { readGameManifest, readProjectFile, readSceneFile } from '@/app/project/validate'
+
+import type { GameManifest, ProjectFile, SceneFile } from '@/app/project/format'
+
+/**
+ * O jogo exportado: a mesma montagem do Jogar do editor, a partir de uma pasta de dados
+ * que já traz os scripts compilados. Não carrega o compilador, o Monaco nem o editor.
+ *
+ * Os dados vêm de `/dados`, que a casca do jogo serve do disco. No navegador, para testar,
+ * `?dados=/jogo-local` aponta para outra pasta servida pelo Next.
+ */
+
+const DEFAULT_DATA = `/${GAME_DATA_FOLDER}`
+
+interface LoadedGame {
+  project: ProjectFile
+  scene: SceneFile
+  manifest: GameManifest
+  dataUrl: string
+}
+
+type State =
+  | { status: 'loading' }
+  | { status: 'failed'; message: string }
+  | { status: 'ready'; loaded: LoadedGame }
+
+function messageOf(problem: unknown): string {
+  return problem instanceof Error ? problem.message : String(problem)
+}
+
+async function fetchJson(dataUrl: string, file: string): Promise<unknown> {
+  const response = await fetch(`${dataUrl}/${file}`)
+  if (!response.ok) throw new Error(`${file}: não veio no jogo (${response.status}).`)
+
+  try {
+    return await response.json()
+  } catch {
+    throw new Error(`${file}: não é um JSON válido.`)
+  }
+}
+
+async function loadGame(dataUrl: string): Promise<LoadedGame> {
+  const project = readProjectFile(await fetchJson(dataUrl, PROJECT_FILE), PROJECT_FILE)
+  const startPath = scenePath(project.startScene)
+  const scene = readSceneFile(await fetchJson(dataUrl, startPath), startPath)
+  const manifest = readGameManifest(await fetchJson(dataUrl, GAME_MANIFEST))
+
+  return { project, scene, manifest, dataUrl }
+}
+
+/**
+ * Só caminho do mesmo site. `//outro` e `/\outro` o navegador lê como outro endereço, e os
+ * scripts de lá rodariam aqui dentro.
+ */
+const SAME_SITE_PATH = /^\/(?![/\\])/
+
+/** A pasta de dados desta página: a da casca, ou a que o endereço pedir. */
+function dataUrlFromAddress(): string {
+  const asked = new URLSearchParams(window.location.search).get('dados')
+  return asked !== null && SAME_SITE_PATH.test(asked) ? asked.replace(/\/+$/, '') : DEFAULT_DATA
+}
+
+export default function JogoPage() {
+  const [state, setState] = useState<State>({ status: 'loading' })
+
+  useEffect(() => {
+    let cancelled = false
+
+    loadGame(dataUrlFromAddress())
+      .then((loaded) => {
+        if (cancelled) return
+        document.title = loaded.project.name
+        setState({ status: 'ready', loaded })
+      })
+      .catch((problem: unknown) => {
+        if (!cancelled) setState({ status: 'failed', message: messageOf(problem) })
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  // Erro dentro de um quadro estoura no laço do navegador, fora de qualquer try nosso.
+  // Quem joga vê a frase em vez de uma tela congelada sem explicação.
+  useEffect(() => {
+    const onError = (event: ErrorEvent) => {
+      setState({ status: 'failed', message: messageOf(event.error ?? event.message) })
+    }
+    const onRejection = (event: PromiseRejectionEvent) => {
+      setState({ status: 'failed', message: messageOf(event.reason) })
+    }
+
+    window.addEventListener('error', onError)
+    window.addEventListener('unhandledrejection', onRejection)
+    return () => {
+      window.removeEventListener('error', onError)
+      window.removeEventListener('unhandledrejection', onRejection)
+    }
+  }, [])
+
+  return (
+    <main className="flex min-h-screen items-center justify-center overflow-auto bg-black text-neutral-100">
+      {state.status === 'loading' && <p className="text-sm text-neutral-500">Carregando…</p>}
+
+      {state.status === 'failed' && (
+        <p className="max-w-lg px-6 text-center text-sm text-red-300">
+          O jogo não pôde continuar. {state.message}
+        </p>
+      )}
+
+      {state.status === 'ready' && <Running loaded={state.loaded} />}
+    </main>
+  )
+}
+
+function Running({ loaded }: { loaded: LoadedGame }) {
+  const { project, scene, manifest, dataUrl } = loaded
+
+  const create = useCallback(
+    (canvas: HTMLCanvasElement) => {
+      const registry = ModuleRegistry.fromCompiled(manifest.scripts)
+      const assetUrl = (path: string) =>
+        `${dataUrl}/${path.split('/').map(encodeURIComponent).join('/')}`
+
+      return new ProjectGame(canvas, project, scene, {
+        assetUrl,
+        entityClass: entityClassFrom(registry),
+        sounds: soundsFrom(manifest.assets, assetUrl),
+      })
+    },
+    [project, scene, manifest, dataUrl],
+  )
+
+  return (
+    <GameCanvas create={create} width={project.width} height={project.height} scale={project.scale} />
+  )
+}

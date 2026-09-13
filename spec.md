@@ -369,8 +369,28 @@ Blocos não ganham execução própria.
   somente leitura, como num pendrive protegido contra gravação, cai para a pasta do usuário no
   sistema. Esse caminho de reserva é obrigatório, não opcional.
 
-**Pendente:** se o Next usará export estático, com `output: 'export'` e `assetPrefix`, o que
-implica perder rotas de API e renderização no servidor; se o executável será assinado.
+**Como o jogo exportado roda (Decidido em 2026-09-13).**
+- **Export estático do Next**, com `output: 'export'`. O projeto não tem rota de API nem nada
+  renderizado no servidor, então nada se perde. `assetPrefix` não foi preciso: as páginas são
+  servidas por um protocolo próprio do Electron, `stealthy-game://jogo/`, e os caminhos
+  absolutos do Next funcionam como num site.
+- **Sem assinatura** por enquanto. O Windows mostra o aviso do SmartScreen na primeira vez.
+- **Scripts compilados na exportação.** O jogo leva o JavaScript no `jogo.json`, e não o
+  compilador. Roda pelo mesmo registro de módulos do editor, com `ModuleRegistry.fromCompiled`.
+  As opções de compilação moram em `app/project/compilerOptions.json`, para o editor e a
+  exportação gerarem o mesmo código.
+- **Casca separada da do editor**, em `electron/game-main.cjs`: sem canal de disco, sem pasta
+  de projeto e com toda permissão de dispositivo negada. Do disco, o jogo lê só, e só para
+  leitura, as páginas e os dados que vieram junto. A rede continua ao alcance, como numa página:
+  limitar isso com uma política de segurança de conteúdo é decisão ainda não tomada. Negar toda
+  permissão inclui tela cheia e captura do mouse: se um jogo precisar delas, liberar essas duas é
+  decisão a tomar junto.
+- **Quem exporta:** um botão no editor, rodando do repositório. Um editor instalável, que leve o
+  electron-builder dentro, fica para depois da Fase 4.
+- **Sistemas:** Windows, com instalador por usuário e pasta, e Linux em `.tar.gz`. Os dois saem
+  do Windows; o AppImage exigiria Linux ou Docker, e o save nunca ficaria ao lado dele.
+- **Save:** chave e valor pela cena, `this.scene.save.get` e `.set`. Dentro do editor dura só a
+  partida.
 
 ## 8. Índice de pendências
 
@@ -383,10 +403,9 @@ Fechadas, e onde cada uma virou decisão escrita:
 | 2026-09-10 | Schema de `projeto.json` e de uma cena | §4, mais o código de `app/project/` |
 | 2026-09-10 | Como o `stealthy` é resolvido | §5 |
 | 2026-09-10 | Alternância entre blocos e TS, e o conjunto inicial | §6 |
+| 2026-09-13 | Export estático do Next e assinatura do executável | §7 |
 
-Resta uma:
-
-1. Export estático do Next e assinatura do executável (§7, Fase 4)
+Não resta nenhuma aberta.
 
 Cada pendência é fechada por decisão explícita do dono do projeto e registrada em
 [memory.md](memory.md) com data.

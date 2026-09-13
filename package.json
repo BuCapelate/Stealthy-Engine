@@ -22,7 +22,9 @@
     "predev": "npm run vendor",
     "predesktop": "npm run vendor",
     "blockly": "node tools/copy-blockly.mjs",
-    "vendor": "npm run monaco && npm run blockly"
+    "vendor": "npm run monaco && npm run blockly",
+    "jogo:dados": "node tools/build-game.mjs",
+    "jogo:local": "node tools/play-local.mjs"
   },
   "dependencies": {
     "blockly": "13.3.0",
@@ -39,6 +41,7 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "electron": "^44.0.0",
+    "electron-builder": "26.15.3",
     "eslint": "^9.39.0",
     "eslint-config-next": "^16.3.4",
     "husky": "^9.1.7",

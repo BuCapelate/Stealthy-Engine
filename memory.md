@@ -20,7 +20,9 @@
 - **Fase 3 concluída** em 2026-09-12: o gerador de blocos, provado por teste, e a aba Blocos no
   editor, com a moeda do exemplo montada em blocos. Verificada no navegador.
 - **Nome trocado** em 2026-09-13: Stelty virou Stealthy, inclusive no `import` e nas peças.
-- **Agora:** Fase 4, a exportação. Resta uma pendência no projeto inteiro, e é dela.
+- **Agora:** Fase 4, a exportação, em três rodadas. A pendência 8 fechou em 2026-09-13, e não
+  resta nenhuma aberta. **Rodada 1 concluída** em 2026-09-13: o jogo roda sozinho, numa casca
+  Electron própria, sem servidor e sem compilador. Faltam o save e o botão Exportar.
 
 ## Como rodar
 
@@ -123,6 +125,12 @@ Decisões que abrem a Fase 2, **2026-09-09**:
 | 64 | Quem manda no `.ts` é decidido ao abrir a aba, comparando o que as peças gerariam com o arquivo. Montagem incompleta não permite decidir, e na dúvida os blocos não escrevem |
 | 65 | O projeto de exemplo é misturado, herói em TypeScript e moeda em blocos, em vez de um segundo exemplo só em blocos |
 | 66 | O nome é **Stealthy**, de furtividade; "Stelty" foi erro de digitação. Vale para tudo: app "Stealthy Engine", pacote `stealthy-engine`, `import ... from 'stealthy'`, peças `stealthy_*`, `window.stealthy`, `stealthy-asset://`, skills `/stealthy-*` e agent `stealthy-engine-reviewer`. Substitui a 19. Sem apelido para o nome velho: não havia projeto de usuário para proteger. A pasta do protótipo, a pasta local e o repositório no GitHub ainda têm o nome antigo, e renomeá-los é do usuário |
+| 67 | O Next vai em export estático, e o jogo exportado carrega as páginas por um protocolo próprio do Electron. Sem assinatura do executável por enquanto |
+| 68 | Os scripts são compilados na exportação e viajam no `jogo.json`. O jogo roda pelo mesmo registro de módulos, sem o compilador, e as opções de compilação são um JSON só, dividido entre editor e exportação |
+| 69 | O jogo exportado tem casca própria, `electron/game-main.cjs`, sem canal de disco: para quem joga, o jogo é código de terceiros |
+| 70 | O botão Exportar funciona no editor rodando do repositório. Empacotar o próprio editor, com o electron-builder dentro, fica para depois da Fase 4 |
+| 71 | Exportação para Windows, com instalador por usuário e pasta, e Linux em `.tar.gz`, tudo saindo do Windows |
+| 72 | Save de chave e valor pela cena, `this.scene.save`. Dentro do editor dura só a partida |
 
 ## Notas técnicas a não esquecer
 
@@ -225,6 +233,24 @@ Decisões que abrem a Fase 2, **2026-09-09**:
   undefined" cru, em inglês.
 - **Dois sons com o mesmo nome e extensões diferentes**, `moeda.wav` e `moeda.mp3`, disputam o
   nome `moeda`, e o último da lista vence calado.
+- **O `.tar.gz` do Linux gerado no Windows perde a permissão de execução.** O executável sai
+  `-rw-r--r--`, porque o Windows não tem esse bit, e quem descompacta no Linux teria que dar
+  `chmod +x`. Resolver na rodada 3, gravando o `.tar.gz` com os modos certos. O `chrome-sandbox`
+  do Electron no Linux ainda não foi testado numa máquina de verdade.
+- **A janela do jogo pode ser maior que a tela.** Ela nasce do tamanho do projeto vezes a
+  ampliação; numa tela baixa aparece barra de rolagem.
+- **O jogo exportado não tem política de segurança de conteúdo.** O registro de módulos roda o
+  script com `new Function`, que exige `unsafe-eval`; uma CSP ainda limitaria o que o jogo busca
+  na rede, e isso é decisão de produto.
+- **Montagem pela metade.** Se a cópia dos dados falhar depois de a saída ser apagada, ela fica
+  incompleta. A marca `.stealthy-exportacao` é gravada antes da cópia, e é ela que deixa a
+  próxima montagem apagar a pasta; se nem a marca chegou, a mensagem diz qual pasta apagar.
+- **O jogo exportado não tem tela cheia nem captura do mouse**, porque a casca nega toda
+  permissão. Liberar essas duas é decisão a tomar quando um jogo precisar.
+- **O `out/` do Next leva o editor inteiro**, com Monaco, Blockly e `/exemplo`, e a casca serve
+  tudo. A rodada 3 filtra o jogo para levar só a tela `/jogo`.
+- **A primeira exportação precisa de internet**: o electron-builder baixa o Electron de cada
+  sistema e o NSIS, e guarda para as próximas.
 - **Trocar de aba descarta o desfazer dos blocos**, como o do editor de código: a área do Blockly
   é criada e destruída junto com o painel.
 - **Fechar a aba ou a janela com texto não salvo perde tudo, sem pergunta.** Não há

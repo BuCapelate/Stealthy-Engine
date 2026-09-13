@@ -1,10 +1,11 @@
 import { unsafeReason } from '@/electron/safe-name.cjs'
 
-import { FORMAT_VERSION } from './format'
+import { FOLDERS, FORMAT_VERSION, GAME_MANIFEST } from './format'
 
 import type {
   AnimationData,
   EntityData,
+  GameManifest,
   ProjectFile,
   SceneFile,
   ShapeData,
@@ -127,6 +128,32 @@ function readKeys(value: unknown, path: string): Record<string, string[]> {
   }
 
   return keys
+}
+
+/**
+ * Lê e valida o `jogo.json` do jogo exportado. É borda como qualquer arquivo de
+ * projeto: a pasta instalada pode ter sido mexida à mão.
+ */
+export function readGameManifest(value: unknown, prefix = GAME_MANIFEST): GameManifest {
+  const raw = asRecord(value, prefix)
+
+  const scripts = asArray(raw.scripts, `${prefix}.scripts`).map((item, i) => {
+    const path = `${prefix}.scripts[${i}]`
+    const script = asRecord(item, path)
+
+    const file = asString(script.file, `${path}.file`)
+    const folder = `${FOLDERS.scripts}/`
+    if (!file.startsWith(folder)) fail(`${path}.file`, `deveria estar em ${folder}, e é "${file}"`)
+    asSafeName(file.slice(folder.length), `${path}.file`)
+
+    return { file, code: asString(script.code, `${path}.code`) }
+  })
+
+  const assets = asArray(raw.assets, `${prefix}.assets`).map((name, i) =>
+    asSafeName(name, `${prefix}.assets[${i}]`),
+  )
+
+  return { scripts, assets }
 }
 
 /** Lê e valida o `projeto.json`. Lança ProjectFormatError com o caminho do erro. */

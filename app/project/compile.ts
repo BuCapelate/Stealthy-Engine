@@ -1,3 +1,5 @@
+import compilerOptions from './compilerOptions.json'
+
 import type * as TypeScript from 'typescript'
 
 /**
@@ -55,15 +57,18 @@ export async function loadCompiler(): Promise<void> {
   const translate = (loaded as unknown as Localizable).setLocalizedDiagnosticMessages
   if (typeof translate === 'function') translate(messages.default)
 
-  options = {
-    // CommonJS porque quem resolve os imports é o nosso registro, não o navegador.
-    module: loaded.ModuleKind.CommonJS,
-    target: loaded.ScriptTarget.ES2020,
-    // O erro precisa apontar a linha do .ts do usuário, não a do JS gerado.
-    inlineSourceMap: true,
-    inlineSources: true,
-    isolatedModules: true,
+  // As opções moram num JSON porque a exportação compila os mesmos scripts fora do
+  // editor, e duas cópias delas acabariam gerando dois JavaScripts diferentes. CommonJS
+  // porque quem resolve os imports é o nosso registro; o mapa de origem embutido é o que
+  // faz o erro apontar a linha do .ts do usuário, e não a do JS gerado.
+  const converted = loaded.convertCompilerOptionsFromJson(compilerOptions, '')
+  // Opção escrita errada cai no padrão calada, e o padrão é ES5: o `extends` da engine
+  // só quebraria na hora de jogar, longe da causa.
+  if (converted.errors.length > 0) {
+    const reason = loaded.flattenDiagnosticMessageText(converted.errors[0].messageText, ' ')
+    throw new Error(`app/project/compilerOptions.json: ${reason}`)
   }
+  options = converted.options
 
   ts = loaded
 }

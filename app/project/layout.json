@@ -1,0 +1,11 @@
+{
+  "projectFile": "projeto.json",
+  "gameManifest": "jogo.json",
+  "gameDataFolder": "dados",
+  "exportMarker": ".stealthy-exportacao",
+  "folders": {
+    "scenes": "cenas",
+    "scripts": "scripts",
+    "assets": "assets"
+  }
+}

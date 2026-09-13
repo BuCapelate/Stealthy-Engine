@@ -3,6 +3,7 @@ import * as stealthy from '@/engine'
 import { compile } from './compile'
 
 import type { Compiled, ScriptProblem } from './compile'
+import type { CompiledScript } from './format'
 
 /**
  * Faz os arquivos do usuário virarem módulos que se enxergam.
@@ -79,6 +80,24 @@ export class ModuleRegistry {
   }
 
   /**
+   * Um registro de scripts que já vieram compilados, que é como o jogo exportado roda.
+   * Imports, círculos e mensagens de erro são os mesmos do editor, e o compilador do
+   * TypeScript nunca é carregado.
+   */
+  static fromCompiled(scripts: readonly CompiledScript[]): ModuleRegistry {
+    const registry = new ModuleRegistry([])
+    for (const script of scripts) {
+      registry.compiled.set(normalize(script.file), { code: script.code, problems: [] })
+    }
+    return registry
+  }
+
+  /** O arquivo existe no projeto, como texto ou já compilado? */
+  private has(file: string): boolean {
+    return this.sources.has(file) || this.compiled.has(file)
+  }
+
+  /**
    * Compila tudo e devolve os problemas encontrados. Chame antes de rodar: é melhor
    * mostrar os erros de uma vez do que descobrir um a cada entidade criada.
    */
@@ -100,7 +119,7 @@ export class ModuleRegistry {
       return known
     }
 
-    if (!this.sources.has(path)) {
+    if (!this.has(path)) {
       throw new ScriptError(path, 'este arquivo não existe no projeto')
     }
 
@@ -214,7 +233,7 @@ export class ModuleRegistry {
     const wanted = normalize(`${base}/${specifier}`)
 
     for (const candidate of [wanted, `${wanted}.ts`, `${wanted}/index.ts`]) {
-      if (this.sources.has(candidate)) return this.load(candidate)
+      if (this.has(candidate)) return this.load(candidate)
     }
 
     throw new ScriptError(from, `o arquivo "${specifier}" não existe no projeto`)
