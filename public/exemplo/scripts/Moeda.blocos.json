@@ -1,0 +1,16 @@
+{
+  "blocks": {
+    "languageVersion": 0,
+    "blocks": [
+      {
+        "type": "stelty_collide",
+        "x": 24,
+        "y": 24,
+        "fields": { "TARGET": "Heroi" },
+        "inputs": {
+          "DO": { "block": { "type": "stelty_destroy" } }
+        }
+      }
+    ]
+  }
+}

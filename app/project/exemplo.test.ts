@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
 import { FIXED_STEP, Scene } from '@/engine'
+import { ownershipOf } from '@/blocks'
 import { loadCompiler } from './compile'
 import { ModuleRegistry } from './ModuleRegistry'
 import { entityClassFrom } from './scripts'
@@ -42,7 +43,8 @@ let registry: ModuleRegistry
 beforeAll(async () => {
   await loadCompiler()
 
-  const names = readdirSync(path.join(root, 'scripts'))
+  // Só os .ts: o arquivo de blocos mora na mesma pasta e não é código.
+  const names = readdirSync(path.join(root, 'scripts')).filter((name) => name.endsWith('.ts'))
   registry = new ModuleRegistry(
     names.map((name) => ({
       file: scriptPath(name),
@@ -170,5 +172,16 @@ describe('a moeda some quando o herói encosta', () => {
     scene.update(FIXED_STEP)
 
     expect(sign.alive).toBe(true)
+  })
+})
+
+describe('a moeda do exemplo é montada em blocos', () => {
+  test('o Moeda.ts é exatamente o que as peças geram, e por isso os blocos mandam nele', () => {
+    const json = readFileSync(path.join(root, 'scripts', 'Moeda.blocos.json'), 'utf8')
+    const source = readFileSync(path.join(root, 'scripts', 'Moeda.ts'), 'utf8')
+
+    // Se alguém editar o Moeda.ts à mão no repositório, o exemplo deixa de mostrar os
+    // blocos escrevendo o código, e é este teste que avisa.
+    expect(ownershipOf(json, 'Moeda', source)).toBe('blocks')
   })
 })

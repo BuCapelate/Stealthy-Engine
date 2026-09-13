@@ -17,9 +17,10 @@
   com play, pausa e stop.
 - **Rodada 3b concluída** em 2026-09-10: Monaco no editor, com autocomplete e erro de tipo sobre a
   API da engine. **Fase 2 fechada.**
-- **Agora:** Fase 3, os blocos. As duas pendências que a travavam foram fechadas em 2026-09-10 e
-  viraram o [spec.md §6](spec.md). A primeira metade, o gerador provado por teste, está pronta;
-  falta a aba de blocos no editor. Resta uma pendência no projeto inteiro, e é de Fase 4.
+- **Fase 3 concluída** em 2026-09-12: o gerador de blocos, provado por teste, e a aba Blocos no
+  editor, com a moeda do exemplo montada em blocos. Verificada no navegador.
+- **Agora:** trocar o nome do projeto de "Stelty" para "Stealthy", pedido em 2026-09-12, e depois
+  a Fase 4. Resta uma pendência no projeto inteiro, e é de Fase 4.
 
 ## Como rodar
 
@@ -117,7 +118,10 @@ Decisões que abrem a Fase 2, **2026-09-09**:
 | 59 | A cena carrega o som, e a entidade chega nele por `this.scene.sound`. Sem isso o bloco "tocar som" não tinha código limpo para gerar |
 | 60 | O modelo de blocos é dado puro em `blocks/`, separado do Blockly, pela mesma razão que a engine é separada do React |
 | 61 | O projeto mora em `BuMoreira/Stelty-Engine`, privado. O `Stelty-Project`, público, ficou com a história até `686c723` e não recebe mais nada |
-| 62 | Arquivos do usuário que se importam um ao outro são aceitos, como no TypeScript. Muda na segunda metade da Fase 3; herança dentro do círculo tem que virar erro explicado |
+| 62 | Arquivos do usuário que se importam um ao outro são aceitos, como no TypeScript. Herança dentro do círculo vira erro explicado, dizendo qual é o círculo |
+| 63 | O `.blocos.json` guarda a montagem inteira do Blockly, com posição e peça solta, e não só o modelo. Reabrir tem que devolver a área de trabalho como a pessoa deixou |
+| 64 | Quem manda no `.ts` é decidido ao abrir a aba, comparando o que as peças gerariam com o arquivo. Montagem incompleta não permite decidir, e na dúvida os blocos não escrevem |
+| 65 | O projeto de exemplo é misturado, herói em TypeScript e moeda em blocos, em vez de um segundo exemplo só em blocos |
 
 ## Notas técnicas a não esquecer
 
@@ -202,6 +206,10 @@ Decisões que abrem a Fase 2, **2026-09-09**:
   chamava `closed()` no `catch`, então um JSON quebrado em outra pasta descartava o trabalho
   em andamento.
 
+- **Barra invertida não sobrevive ao heredoc do shell nesta máquina.** Buscar a sequência barra
+  invertida e `n` dentro de um script node escrito por heredoc falhou várias vezes seguidas, sem erro visível: o trecho
+  simplesmente não era achado. Ancore em linhas sem barra invertida, ou monte o texto com
+  `String.fromCharCode`.
 - **Teste que compara texto não prova que o texto compila.** O gerador de blocos passava em todos
   os testes de texto e gerava dois `onCollide` na mesma classe, que não compila. Quem pegou foi a
   revisão. Todo gerador precisa de ao menos um teste que passe a saída pelo compilador de verdade.
@@ -209,14 +217,15 @@ Decisões que abrem a Fase 2, **2026-09-09**:
 ## Pendências conhecidas do editor
 
 - **Não dá para criar** projeto, cena ou arquivo de script pelo editor: só editar o que já existe.
-- **Blocos que filtram um pelo outro formam um círculo de import**, e o registro recusa. Decidido
-  aceitar, como o TypeScript aceita (decisão 62); até a segunda metade da Fase 3 continua assim. Montar
-  "o herói encostou na moeda" e "a moeda encostou no herói" é o jeito natural em blocos, e hoje
-  não roda. Pior: o `check()` compila arquivo por arquivo e não vê o círculo, então o editor diria
-  que compila e falharia só no play.
-- **O editor não carrega os sons do projeto.** `this.scene.sound.play('moeda')` só toca se alguém
-  tiver chamado `sound.load` antes, e nada no editor faz isso com os arquivos de `assets/`. Hoje o
-  bloco "tocar som" gera o código certo e não toca nada dentro do editor.
+- **Não dá para começar um script em blocos pelo editor**: a aba só abre um `.blocos.json` que já
+  existe ao lado do script.
+- **Herança em círculo só é explicada quando o próprio arquivo fecha o círculo.** Se `Filho`
+  herda de `Util.Base` e quem importou em círculo foi o `Util`, sai o "Class extends value
+  undefined" cru, em inglês.
+- **Dois sons com o mesmo nome e extensões diferentes**, `moeda.wav` e `moeda.mp3`, disputam o
+  nome `moeda`, e o último da lista vence calado.
+- **Trocar de aba descarta o desfazer dos blocos**, como o do editor de código: a área do Blockly
+  é criada e destruída junto com o painel.
 - **Fechar a aba ou a janela com texto não salvo perde tudo, sem pergunta.** Não há
   `beforeunload` em lugar nenhum. Antes da 3b só a cena estava em jogo; agora é código, e o
   custo subiu.

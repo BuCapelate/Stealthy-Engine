@@ -1,0 +1,260 @@
+import { beforeAll, describe, expect, test } from 'vitest'
+import * as Blockly from 'blockly'
+
+import { BLOCK_DEFINITIONS } from './definitions'
+import { fromWorkspace } from './fromWorkspace'
+import { generate } from './generate'
+
+import type { SavedWorkspace } from './fromWorkspace'
+
+/**
+ * O caminho inteiro dos blocos: montar no Blockly de verdade, salvar, converter e
+ * gerar o TypeScript. O Blockly roda sem tela aqui, então isto é teste comum.
+ *
+ * O que se prova é a ponta a ponta: o pega-moedas montado em peças vira o mesmo
+ * arquivo que alguém escreveria à mão.
+ */
+
+beforeAll(() => {
+  Blockly.defineBlocksWithJsonArray(BLOCK_DEFINITIONS)
+})
+
+/** Monta uma área de trabalho e devolve o que o Blockly gravaria dela. */
+function build(assemble: (workspace: Blockly.Workspace) => void): SavedWorkspace {
+  const workspace = new Blockly.Workspace()
+  assemble(workspace)
+  return Blockly.serialization.workspaces.save(workspace) as SavedWorkspace
+}
+
+/** Encaixa um bloco de valor no buraco de outro. */
+function plug(host: Blockly.Block, input: string, value: Blockly.Block): void {
+  host.getInput(input)?.connection?.connect(value.outputConnection!)
+}
+
+/** Empilha uma ação dentro de um gancho. */
+function stack(handler: Blockly.Block, first: Blockly.Block): void {
+  handler.getInput('DO')?.connection?.connect(first.previousConnection!)
+}
+
+describe('o herói do pega-moedas, montado em peças', () => {
+  const saved = () =>
+    build((workspace) => {
+      const counter = workspace.newBlock('stelty_variable')
+      counter.setFieldValue('moedas', 'NAME')
+      counter.setFieldValue(0, 'VALUE')
+
+      const update = workspace.newBlock('stelty_update')
+      const move = workspace.newBlock('stelty_move')
+
+      const horizontal = workspace.newBlock('stelty_axis_speed')
+      horizontal.setFieldValue('left', 'NEGATIVE')
+      horizontal.setFieldValue('right', 'POSITIVE')
+      horizontal.setFieldValue(80, 'SPEED')
+
+      const vertical = workspace.newBlock('stelty_axis_speed')
+      vertical.setFieldValue('up', 'NEGATIVE')
+      vertical.setFieldValue('down', 'POSITIVE')
+      vertical.setFieldValue(80, 'SPEED')
+
+      plug(move, 'X', horizontal)
+      plug(move, 'Y', vertical)
+      stack(update, move)
+
+      const collide = workspace.newBlock('stelty_collide')
+      collide.setFieldValue('Moeda', 'TARGET')
+
+      const change = workspace.newBlock('stelty_change')
+      change.setFieldValue('moedas', 'NAME')
+      const one = workspace.newBlock('math_number')
+      one.setFieldValue(1, 'NUM')
+      plug(change, 'BY', one)
+
+      const sound = workspace.newBlock('stelty_sound')
+      sound.setFieldValue('moeda', 'NAME')
+      change.nextConnection?.connect(sound.previousConnection!)
+
+      stack(collide, change)
+    })
+
+  test('vira o modelo que o gerador espera', () => {
+    expect(fromWorkspace(saved(), 'Heroi')).toEqual({
+      name: 'Heroi',
+      variables: [{ name: 'moedas', value: 0 }],
+      handlers: [
+        {
+          kind: 'update',
+          body: [
+            {
+              kind: 'move',
+              x: {
+                kind: 'multiply',
+                left: { kind: 'axis', negative: 'left', positive: 'right' },
+                right: { kind: 'number', value: 80 },
+              },
+              y: {
+                kind: 'multiply',
+                left: { kind: 'axis', negative: 'up', positive: 'down' },
+                right: { kind: 'number', value: 80 },
+              },
+            },
+          ],
+        },
+        {
+          kind: 'collide',
+          target: 'Moeda',
+          body: [
+            { kind: 'changeVariable', name: 'moedas', by: { kind: 'number', value: 1 } },
+            { kind: 'playSound', name: 'moeda' },
+          ],
+        },
+      ],
+    })
+  })
+
+  test('e vira o arquivo que alguém escreveria à mão', () => {
+    expect(generate(fromWorkspace(saved(), 'Heroi'))).toBe(
+      [
+        `import { Entity } from 'stelty'`,
+        ``,
+        `import Moeda from './Moeda'`,
+        ``,
+        `export default class Heroi extends Entity {`,
+        `  moedas = 0`,
+        ``,
+        `  update(step: number): void {`,
+        `    this.move(`,
+        `      this.input.axis('left', 'right') * 80 * step,`,
+        `      this.input.axis('up', 'down') * 80 * step,`,
+        `    )`,
+        `  }`,
+        ``,
+        `  onCollide(other: Entity): void {`,
+        `    if (!(other instanceof Moeda)) return`,
+        ``,
+        `    this.moedas += 1`,
+        `    this.scene.sound.play('moeda')`,
+        `  }`,
+        `}`,
+        ``,
+      ].join('\n'),
+    )
+  })
+})
+
+describe('o que o Blockly salva vira modelo', () => {
+  test('encostar sem nome vale para qualquer um', () => {
+    const saved = build((workspace) => {
+      const collide = workspace.newBlock('stelty_collide')
+      stack(collide, workspace.newBlock('stelty_destroy'))
+    })
+
+    expect(fromWorkspace(saved, 'Moeda').handlers).toEqual([
+      { kind: 'collide', target: null, body: [{ kind: 'destroy' }] },
+    ])
+  })
+
+  test('a pilha de ações sai na ordem em que está encaixada', () => {
+    const saved = build((workspace) => {
+      const update = workspace.newBlock('stelty_update')
+      const first = workspace.newBlock('stelty_sound')
+      first.setFieldValue('um', 'NAME')
+      const second = workspace.newBlock('stelty_sound')
+      second.setFieldValue('dois', 'NAME')
+
+      first.nextConnection?.connect(second.previousConnection!)
+      stack(update, first)
+    })
+
+    expect(fromWorkspace(saved, 'Coisa').handlers[0].body).toEqual([
+      { kind: 'playSound', name: 'um' },
+      { kind: 'playSound', name: 'dois' },
+    ])
+  })
+
+  test('bloco solto na tela é ignorado, como no Scratch', () => {
+    const saved = build((workspace) => {
+      workspace.newBlock('stelty_destroy')
+      workspace.newBlock('stelty_update')
+    })
+
+    const script = fromWorkspace(saved, 'Coisa')
+    expect(script.handlers).toEqual([{ kind: 'update', body: [] }])
+  })
+
+  test('peça desativada não gera código, e as de baixo dela continuam valendo', () => {
+    const saved = build((workspace) => {
+      const collide = workspace.newBlock('stelty_collide')
+      const destroy = workspace.newBlock('stelty_destroy')
+      const sound = workspace.newBlock('stelty_sound')
+      sound.setFieldValue('moeda', 'NAME')
+
+      destroy.nextConnection?.connect(sound.previousConnection!)
+      stack(collide, destroy)
+      destroy.setDisabledReason(true, 'MANUALLY_DISABLED')
+    })
+
+    expect(fromWorkspace(saved, 'Moeda').handlers).toEqual([
+      { kind: 'collide', target: null, body: [{ kind: 'playSound', name: 'moeda' }] },
+    ])
+  })
+
+  test('"quando" desativado leva junto tudo que está dentro dele', () => {
+    const saved = build((workspace) => {
+      const update = workspace.newBlock('stelty_update')
+      stack(update, workspace.newBlock('stelty_destroy'))
+      update.setDisabledReason(true, 'MANUALLY_DISABLED')
+    })
+
+    expect(fromWorkspace(saved, 'Coisa').handlers).toEqual([])
+  })
+
+  test('número desativado num buraco conta como buraco vazio', () => {
+    const saved = build((workspace) => {
+      const update = workspace.newBlock('stelty_update')
+      const move = workspace.newBlock('stelty_move')
+      const x = workspace.newBlock('math_number')
+      const y = workspace.newBlock('math_number')
+
+      plug(move, 'X', x)
+      plug(move, 'Y', y)
+      stack(update, move)
+      y.setDisabledReason(true, 'MANUALLY_DISABLED')
+    })
+
+    expect(() => fromWorkspace(saved, 'Coisa')).toThrow('"mover" está com um buraco vazio')
+  })
+
+  test('área de trabalho vazia vira um script vazio, e não um erro', () => {
+    expect(fromWorkspace({}, 'Coisa')).toEqual({ name: 'Coisa', variables: [], handlers: [] })
+  })
+})
+
+describe('o que está pela metade vira frase clara', () => {
+  test('buraco vazio diz qual bloco está incompleto', () => {
+    const saved = build((workspace) => {
+      const update = workspace.newBlock('stelty_update')
+      stack(update, workspace.newBlock('stelty_move'))
+    })
+
+    expect(() => fromWorkspace(saved, 'Coisa')).toThrow('"mover" está com um buraco vazio')
+  })
+
+  test('bloco que não é ação, empilhado como ação, diz o nome dele', () => {
+    // Montado à mão: o Blockly não deixaria encaixar, mas o arquivo pode vir de fora.
+    const saved: SavedWorkspace = {
+      blocks: {
+        blocks: [{ type: 'stelty_update', inputs: { DO: { block: { type: 'stelty_get' } } } }],
+      },
+    }
+
+    expect(() => fromWorkspace(saved, 'Coisa')).toThrow('"valor de" não é uma ação')
+  })
+
+  test('bloco desconhecido no arquivo não passa calado', () => {
+    const saved: SavedWorkspace = {
+      blocks: { blocks: [{ type: 'stelty_update', inputs: { DO: { block: { type: 'foo' } } } }] },
+    }
+
+    expect(() => fromWorkspace(saved, 'Coisa')).toThrow('"foo" não é uma ação')
+  })
+})

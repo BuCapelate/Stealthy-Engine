@@ -107,3 +107,23 @@ export function assetPath(name: string): string {
 export function scriptPath(name: string): string {
   return `${FOLDERS.scripts}/${name}`
 }
+
+/** Extensão do arquivo de blocos que acompanha um script montado em peças. */
+export const BLOCKS_EXTENSION = '.blocos.json'
+
+/** O arquivo de blocos de um script: `scripts/Heroi.ts` vira `scripts/Heroi.blocos.json`. */
+export function blocksPathFor(script: string): string {
+  // Minúscula na comparação: `readScriptSources` aceita `Heroi.TS`, e os blocos dele também.
+  const base = script.toLowerCase().endsWith('.ts') ? script.slice(0, -3) : script
+  return base + BLOCKS_EXTENSION
+}
+
+/** O script a que um arquivo de blocos pertence. */
+export function scriptPathFor(blocks: string): string {
+  return blocks.slice(0, -BLOCKS_EXTENSION.length) + '.ts'
+}
+
+/** O arquivo é um arquivo de blocos? */
+export function isBlocksFile(name: string): boolean {
+  return name.toLowerCase().endsWith(BLOCKS_EXTENSION)
+}

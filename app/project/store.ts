@@ -67,7 +67,7 @@ const DEMO_ASSETS = ['heroi.png', 'moeda.png', 'moeda.wav']
  * a classe já compilada. A cópia em `examples/` é a que vale para o disco, e um teste
  * garante que as duas são iguais.
  */
-const DEMO_SCRIPTS = ['Heroi.ts', 'Moeda.ts']
+const DEMO_SCRIPT_FILES = ['Heroi.ts', 'Moeda.ts', 'Moeda.blocos.json']
 
 /** O texto de um arquivo servido pelo Next, em `public/`. */
 async function fetchText(url: string): Promise<string> {
@@ -99,7 +99,7 @@ class MemoryProjectStore implements ProjectStore {
       import('@/examples/projeto-exemplo/projeto.json'),
       import('@/examples/projeto-exemplo/cenas/fase1.json'),
       // Nome junto do texto: casar por posição de array quebra calado ao mexer na lista.
-      ...DEMO_SCRIPTS.map(async (name) => ({
+      ...DEMO_SCRIPT_FILES.map(async (name) => ({
         name,
         source: await fetchText(`/exemplo/scripts/${name}`),
       })),

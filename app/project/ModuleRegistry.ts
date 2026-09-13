@@ -71,6 +71,9 @@ export class ModuleRegistry {
   /** A pilha de arquivos sendo avaliados, para um import circular virar erro claro. */
   private evaluating: string[] = []
 
+  /** O círculo que cada arquivo encontrou enquanto era avaliado, para explicar o erro. */
+  private cycles = new Map<string, string[]>()
+
   constructor(sources: readonly ScriptSource[]) {
     for (const script of sources) this.sources.set(normalize(script.file), script.source)
   }
@@ -89,16 +92,16 @@ export class ModuleRegistry {
   load(file: string): Record<string, unknown> {
     const path = normalize(file)
 
-    const done = this.values.get(path)
-    if (done !== undefined) return done
+    const known = this.values.get(path)
+    if (known !== undefined) {
+      // Já avaliado, ou sendo avaliado agora. No segundo caso isto é um círculo, e o
+      // que volta é o que o arquivo exportou até aqui, como em qualquer CommonJS.
+      if (this.evaluating.includes(path)) this.noteCycle(path)
+      return known
+    }
 
     if (!this.sources.has(path)) {
       throw new ScriptError(path, 'este arquivo não existe no projeto')
-    }
-
-    if (this.evaluating.includes(path)) {
-      const round = [...this.evaluating, path].join(' → ')
-      throw new ScriptError(path, `os imports formam um círculo: ${round}`)
     }
 
     return this.evaluate(path)
@@ -146,15 +149,21 @@ export class ModuleRegistry {
     const body = `${output.code}\n//# sourceURL=stelty:///${file}`
     const run = new Function('exports', 'require', 'module', body)
 
+    // Registrado antes de rodar: um arquivo do círculo que peça este aqui recebe o
+    // que ele já exportou, em vez de uma avaliação que nunca termina.
+    this.values.set(file, exported)
     this.evaluating.push(file)
+
     try {
       run(exported, (specifier: string) => this.resolve(file, specifier), wrapper)
     } catch (problem) {
+      // Meio avaliado não serve para ninguém: a próxima tentativa recomeça.
+      this.values.delete(file)
       if (problem instanceof ScriptError) throw problem
-      const message = problem instanceof Error ? problem.message : String(problem)
-      throw new ScriptError(file, message, { cause: problem })
+      throw this.explain(file, problem)
     } finally {
       this.evaluating.pop()
+      this.cycles.delete(file)
     }
 
     // `module.exports = …` substitui o objeto inteiro, e é assim que o TypeScript
@@ -162,6 +171,33 @@ export class ModuleRegistry {
     const value = wrapper.exports as Record<string, unknown>
     this.values.set(file, value)
     return value
+  }
+
+  /** Guarda o círculo encontrado, para um erro de herança poder mostrá-lo. */
+  private noteCycle(path: string): void {
+    const round = [...this.evaluating.slice(this.evaluating.indexOf(path)), path]
+    const current = this.evaluating[this.evaluating.length - 1]
+    this.cycles.set(current, round)
+  }
+
+  /**
+   * A frase do erro que estourou dentro do script. Herdar de uma classe do círculo é
+   * o caso que o registro sabe explicar: `extends` precisa da classe pronta, e num
+   * círculo ela ainda não está. Sozinho, o navegador diria só "extends value undefined".
+   */
+  private explain(file: string, problem: unknown): ScriptError {
+    const message = problem instanceof Error ? problem.message : String(problem)
+    const round = this.cycles.get(file)
+
+    if (round !== undefined && message.includes('extends')) {
+      return new ScriptError(
+        file,
+        `herda de uma classe que ainda não existe, porque ${round.join(' → ')} formam um círculo. Tire o import de um dos lados`,
+        { cause: problem },
+      )
+    }
+
+    return new ScriptError(file, message, { cause: problem })
   }
 
   private resolve(from: string, specifier: string): unknown {

@@ -6,7 +6,7 @@ import { Game } from '@/engine'
 import { GameCanvas } from '@/app/state'
 import { describeProblem, loadCompiler } from '@/app/project/compile'
 import { ModuleRegistry, SCRIPT_ORIGIN } from '@/app/project/ModuleRegistry'
-import { ProjectGame } from '@/app/project/load'
+import { ProjectGame, soundsFrom } from '@/app/project/load'
 import { entityClassFrom } from '@/app/project/scripts'
 import { useEditor } from './store'
 
@@ -130,7 +130,8 @@ export function Play() {
       }
 
       try {
-        const game = new ProjectGame(canvas, project, scene, { assetUrl, entityClass })
+        const sounds = soundsFrom(editor.assets, assetUrl)
+        const game = new ProjectGame(canvas, project, scene, { assetUrl, entityClass, sounds })
         running.current = game
         return game
       } catch (problem) {

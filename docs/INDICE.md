@@ -26,7 +26,9 @@ Receitas com a API pública.
 
 ## Blocos
 
-Programar em blocos, o TS que cada bloco gera e como alternar entre os dois. Chega na Fase 3.
+Montar scripts arrastando peças, e o TypeScript que elas geram.
+
+1. [Montando com blocos](blocos/01-montando-com-blocos.md)
 
 ## Exemplo completo
 

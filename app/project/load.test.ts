@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
 import { DEFAULT_ENTITY_COLOR, Entity, Scene, TileMap } from '@/engine'
-import { populateScene, syncEntity, toEntity, toTileMap } from './load'
+import { populateScene, soundsFrom, syncEntity, toEntity, toTileMap } from './load'
 
 import type { EntityData, TileMapData } from './format'
 import type { LoadOptions } from './load'
@@ -243,5 +243,25 @@ describe('entidade com script', () => {
 
     expect(placed[0].entity).toBeInstanceOf(Heroi)
     expect(placed[1].entity).not.toBeInstanceOf(Heroi)
+  })
+})
+
+describe('soundsFrom', () => {
+  const url = (path: string) => `url:${path}`
+
+  test('acha os sons entre os assets, pelo nome sem extensão', () => {
+    expect(soundsFrom(['moeda.wav', 'musica.mp3', 'vento.ogg'], url)).toEqual({
+      moeda: 'url:assets/moeda.wav',
+      musica: 'url:assets/musica.mp3',
+      vento: 'url:assets/vento.ogg',
+    })
+  })
+
+  test('imagem e outros arquivos ficam de fora', () => {
+    expect(soundsFrom(['heroi.png', 'leia-me.txt'], url)).toEqual({})
+  })
+
+  test('extensão em maiúscula também conta', () => {
+    expect(soundsFrom(['EXPLOSAO.WAV'], url)).toEqual({ EXPLOSAO: 'url:assets/EXPLOSAO.WAV' })
   })
 })

@@ -164,10 +164,10 @@ describe('o código gerado roda', () => {
   })
 })
 
-describe('o limite que esta rodada não resolve', () => {
-  test('dois scripts que filtram um pelo outro formam um círculo de import', () => {
-    // O jeito natural de montar em blocos: cada um diz em quem encostou. Como o filtro
-    // gera um import, os dois arquivos se importam, e o registro recusa o círculo.
+describe('dois scripts que filtram um pelo outro', () => {
+  test('rodam: é o jeito natural de montar em blocos', () => {
+    // Cada um diz em quem encostou, e por isso os dois arquivos se importam. Num projeto
+    // TypeScript comum isso funciona, e aqui também tem que funcionar.
     const coinThatFilters: BlockScript = {
       name: 'Moeda',
       variables: [],
@@ -175,7 +175,18 @@ describe('o limite que esta rodada não resolve', () => {
     }
 
     const registry = registryFor(hero, coinThatFilters)
+    const Heroi = registry.loadDefault('scripts/Heroi.ts') as EntityMaker
+    const Moeda = registry.loadDefault('scripts/Moeda.ts') as EntityMaker
 
-    expect(() => registry.loadDefault('scripts/Heroi.ts')).toThrow('círculo')
+    const scene = new Scene()
+    vi.spyOn(scene.sound, 'play').mockImplementation(() => {})
+
+    const player = scene.add(new Heroi(100, 100)) as Entity & { moedas: number }
+    const piece = scene.add(new Moeda(100, 100))
+
+    scene.update(FIXED_STEP)
+
+    expect(player.moedas).toBe(1)
+    expect(piece.alive).toBe(false)
   })
 })

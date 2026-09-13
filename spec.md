@@ -289,11 +289,14 @@ arquivo do usuário é compilado para CommonJS e avaliado uma vez; o `require` q
 entrega devolve a API pública da engine para `stelty` e os outros arquivos do projeto para
 caminho relativo. Importar qualquer outra coisa é recusado com uma frase que diz o que vale.
 
-**Arquivos que se importam um ao outro (Decidido em 2026-09-10).** São aceitos, como num projeto
-TypeScript comum. Hoje o registro recusa o círculo com uma frase clara; a regra muda na segunda
-metade da Fase 3, porque em blocos o círculo é o jeito natural de montar — o herói filtra a moeda
-e a moeda filtra o herói. O custo aceito: uma classe que herda de outra dentro do círculo daria
-um erro confuso, e esse caso tem que ser detectado e explicado em pt-BR.
+**Arquivos que se importam um ao outro (Decidido em 2026-09-10, feito em 2026-09-11).** São
+aceitos, como num projeto TypeScript comum: quem pede um arquivo que ainda está sendo avaliado
+recebe o que ele exportou até ali, que é o que o CommonJS faz. Em blocos o círculo é o jeito
+natural de montar — o herói filtra a moeda e a moeda filtra o herói.
+
+O caso que não fecha é um herdar do outro com `extends`, porque a classe ainda não existe quando
+o círculo passa por ela. Esse o registro detecta e explica em pt-BR, dizendo qual é o círculo,
+em vez de deixar passar o "extends value undefined" do navegador.
 
 Escolhido em cima da alternativa nativa porque não depende de recurso do navegador, roda igual
 no editor, no aplicativo e no jogo exportado da Fase 4, e mantém o erro apontando para o `.ts`

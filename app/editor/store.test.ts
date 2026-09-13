@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from 'vitest'
 
-import { unsavedScripts, useEditor } from './store'
+import { unsavedBlocks, unsavedScripts, useEditor } from './store'
 
 import type { ProjectFile, SceneFile } from '@/app/project/format'
 import type { OpenProject } from '@/app/project/open'
@@ -45,7 +45,7 @@ function opened(): OpenProject {
 beforeEach(() => {
   useEditor.getState().closed()
   useEditor.setState({ messages: [] })
-  useEditor.getState().opened(opened(), [], [])
+  useEditor.getState().opened(opened(), [], [], [])
 })
 
 describe('abrir', () => {
@@ -59,7 +59,7 @@ describe('abrir', () => {
 
   test('cada abertura sobe a geração, para a cena ser remontada do zero', () => {
     const before = useEditor.getState().generation
-    useEditor.getState().opened(opened(), [], [])
+    useEditor.getState().opened(opened(), [], [], [])
 
     expect(useEditor.getState().generation).toBe(before + 1)
   })
@@ -156,7 +156,7 @@ describe('scripts', () => {
     useEditor.getState().closed()
     useEditor
       .getState()
-      .opened(opened(), [], [{ file: 'scripts/Heroi.ts', source: 'export default 1' }])
+      .opened(opened(), [], [{ file: 'scripts/Heroi.ts', source: 'export default 1' }], [])
   }
 
   test('abrir traz o texto de cada script e deixa o primeiro na tela', () => {
@@ -204,5 +204,103 @@ describe('scripts', () => {
     const state = useEditor.getState()
     expect(state.scripts).toEqual({})
     expect(state.openScript).toBeNull()
+  })
+})
+
+describe('blocos', () => {
+  const withBlocks = () => {
+    useEditor.getState().closed()
+    useEditor
+      .getState()
+      .opened(
+        opened(),
+        [],
+        [{ file: 'scripts/Heroi.ts', source: 'export default 1' }],
+        [{ file: 'scripts/Heroi.ts', json: 'montagem' }],
+      )
+  }
+
+  test('abrir traz os blocos pelo script a que pertencem', () => {
+    withBlocks()
+
+    expect(useEditor.getState().blocks['scripts/Heroi.ts']).toBe('montagem')
+    expect(unsavedBlocks(useEditor.getState())).toEqual([])
+  })
+
+  test('mexer nas peças marca o arquivo de blocos como não salvo', () => {
+    withBlocks()
+    useEditor.getState().editBlocks('scripts/Heroi.ts', 'outra montagem')
+
+    expect(unsavedBlocks(useEditor.getState())).toEqual(['scripts/Heroi.ts'])
+  })
+
+  test('gravar o que foi para o disco limpa a marca', () => {
+    withBlocks()
+    useEditor.getState().editBlocks('scripts/Heroi.ts', 'outra montagem')
+    useEditor.getState().blocksSaved({ 'scripts/Heroi.ts': 'outra montagem' })
+
+    expect(unsavedBlocks(useEditor.getState())).toEqual([])
+  })
+
+  test('mexida durante a gravação continua não salva', () => {
+    withBlocks()
+    useEditor.getState().editBlocks('scripts/Heroi.ts', 'uma')
+
+    const written = useEditor.getState().blocks['scripts/Heroi.ts']
+
+    useEditor.getState().editBlocks('scripts/Heroi.ts', 'outra')
+    useEditor.getState().blocksSaved({ 'scripts/Heroi.ts': written })
+
+    expect(unsavedBlocks(useEditor.getState())).toEqual(['scripts/Heroi.ts'])
+  })
+
+  test('fechar não deixa blocos do projeto anterior', () => {
+    withBlocks()
+    useEditor.getState().closed()
+
+    expect(useEditor.getState().blocks).toEqual({})
+  })
+
+  test('as peças escrevem o script e o store lembra que foram elas', () => {
+    withBlocks()
+    useEditor.getState().writeFromBlocks('scripts/Heroi.ts', 'gerado')
+
+    const state = useEditor.getState()
+    expect(state.scripts['scripts/Heroi.ts']).toBe('gerado')
+    expect(state.blocksWritten['scripts/Heroi.ts']).toBe('gerado')
+  })
+
+  test('editar à mão muda o script, mas não o que as peças escreveram', () => {
+    withBlocks()
+    useEditor.getState().writeFromBlocks('scripts/Heroi.ts', 'gerado')
+    useEditor.getState().editScript('scripts/Heroi.ts', 'editado à mão')
+
+    expect(useEditor.getState().blocksWritten['scripts/Heroi.ts']).toBe('gerado')
+  })
+
+  test('abrir outro projeto esquece o que as peças escreveram no anterior', () => {
+    withBlocks()
+    useEditor.getState().writeFromBlocks('scripts/Heroi.ts', 'gerado')
+    withBlocks()
+
+    expect(useEditor.getState().blocksWritten).toEqual({})
+  })
+
+  test('o formato do Blockly vira a referência ao abrir, e a marca de não salvo não acende', () => {
+    withBlocks()
+    useEditor.getState().blocksOpened('scripts/Heroi.ts', 'montagem no formato do blockly')
+    useEditor.getState().editBlocks('scripts/Heroi.ts', 'mexida')
+    // Desfazer devolve o mesmo texto que o Blockly produziu ao abrir.
+    useEditor.getState().editBlocks('scripts/Heroi.ts', 'montagem no formato do blockly')
+
+    expect(unsavedBlocks(useEditor.getState())).toEqual([])
+  })
+
+  test('com mudança pendente, abrir no Blockly não apaga a marca de não salvo', () => {
+    withBlocks()
+    useEditor.getState().editBlocks('scripts/Heroi.ts', 'mexida')
+    useEditor.getState().blocksOpened('scripts/Heroi.ts', 'mexida')
+
+    expect(unsavedBlocks(useEditor.getState())).toEqual(['scripts/Heroi.ts'])
   })
 })

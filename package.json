@@ -13,16 +13,19 @@
     "lint": "eslint .",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
-    "check": "npm run monaco && npm run typecheck && npm run lint && npm run types:check && npm test",
+    "check": "npm run vendor && npm run typecheck && npm run lint && npm run types:check && npm test",
     "prepare": "husky",
-    "postinstall": "node tools/copy-monaco.mjs",
+    "postinstall": "npm run vendor",
     "monaco": "node tools/copy-monaco.mjs",
     "types": "node tools/generate-types.mjs",
     "types:check": "node tools/generate-types.mjs --check",
-    "predev": "node tools/copy-monaco.mjs",
-    "predesktop": "node tools/copy-monaco.mjs"
+    "predev": "npm run vendor",
+    "predesktop": "npm run vendor",
+    "blockly": "node tools/copy-blockly.mjs",
+    "vendor": "npm run monaco && npm run blockly"
   },
   "dependencies": {
+    "blockly": "13.3.0",
     "monaco-editor": "0.56.0",
     "next": "^16.3.4",
     "react": "^19.2.0",

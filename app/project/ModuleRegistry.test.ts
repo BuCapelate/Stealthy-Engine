@@ -198,15 +198,60 @@ describe('o erro diz onde foi', () => {
     expect(refuses(() => registry.loadDefault('scripts/Heroi.ts'))).toContain('./Sumiu')
   })
 
-  test('import circular vira mensagem, e não pilha estourada', () => {
+  test('dois arquivos que se importam funcionam, como em qualquer projeto TypeScript', () => {
     const registry = new ModuleRegistry([
-      { file: 'scripts/a.ts', source: `import './b'\nexport const a = 1` },
-      { file: 'scripts/b.ts', source: `import './a'\nexport const b = 2` },
+      {
+        file: 'scripts/a.ts',
+        source: `
+          import { b } from './b'
+
+          export const a = () => 'a' + b()
+        `,
+      },
+      {
+        file: 'scripts/b.ts',
+        source: `
+          import { a } from './a'
+
+          export const b = () => 'b'
+          export const both = () => a()
+        `,
+      },
     ])
 
-    const message = refuses(() => registry.load('scripts/a.ts'))
+    const first = registry.load('scripts/a.ts') as { a: () => string }
+    const second = registry.load('scripts/b.ts') as { both: () => string }
+
+    expect(first.a()).toBe('ab')
+    expect(second.both()).toBe('ab')
+  })
+
+  test('herdar de uma classe do círculo vira frase explicada, e não TypeError solto', () => {
+    const registry = new ModuleRegistry([
+      {
+        file: 'scripts/Base.ts',
+        source: `
+          import Filho from './Filho'
+
+          export default class Base {
+            filho = Filho
+          }
+        `,
+      },
+      {
+        file: 'scripts/Filho.ts',
+        source: `
+          import Base from './Base'
+
+          export default class Filho extends Base {}
+        `,
+      },
+    ])
+
+    const message = refuses(() => registry.load('scripts/Base.ts'))
+    expect(message).toContain('scripts/Filho.ts')
+    expect(message).toContain('herda')
     expect(message).toContain('círculo')
-    expect(message).toContain('scripts/a.ts')
   })
 
   test('sem export default, diz exatamente o que falta', () => {

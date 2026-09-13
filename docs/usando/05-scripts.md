@@ -84,9 +84,13 @@ export default class Moeda extends Entity {
 Vale caminho relativo, com ou sem `.ts`. O que não vale é importar pacote de fora: um jogo
 usa `stelty` e os arquivos do próprio projeto, e nada mais.
 
-**Dois arquivos não podem se importar em círculo.** Se `Heroi.ts` importa `Moeda.ts` e
-`Moeda.ts` importa `Heroi.ts`, o jogo recusa e diz qual é o círculo. Quebre pondo o que os dois
-precisam num terceiro arquivo.
+**Dois arquivos podem se importar um ao outro**, como em qualquer projeto TypeScript: o herói
+pode perguntar se encostou numa moeda, e a moeda, se encostou no herói.
+
+A regra do círculo é esta: o outro arquivo só pode ser usado **dentro de um método**, que roda
+com o jogo já de pé. Fora de método ele ainda não terminou de carregar. Herdar dele com `extends`,
+guardar num campo `static` ou ler uma constante dele no topo do arquivo não funciona. No caso do
+`extends`, o jogo diz qual é o círculo; o jeito é tirar o import de um dos lados.
 
 ## Quando dá errado
 

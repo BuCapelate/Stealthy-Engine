@@ -1,6 +1,6 @@
 import { Entity } from '@/engine'
 
-import { FOLDERS, scriptPath } from './format'
+import { FOLDERS, isBlocksFile, scriptPath, scriptPathFor } from './format'
 import { ScriptError } from './ModuleRegistry'
 
 import type { ModuleRegistry, ScriptSource } from './ModuleRegistry'
@@ -34,6 +34,30 @@ export async function readScriptSources(store: ProjectStore): Promise<ScriptSour
     names.map(async (name) => ({
       file: scriptPath(name),
       source: await store.readFile(scriptPath(name)),
+    })),
+  )
+}
+
+/** Um arquivo de blocos, como veio do disco. */
+export interface BlockSource {
+  /** O script a que ele pertence, como `scripts/Heroi.ts`. */
+  file: string
+  json: string
+}
+
+/**
+ * Lê os arquivos de blocos do projeto. Pasta ausente devolve lista vazia.
+ *
+ * O texto vai cru para o editor: quem entende o formato é o Blockly, e quem o traduz
+ * para o modelo é `blocks/`.
+ */
+export async function readBlockSources(store: ProjectStore): Promise<BlockSource[]> {
+  const names = (await store.list(FOLDERS.scripts)).filter(isBlocksFile)
+
+  return Promise.all(
+    names.map(async (name) => ({
+      file: scriptPathFor(scriptPath(name)),
+      json: await store.readFile(scriptPath(name)),
     })),
   )
 }

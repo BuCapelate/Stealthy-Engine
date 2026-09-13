@@ -113,7 +113,7 @@ na tela.
 
 **Não fica pronto aqui:** criar projeto, cena ou arquivo de script pelo editor, e desenhar o mapa.
 
-## Fase 3 — Blocos (em andamento)
+## Fase 3 — Blocos ✅
 
 **Decisões:** fechadas em 2026-09-10, em [spec.md §6](spec.md). Mão única entre blocos e TS, e o
 conjunto mínimo do pega-moedas.
@@ -128,14 +128,17 @@ conjunto mínimo do pega-moedas.
 **Entregável, preso em teste:** o pega-moedas descrito em blocos gera o TypeScript que alguém
 escreveria, e esse código roda: o herói anda, conta a moeda, toca o som e a moeda some.
 
-### Segunda metade — a aba de blocos
+### Segunda metade — a aba de blocos ✅ (2026-09-12)
 
-1. Blockly no editor, por cópia local, desenhando e editando o modelo de `blocks/`.
-2. A aba Blocos ao lado de Cena e Código, e o aviso ao desconectar um script dos blocos.
-3. `examples/` com o pega-moedas refeito só em blocos.
-4. `docs/blocos/`.
+- [x] Imports em círculo aceitos, como no TypeScript; o som do projeto chega ao jogo do editor
+- [x] Blockly 13.3 no editor, por cópia local, com as peças como JSON puro em `blocks/`
+- [x] A aba Blocos ao lado de Cena e Código, e o aviso ao desconectar um script dos blocos
+- [x] O projeto de exemplo misturado: o herói em TypeScript, a moeda montada em blocos
+- [x] `docs/blocos/`
 
-**Entregável:** o mesmo jogo mínimo da Fase 1 refeito só em blocos, dentro do editor.
+**Entregável, verificado no navegador:** a moeda abre em blocos, conectada; mexer nas peças
+reescreve `Moeda.ts` na hora; editar o `.ts` à mão faz a aba avisar e parar de escrever, e
+"Voltar a usar os blocos" reconecta depois de confirmar.
 
 ## Fase 4 — Exportação
 

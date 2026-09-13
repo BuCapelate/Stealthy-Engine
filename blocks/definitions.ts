@@ -1,0 +1,173 @@
+/**
+ * As peças que o usuário encaixa, no formato JSON que o Blockly entende.
+ *
+ * São dado, e não código: este arquivo não importa o Blockly. Quem registra as peças
+ * é o editor, e quem lê o resultado é `fromWorkspace`. Assim o conjunto de blocos
+ * continua testável sem tela, como o gerador.
+ *
+ * Os rótulos são em pt-BR porque é o que o usuário lê. Os nomes de campo são em
+ * inglês porque viram chave de dado, e aparecem no arquivo salvo.
+ */
+
+/** Cor de cada família de bloco, no círculo de cores do Blockly. */
+const COLOURS = {
+  when: 40,
+  motion: 210,
+  life: 0,
+  variable: 330,
+  sound: 160,
+  input: 120,
+} as const
+
+/** As peças, na ordem em que aparecem na caixa de ferramentas. */
+export const BLOCK_DEFINITIONS = [
+  {
+    type: 'stelty_update',
+    message0: 'quando atualizar %1',
+    args0: [{ type: 'input_statement', name: 'DO' }],
+    colour: COLOURS.when,
+    tooltip: 'Roda a cada passo do jogo, muitas vezes por segundo.',
+  },
+  {
+    type: 'stelty_collide',
+    message0: 'quando encostar em %1 %2',
+    args0: [
+      { type: 'field_input', name: 'TARGET', text: '' },
+      { type: 'input_statement', name: 'DO' },
+    ],
+    colour: COLOURS.when,
+    tooltip: 'Roda ao encostar em outra entidade. Sem nome, vale para qualquer uma.',
+  },
+  {
+    type: 'stelty_move',
+    message0: 'mover x %1 y %2',
+    args0: [
+      { type: 'input_value', name: 'X', check: 'Number' },
+      { type: 'input_value', name: 'Y', check: 'Number' },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOURS.motion,
+    tooltip: 'Move respeitando as paredes. Os valores são velocidade, em pixels por segundo.',
+  },
+  {
+    type: 'stelty_destroy',
+    message0: 'destruir',
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOURS.life,
+    tooltip: 'Tira esta entidade do jogo.',
+  },
+  {
+    type: 'stelty_variable',
+    message0: 'variável %1 começa em %2',
+    args0: [
+      { type: 'field_input', name: 'NAME', text: 'pontos' },
+      { type: 'field_number', name: 'VALUE', value: 0 },
+    ],
+    colour: COLOURS.variable,
+    tooltip: 'Cria um número que esta entidade guarda entre um passo e outro.',
+  },
+  {
+    type: 'stelty_set',
+    message0: 'guardar %1 em %2',
+    args0: [
+      { type: 'input_value', name: 'VALUE', check: 'Number' },
+      { type: 'field_input', name: 'NAME', text: 'pontos' },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOURS.variable,
+    tooltip: 'Troca o valor guardado na variável.',
+  },
+  {
+    type: 'stelty_change',
+    message0: 'somar %1 em %2',
+    args0: [
+      { type: 'input_value', name: 'BY', check: 'Number' },
+      { type: 'field_input', name: 'NAME', text: 'pontos' },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOURS.variable,
+    tooltip: 'Soma ao que já está guardado. Use um número negativo para tirar.',
+  },
+  {
+    type: 'stelty_get',
+    message0: 'valor de %1',
+    args0: [{ type: 'field_input', name: 'NAME', text: 'pontos' }],
+    output: 'Number',
+    colour: COLOURS.variable,
+    tooltip: 'O número que a variável guarda agora.',
+  },
+  {
+    type: 'stelty_sound',
+    message0: 'tocar som %1',
+    args0: [{ type: 'field_input', name: 'NAME', text: 'moeda' }],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOURS.sound,
+    tooltip: 'Toca um som da pasta assets, pelo nome do arquivo sem a extensão.',
+  },
+  {
+    type: 'stelty_axis_speed',
+    message0: 'teclado %1 / %2 × %3',
+    args0: [
+      { type: 'field_input', name: 'NEGATIVE', text: 'left' },
+      { type: 'field_input', name: 'POSITIVE', text: 'right' },
+      { type: 'field_number', name: 'SPEED', value: 80 },
+    ],
+    output: 'Number',
+    colour: COLOURS.input,
+    tooltip: 'Quanto o teclado está pedindo num eixo, multiplicado pela velocidade.',
+  },
+]
+
+/** A caixa de onde se arrastam as peças, por categoria. */
+export const TOOLBOX = {
+  kind: 'categoryToolbox',
+  contents: [
+    {
+      kind: 'category',
+      name: 'Quando',
+      colour: String(COLOURS.when),
+      contents: [
+        { kind: 'block', type: 'stelty_update' },
+        { kind: 'block', type: 'stelty_collide' },
+      ],
+    },
+    {
+      kind: 'category',
+      name: 'Mover',
+      colour: String(COLOURS.motion),
+      contents: [
+        { kind: 'block', type: 'stelty_move' },
+        { kind: 'block', type: 'stelty_axis_speed' },
+        { kind: 'block', type: 'math_number' },
+      ],
+    },
+    {
+      kind: 'category',
+      name: 'Vida',
+      colour: String(COLOURS.life),
+      contents: [{ kind: 'block', type: 'stelty_destroy' }],
+    },
+    {
+      kind: 'category',
+      name: 'Variáveis',
+      colour: String(COLOURS.variable),
+      contents: [
+        { kind: 'block', type: 'stelty_variable' },
+        { kind: 'block', type: 'stelty_set' },
+        { kind: 'block', type: 'stelty_change' },
+        { kind: 'block', type: 'stelty_get' },
+      ],
+    },
+    {
+      kind: 'category',
+      name: 'Som',
+      colour: String(COLOURS.sound),
+      contents: [{ kind: 'block', type: 'stelty_sound' }],
+    },
+  ],
+}

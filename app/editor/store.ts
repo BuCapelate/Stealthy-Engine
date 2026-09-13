@@ -2,6 +2,7 @@ import { create } from 'zustand'
 
 import type { EntityData, ProjectFile, SceneFile } from '@/app/project/format'
 import type { ScriptSource } from '@/app/project/ModuleRegistry'
+import type { BlockSource } from '@/app/project/scripts'
 import type { OpenProject } from '@/app/project/open'
 import type { EditedField } from '@/app/project/save'
 
@@ -45,7 +46,20 @@ interface EditorState {
   scripts: Record<string, string>
   /** Os mesmos, como estão no disco. A diferença entre os dois é o que falta salvar. */
   scriptsOnDisk: Record<string, string>
-  /** Qual script o editor de código está mostrando. */
+  /**
+   * Os arquivos de blocos, indexados pelo **script** a que pertencem. O texto vai cru:
+   * quem entende o formato é o Blockly.
+   */
+  blocks: Record<string, string>
+  /** Os mesmos, como estão no disco. */
+  blocksOnDisk: Record<string, string>
+  /**
+   * O último código que as peças escreveram em cada script, nesta sessão. É o que deixa
+   * a aba de blocos saber que um `.ts` igual a ele não foi editado à mão.
+   */
+  blocksWritten: Record<string, string>
+
+  /** Qual script o editor de código e o de blocos estão mostrando. */
   openScript: string | null
 
   selectedId: string | null
@@ -55,13 +69,27 @@ interface EditorState {
   /** Sobe a cada abertura: é a chave que manda remontar a cena do zero. */
   generation: number
 
-  opened(project: OpenProject, assets: string[], scripts: readonly ScriptSource[]): void
+  opened(
+    project: OpenProject,
+    assets: string[],
+    scripts: readonly ScriptSource[],
+    blocks: readonly BlockSource[],
+  ): void
   closed(): void
   select(id: string | null): void
   edit(id: string, changes: EntityEdit): void
   openScriptFile(file: string | null): void
   editScript(file: string, source: string): void
   scriptsSaved(written: Record<string, string>): void
+  editBlocks(script: string, json: string): void
+  /** As peças escreveram o `.ts`: muda o script e lembra que foram elas. */
+  writeFromBlocks(script: string, source: string): void
+  /**
+   * O Blockly abriu a montagem e a devolveu no formato dele. Se não havia mudança
+   * pendente, esse passa a ser o texto de referência, e desfazer até ele limpa a marca.
+   */
+  blocksOpened(script: string, json: string): void
+  blocksSaved(written: Record<string, string>): void
   saved(text: string, written: SceneFile): void
   log(kind: Message['kind'], text: string): void
   clearMessages(): void
@@ -78,16 +106,22 @@ export const useEditor = create<EditorState>((set) => ({
   assetUrl: null,
   scripts: {},
   scriptsOnDisk: {},
+  blocks: {},
+  blocksOnDisk: {},
+  blocksWritten: {},
   openScript: null,
   selectedId: null,
   dirty: false,
   messages: [],
   generation: 0,
 
-  opened: (project, assets, scripts) =>
+  opened: (project, assets, scripts, blocks) =>
     set((state) => {
       const sources: Record<string, string> = {}
       for (const script of scripts) sources[script.file] = script.source
+
+      const assembled: Record<string, string> = {}
+      for (const blockSource of blocks) assembled[blockSource.file] = blockSource.json
 
       return {
         root: project.root,
@@ -99,6 +133,9 @@ export const useEditor = create<EditorState>((set) => ({
         assetUrl: project.assetUrl,
         scripts: sources,
         scriptsOnDisk: { ...sources },
+        blocks: assembled,
+        blocksOnDisk: { ...assembled },
+        blocksWritten: {},
         openScript: Object.keys(sources)[0] ?? null,
         selectedId: project.scene.entities[0]?.id ?? null,
         dirty: false,
@@ -119,6 +156,9 @@ export const useEditor = create<EditorState>((set) => ({
       assetUrl: null,
       scripts: {},
       scriptsOnDisk: {},
+      blocks: {},
+      blocksOnDisk: {},
+      blocksWritten: {},
       openScript: null,
       selectedId: null,
       dirty: false,
@@ -147,6 +187,29 @@ export const useEditor = create<EditorState>((set) => ({
   scriptsSaved: (written) =>
     set((state) => ({ scriptsOnDisk: { ...state.scriptsOnDisk, ...written } })),
 
+  editBlocks: (script, json) =>
+    set((state) => ({ blocks: { ...state.blocks, [script]: json } })),
+
+  writeFromBlocks: (script, source) =>
+    set((state) => ({
+      scripts: { ...state.scripts, [script]: source },
+      blocksWritten: { ...state.blocksWritten, [script]: source },
+    })),
+
+  blocksOpened: (script, json) =>
+    set((state) => {
+      if (state.blocks[script] !== state.blocksOnDisk[script]) return {}
+
+      return {
+        blocks: { ...state.blocks, [script]: json },
+        blocksOnDisk: { ...state.blocksOnDisk, [script]: json },
+      }
+    }),
+
+  // Como o dos scripts: recebe o texto que foi para o disco, e não só o nome.
+  blocksSaved: (written) =>
+    set((state) => ({ blocksOnDisk: { ...state.blocksOnDisk, ...written } })),
+
   saved: (text, written) =>
     set((state) => ({
       // O disco passa a ser o que acabou de sair daqui, sempre.
@@ -164,14 +227,28 @@ export const useEditor = create<EditorState>((set) => ({
   clearMessages: () => set({ messages: [] }),
 }))
 
+/** O que difere entre o que está na memória e o que está no disco. */
+function changed(current: Record<string, string>, onDisk: Record<string, string>): string[] {
+  return Object.keys(current).filter((file) => current[file] !== onDisk[file])
+}
+
 /** Os scripts que mudaram e ainda não foram para o disco. */
 export function unsavedScripts(state: {
   scripts: Record<string, string>
   scriptsOnDisk: Record<string, string>
 }): string[] {
-  return Object.keys(state.scripts).filter(
-    (file) => state.scripts[file] !== state.scriptsOnDisk[file],
-  )
+  return changed(state.scripts, state.scriptsOnDisk)
+}
+
+/**
+ * Os blocos que mudaram e ainda não foram para o disco. Devolve o caminho do
+ * **script**, que é como o store os indexa; o arquivo a gravar é o `.blocos.json` dele.
+ */
+export function unsavedBlocks(state: {
+  blocks: Record<string, string>
+  blocksOnDisk: Record<string, string>
+}): string[] {
+  return changed(state.blocks, state.blocksOnDisk)
 }
 
 /** A entidade selecionada agora, ou null. */

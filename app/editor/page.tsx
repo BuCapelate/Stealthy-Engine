@@ -2,22 +2,23 @@
 
 import { useState } from 'react'
 
-import { FOLDERS, scenePath } from '@/app/project/format'
+import { FOLDERS, blocksPathFor, scenePath } from '@/app/project/format'
 import { openProject } from '@/app/project/open'
 import { saveScene } from '@/app/project/save'
-import { readScriptSources } from '@/app/project/scripts'
+import { readBlockSources, readScriptSources } from '@/app/project/scripts'
 import { projectStore } from '@/app/project/store'
 
 import { AssetPanel } from './AssetPanel'
+import { BlocksView } from './BlocksView'
 import { CodeEditor } from './CodeEditor'
 import { Console } from './Console'
 import { Inspector } from './Inspector'
 import { Play } from './Play'
 import { SceneTree } from './SceneTree'
 import { SceneView } from './SceneView'
-import { unsavedScripts, useEditor } from './store'
+import { unsavedBlocks, unsavedScripts, useEditor } from './store'
 
-type Tab = 'scene' | 'code'
+type Tab = 'scene' | 'code' | 'blocks'
 
 const BUTTON =
   'rounded px-3 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40'
@@ -60,16 +61,18 @@ export default function EditorPage() {
   const root = useEditor((state) => state.root)
   const sceneDirty = useEditor((state) => state.dirty)
   const scriptsDirty = useEditor((state) => unsavedScripts(state).length)
+  const blocksDirty = useEditor((state) => unsavedBlocks(state).length)
   const generation = useEditor((state) => state.generation)
+  const openScript = useEditor((state) => state.openScript)
 
-  const dirty = sceneDirty || scriptsDirty > 0
+  const dirty = sceneDirty || scriptsDirty > 0 || blocksDirty > 0
 
   const open = async () => {
     const editor = useEditor.getState()
 
     // Trocar de projeto joga fora o que não foi gravado, então quem decide é o usuário.
-    // Cena e script: olhar só a cena deixava o texto digitado sumir sem pergunta.
-    const pending = unsavedScripts(editor)
+    // Cena, script e blocos: olhar só a cena deixava o texto digitado sumir sem pergunta.
+    const pending = [...unsavedScripts(editor), ...unsavedBlocks(editor).map(blocksPathFor)]
     const unsaved = editor.dirty || pending.length > 0
 
     const parts = [...(editor.dirty ? ['a cena'] : []), ...pending]
@@ -84,12 +87,13 @@ export default function EditorPage() {
       if (chosen === null) return
 
       const opened = await openProject(store, chosen)
-      const [assets, scripts] = await Promise.all([
+      const [assets, scripts, blocks] = await Promise.all([
         store.list(FOLDERS.assets),
         readScriptSources(store),
+        readBlockSources(store),
       ])
 
-      editor.opened(opened, assets, scripts)
+      editor.opened(opened, assets, scripts, blocks)
       editor.log('info', `Projeto "${opened.project.name}" aberto em ${opened.root}.`)
       setTab('scene')
       setPlaying(false)
@@ -122,6 +126,19 @@ export default function EditorPage() {
       }
 
       if (waiting.length > 0) editor.log('info', `Gravado: ${waiting.join(', ')}.`)
+
+      // Os blocos são indexados pelo script; o arquivo gravado é o .blocos.json dele.
+      const assembled = unsavedBlocks(editor)
+
+      for (const script of assembled) {
+        const json = editor.blocks[script]
+        await store.writeFile(blocksPathFor(script), json)
+        editor.blocksSaved({ [script]: json })
+      }
+
+      if (assembled.length > 0) {
+        editor.log('info', `Gravado: ${assembled.map(blocksPathFor).join(', ')}.`)
+      }
 
       const text = await saveScene(store, editor.sceneName, written, editor.rawScene)
       editor.saved(text, written)
@@ -165,6 +182,13 @@ export default function EditorPage() {
                 <TabButton active={tab === 'code'} disabled={playing} onClick={() => setTab('code')}>
                   Código
                 </TabButton>
+                <TabButton
+                  active={tab === 'blocks'}
+                  disabled={playing}
+                  onClick={() => setTab('blocks')}
+                >
+                  Blocos
+                </TabButton>
               </div>
 
               <button
@@ -206,8 +230,12 @@ export default function EditorPage() {
               <Play key={generation} />
             ) : tab === 'scene' ? (
               <SceneView />
-            ) : (
+            ) : tab === 'code' ? (
               <CodeEditor />
+            ) : (
+              // A chave remonta o painel ao trocar de script ou de projeto: quem manda no
+              // script é decidido ao abrir, e precisa ser decidido de novo.
+              <BlocksView key={`${generation}:${openScript ?? ''}`} />
             )}
             <Console />
           </div>

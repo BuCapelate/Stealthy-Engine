@@ -42,6 +42,35 @@ export interface LoadOptions {
    * script. Só existe quando o jogo está rodando: o editor mostra a cena parada.
    */
   entityClass?: EntityClassFor
+  /**
+   * Os sons do projeto, por nome: o do arquivo sem a extensão. O jogo os carrega ao
+   * nascer, e é assim que `this.scene.sound.play('moeda')` acha o som.
+   */
+  sounds?: Record<string, string>
+}
+
+/** Extensões de arquivo que o navegador toca como som. */
+const SOUND_EXTENSIONS = ['.wav', '.mp3', '.ogg']
+
+/**
+ * Os sons entre os assets do projeto, pelo nome que o jogo usa para tocá-los: o do
+ * arquivo sem a extensão. `moeda.wav` vira `moeda`.
+ */
+export function soundsFrom(
+  assets: readonly string[],
+  assetUrl: (path: string) => string,
+): Record<string, string> {
+  const sounds: Record<string, string> = {}
+
+  for (const file of assets) {
+    const lowered = file.toLowerCase()
+    const extension = SOUND_EXTENSIONS.find((soundExtension) => lowered.endsWith(soundExtension))
+    if (extension === undefined) continue
+
+    sounds[file.slice(0, -extension.length)] = assetUrl(assetPath(file))
+  }
+
+  return sounds
 }
 
 /** Uma entidade já colocada na cena, com o id que ela tem no arquivo. */
@@ -145,6 +174,9 @@ export class ProjectGame extends Game {
     options: LoadOptions,
   ) {
     super({ canvas, width: project.width, height: project.height, keys: project.keys })
+
+    // Antes das entidades: um script pode tocar som já no primeiro passo.
+    for (const [name, url] of Object.entries(options.sounds ?? {})) this.sound.load(name, url)
 
     this.entities = populateScene(this.scene, scene, options)
 
