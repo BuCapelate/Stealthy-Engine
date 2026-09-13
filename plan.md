@@ -1,4 +1,4 @@
-# Stelty Engine — Roteiro por fases
+# Stealthy Engine — Roteiro por fases
 
 > Cada fase tem entregável verificável e uma lista de decisões a fechar antes de começar, vindas
 > do índice de pendências da [spec.md](spec.md). Estado atual em [memory.md](memory.md).
@@ -6,8 +6,8 @@
 ## Fase 0 — Scaffold e harness ✅ (2026-09-09)
 
 - [x] Harness do Claude Code: `CLAUDE.md`, `.claude/settings.json` com permissões e hook de
-      typecheck, `.claude/rules/engine.md`, skill `/stelty-check`, agent
-      `stelty-engine-reviewer`, `.claude/launch.json`
+      typecheck, `.claude/rules/engine.md`, skill `/stealthy-check`, agent
+      `stealthy-engine-reviewer`, `.claude/launch.json`
 - [x] Docs de apoio: `spec.md`, `plan.md`, `memory.md`, `docs/INDICE.md`, `README.md`
 - [x] Scaffold: `package.json` com os scripts, `tsconfig` strict, ESLint, Vitest, Husky
       pre-commit, Next mínimo, Electron básico, `engine/index.ts` vazio
@@ -85,7 +85,7 @@ próprio, passando pela mesma cerca que o Electron usa.
 
 - [x] `compile.ts`: o compilador oficial do TypeScript, carregado sob demanda, com as
       mensagens de erro em pt-BR
-- [x] `ModuleRegistry.ts`: o registro que resolve `stelty` e os caminhos relativos
+- [x] `ModuleRegistry.ts`: o registro que resolve `stealthy` e os caminhos relativos
       entre os arquivos do projeto (fecha a pendência 2)
 - [x] A entidade nasce da classe que o script dela exporta; o arquivo da cena manda no que diz
 - [x] Play e stop no editor, com pausa; o `PreviewWalker` saiu

@@ -1,5 +1,5 @@
 {
-  "name": "stelty-engine",
+  "name": "stealthy-engine",
   "version": "0.1.0",
   "private": true,
   "description": "Engine de jogos 2D em Electron + Next.js + TypeScript",

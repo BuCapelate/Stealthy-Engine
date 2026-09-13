@@ -17,10 +17,10 @@ const eslintConfig = [
   ...nextVitals,
   ...nextTypescript,
   {
-    // "stelty" é o nome que o jogo do usuário usa. Dentro do repositório o caminho é
+    // "stealthy" é o nome que o jogo do usuário usa. Dentro do repositório o caminho é
     // @/engine, e ter dois nomes para a mesma coisa esconderia import errado numa busca.
     rules: {
-      'no-restricted-imports': ['error', { paths: [{ name: 'stelty', message: 'Use @/engine.' }] }],
+      'no-restricted-imports': ['error', { paths: [{ name: 'stealthy', message: 'Use @/engine.' }] }],
     },
   },
   {

@@ -6,8 +6,8 @@ import path from 'node:path'
 /**
  * Gera as declarações da engine que alimentam o autocomplete do editor de código.
  *
- * O Monaco registra estes arquivos como se fossem `node_modules/stelty/`, e é por
- * isso que o `import { Entity } from 'stelty'` do usuário completa e acusa erro de
+ * O Monaco registra estes arquivos como se fossem `node_modules/stealthy/`, e é por
+ * isso que o `import { Entity } from 'stealthy'` do usuário completa e acusa erro de
  * tipo. O JSDoc em pt-BR de cada símbolo vem junto: é o texto que aparece na dica.
  *
  * Arquivo gerado envelhece calado, então `--check` refaz tudo num diretório
@@ -16,7 +16,7 @@ import path from 'node:path'
  */
 
 const root = path.join(import.meta.dirname, '..')
-const target = path.join(root, 'public', 'types', 'stelty')
+const target = path.join(root, 'public', 'types', 'stealthy')
 const MANIFEST = 'manifest.json'
 
 /** Roda o compilador oficial, emitindo só as declarações. */
@@ -66,7 +66,7 @@ function generate() {
   const files = declarationsIn(target)
   writeFileSync(path.join(target, MANIFEST), manifestFor(files), 'utf8')
 
-  console.log(`${Object.keys(files).length} declarações em public/types/stelty.`)
+  console.log(`${Object.keys(files).length} declarações em public/types/stealthy.`)
 }
 
 function check() {
@@ -76,7 +76,7 @@ function check() {
     return
   }
 
-  const temporary = mkdtempSync(path.join(os.tmpdir(), 'stelty-types-'))
+  const temporary = mkdtempSync(path.join(os.tmpdir(), 'stealthy-types-'))
 
   try {
     emit(temporary)

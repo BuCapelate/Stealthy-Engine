@@ -47,7 +47,7 @@ describe('projeto.json', () => {
   test('recusa formato mais novo que o da engine, e diz o que fazer', () => {
     const message = errorFrom(() => readProjectFile({ ...manifest(), format: FORMAT_VERSION + 1 }))
     expect(message).toContain('projeto.format')
-    expect(message).toContain('Atualize a Stelty Engine')
+    expect(message).toContain('Atualize a Stealthy Engine')
   })
 
   test('recusa formato zero ou negativo', () => {

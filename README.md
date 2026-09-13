@@ -1,4 +1,4 @@
-# Stelty Engine
+# Stealthy Engine
 
 Engine de jogos 2D em Electron + Next.js + TypeScript. Editor e runtime no mesmo app. O jogo é
 escrito em TypeScript com HUD em HTML sobre o canvas, ou em blocos estilo Scratch. Somente 2D.

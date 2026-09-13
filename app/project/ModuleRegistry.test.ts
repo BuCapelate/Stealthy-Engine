@@ -5,7 +5,7 @@ import { loadCompiler } from './compile'
 import { ModuleRegistry, ScriptError } from './ModuleRegistry'
 
 /**
- * O registro é o que faz o `import ... from 'stelty'` do usuário virar código
+ * O registro é o que faz o `import ... from 'stealthy'` do usuário virar código
  * rodando. Se ele engolir um erro, a engine deixa de ser fácil de aprender: quem
  * está começando fica com uma tela parada e nenhuma pista.
  */
@@ -26,12 +26,12 @@ function refuses(run: () => unknown): string {
 }
 
 describe('importar a engine', () => {
-  test('o que o usuário escreve como "stelty" é a API pública', () => {
+  test('o que o usuário escreve como "stealthy" é a API pública', () => {
     const registry = new ModuleRegistry([
       {
         file: 'scripts/Heroi.ts',
         source: `
-          import { Entity, box } from 'stelty'
+          import { Entity, box } from 'stealthy'
 
           export default class Heroi extends Entity {
             hitbox = box(10, 6)
@@ -53,7 +53,7 @@ describe('importar a engine', () => {
       {
         file: 'scripts/Andarilho.ts',
         source: `
-          import { Entity } from 'stelty'
+          import { Entity } from 'stealthy'
 
           export default class Andarilho extends Entity {
             speed = 60
@@ -82,7 +82,7 @@ describe('importar a engine', () => {
       {
         file: 'scripts/Moeda.ts',
         source: `
-          import { circle, defineEntity } from 'stelty'
+          import { circle, defineEntity } from 'stealthy'
 
           export default defineEntity({
             hitbox: circle(5),
@@ -106,7 +106,7 @@ describe('importar outro arquivo do projeto', () => {
     {
       file: 'scripts/Heroi.ts',
       source: `
-        import { Entity } from 'stelty'
+        import { Entity } from 'stealthy'
         import { VELOCIDADE } from './regras'
 
         export default class Heroi extends Entity {
@@ -187,7 +187,7 @@ describe('o erro diz onde foi', () => {
 
     const message = refuses(() => registry.loadDefault('scripts/Heroi.ts'))
     expect(message).toContain('node:fs')
-    expect(message).toContain('stelty')
+    expect(message).toContain('stealthy')
   })
 
   test('arquivo do projeto que não existe é dito pelo nome', () => {

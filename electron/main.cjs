@@ -6,7 +6,7 @@ const projectAccess = require('./project-access.cjs')
 const isDev = !app.isPackaged
 const DEV_URL_FALLBACK = 'http://127.0.0.1:3000'
 const SAFE_EXTERNAL_PROTOCOLS = new Set(['http:', 'https:', 'mailto:'])
-const ASSET_SCHEME = 'stelty-asset'
+const ASSET_SCHEME = 'stealthy-asset'
 
 const appUrl = resolveAppUrl()
 let mainWindow = null
@@ -99,7 +99,7 @@ function createMainWindow() {
     height: 800,
     minWidth: 960,
     minHeight: 620,
-    title: 'Stelty Engine',
+    title: 'Stealthy Engine',
     backgroundColor: '#0a0a0a',
     autoHideMenuBar: true,
     show: false,

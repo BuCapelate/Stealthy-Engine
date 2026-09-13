@@ -51,7 +51,7 @@ describe('o pega-moedas, em blocos', () => {
   test('o herói sai como alguém o escreveria', () => {
     expect(generate(hero())).toBe(
       [
-        `import { Entity } from 'stelty'`,
+        `import { Entity } from 'stealthy'`,
         ``,
         `import Moeda from './Moeda'`,
         ``,
@@ -86,7 +86,7 @@ describe('o pega-moedas, em blocos', () => {
 
     expect(generate(coin)).toBe(
       [
-        `import { Entity } from 'stelty'`,
+        `import { Entity } from 'stealthy'`,
         ``,
         `export default class Moeda extends Entity {`,
         `  onCollide(): void {`,
@@ -112,7 +112,7 @@ describe('ganchos repetidos viram um método só', () => {
 
     expect(code).toBe(
       [
-        `import { Entity } from 'stelty'`,
+        `import { Entity } from 'stealthy'`,
         ``,
         `import Espinho from './Espinho'`,
         `import Moeda from './Moeda'`,

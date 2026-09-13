@@ -111,7 +111,7 @@ function checkFormat(value: unknown, path: string): number {
   if (format > FORMAT_VERSION) {
     fail(
       path,
-      `foi salvo na versão ${format} do formato, e esta engine lê até a ${FORMAT_VERSION}. Atualize a Stelty Engine.`,
+      `foi salvo na versão ${format} do formato, e esta engine lê até a ${FORMAT_VERSION}. Atualize a Stealthy Engine.`,
     )
   }
   return format

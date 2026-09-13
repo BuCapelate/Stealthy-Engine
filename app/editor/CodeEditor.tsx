@@ -14,7 +14,7 @@ import type { MonacoApi } from './monaco'
  *
  * Cada script vira um modelo do Monaco, e é assim que um arquivo enxerga o outro:
  * o `import './Heroi'` do usuário completa porque os dois estão registrados como
- * arquivos do mesmo projeto. O `stelty` vem das declarações da engine.
+ * arquivos do mesmo projeto. O `stealthy` vem das declarações da engine.
  */
 
 type Status = 'loading' | 'ready' | 'failed'

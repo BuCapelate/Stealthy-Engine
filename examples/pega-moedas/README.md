@@ -1,6 +1,6 @@
 # Pega-moedas
 
-O jogo mínimo da Stelty Engine. Serve para duas coisas: mostrar como se escreve um jogo e
+O jogo mínimo da Stealthy Engine. Serve para duas coisas: mostrar como se escreve um jogo e
 provar que a API pública basta. Ele importa apenas de `@/engine`, nunca de dentro da engine.
 Se alguém quebrar `engine/index.ts`, este exemplo para de compilar.
 

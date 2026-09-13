@@ -1,4 +1,4 @@
-import * as stelty from '@/engine'
+import * as stealthy from '@/engine'
 
 import { compile } from './compile'
 
@@ -7,20 +7,20 @@ import type { Compiled, ScriptProblem } from './compile'
 /**
  * Faz os arquivos do usuário virarem módulos que se enxergam.
  *
- * O usuário escreve `import { Entity } from 'stelty'`, como em qualquer projeto
+ * O usuário escreve `import { Entity } from 'stealthy'`, como em qualquer projeto
  * TypeScript. Quem resolve esse nome é este registro, e não o navegador: assim o
  * mesmo código roda igual no editor, no aplicativo e no jogo exportado, e o erro
  * aponta para o arquivo `.ts` que a pessoa escreveu.
  */
 
 /** O nome que o usuário importa para chegar à engine. */
-export const ENGINE_SPECIFIER = 'stelty'
+export const ENGINE_SPECIFIER = 'stealthy'
 
 /**
  * O prefixo que nomeia os arquivos do usuário na pilha de erro do navegador. É por
  * ele que o editor reconhece um erro vindo de script e mostra arquivo e linha.
  */
-export const SCRIPT_ORIGIN = 'stelty:///'
+export const SCRIPT_ORIGIN = 'stealthy:///'
 
 /** Um arquivo do usuário, como veio do disco. */
 export interface ScriptSource {
@@ -146,7 +146,7 @@ export class ModuleRegistry {
 
     // O nome aparece na pilha de erro do navegador; sem ele o script do usuário
     // seria "eval" e não daria para achar o arquivo.
-    const body = `${output.code}\n//# sourceURL=stelty:///${file}`
+    const body = `${output.code}\n//# sourceURL=stealthy:///${file}`
     const run = new Function('exports', 'require', 'module', body)
 
     // Registrado antes de rodar: um arquivo do círculo que peça este aqui recebe o
@@ -201,7 +201,7 @@ export class ModuleRegistry {
   }
 
   private resolve(from: string, specifier: string): unknown {
-    if (specifier === ENGINE_SPECIFIER) return stelty
+    if (specifier === ENGINE_SPECIFIER) return stealthy
 
     if (!specifier.startsWith('.')) {
       throw new ScriptError(

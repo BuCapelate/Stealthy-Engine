@@ -1,6 +1,6 @@
 # 01 — Seu primeiro jogo
 
-Um jogo na Stelty Engine tem três peças: um **jogo**, uma **cena** e as **entidades** que vivem
+Um jogo na Stealthy Engine tem três peças: um **jogo**, uma **cena** e as **entidades** que vivem
 nela. Esta página monta a menor coisa que se mexe na tela.
 
 ## O jogo

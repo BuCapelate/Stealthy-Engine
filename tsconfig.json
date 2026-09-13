@@ -14,7 +14,7 @@
     "jsx": "react-jsx",
     "incremental": true,
     "plugins": [{ "name": "next" }],
-    "paths": { "@/*": ["./*"], "stelty": ["./engine/index.ts"] }
+    "paths": { "@/*": ["./*"], "stealthy": ["./engine/index.ts"] }
   },
   "include": [
     "next-env.d.ts",

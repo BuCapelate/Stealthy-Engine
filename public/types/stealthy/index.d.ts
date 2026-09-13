@@ -1,5 +1,5 @@
 /**
- * API pública da Stelty Engine.
+ * API pública da Stealthy Engine.
  *
  * Tudo que um jogo precisa sai daqui. Cada símbolo carrega a documentação
  * na sua própria declaração, e é ela que aparece no autocomplete.

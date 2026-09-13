@@ -311,7 +311,7 @@ export function generate(script: BlockScript): string {
   const updates = handlers.flatMap((handler) => (handler.kind === 'update' ? handler.body : []))
   const collides = handlers.filter((handler): handler is Collide => handler.kind === 'collide')
 
-  const lines = [`import { Entity } from 'stelty'`, '']
+  const lines = [`import { Entity } from 'stealthy'`, '']
 
   const others = importsOf(script, collides)
   if (others.length > 0) {

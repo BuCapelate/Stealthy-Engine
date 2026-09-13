@@ -133,7 +133,7 @@ O som mora na cena, e toda entidade chega nele por `this.scene.sound`, do mesmo 
 chega no teclado por `this.input`:
 
 ```ts
-import { Entity } from 'stelty'
+import { Entity } from 'stealthy'
 
 import Heroi from './Heroi'
 

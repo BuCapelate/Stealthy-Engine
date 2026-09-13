@@ -1,4 +1,4 @@
-# Stelty Engine — Especificação técnica
+# Stealthy Engine — Especificação técnica
 
 > Detalha o que o [CLAUDE.md](CLAUDE.md) resume. Cada item é **Decidido**, com data, ou
 > **Pendente**. Pendente significa que a decisão ainda não foi tomada: **não implementar
@@ -86,7 +86,7 @@ Ambas produzem uma classe. `defineEntity` monta uma classe por baixo dos panos, 
 modelo mental; a forma de função é apenas menos cerimônia.
 
 ```ts
-import { Entity, defineEntity, box, circle } from 'stelty-engine'
+import { Entity, defineEntity, box, circle } from 'stealthy-engine'
 
 export class Player extends Entity {
   hitbox = box(10, 6)
@@ -280,13 +280,13 @@ tamanho não é o critério que seria na web.
 O usuário escreve **import normal**, como em qualquer projeto TypeScript:
 
 ```ts
-import { Entity, box } from 'stelty'
+import { Entity, box } from 'stealthy'
 ```
 
-**Como o `stelty` é resolvido (Decidido em 2026-09-10).** Por um **registro de módulos**
+**Como o `stealthy` é resolvido (Decidido em 2026-09-10).** Por um **registro de módulos**
 próprio, em `app/project/ModuleRegistry.ts`, e não pelo mapa de importação do navegador. Cada
 arquivo do usuário é compilado para CommonJS e avaliado uma vez; o `require` que o registro
-entrega devolve a API pública da engine para `stelty` e os outros arquivos do projeto para
+entrega devolve a API pública da engine para `stealthy` e os outros arquivos do projeto para
 caminho relativo. Importar qualquer outra coisa é recusado com uma frase que diz o que vale.
 
 **Arquivos que se importam um ao outro (Decidido em 2026-09-10, feito em 2026-09-11).** São
@@ -324,7 +324,7 @@ abrir sem internet, e não é o empacotador, porque o Monaco carrega os próprio
 caminho. São 24 MB, fora do git.
 
 **Como ele conhece a engine.** As declarações são geradas por `npm run types` a partir de
-`engine/` e registradas como se fossem `node_modules/stelty`: assim o `import ... from 'stelty'`
+`engine/` e registradas como se fossem `node_modules/stealthy`: assim o `import ... from 'stealthy'`
 resolve pela regra de sempre. Entram no git, e `npm run check` refaz e compara — arquivo gerado
 que ninguém confere vira autocomplete mentindo.
 
@@ -381,7 +381,7 @@ Fechadas, e onde cada uma virou decisão escrita:
 | 2026-09-09 | As oito da Fase 1 | §3.2 e §3.3 |
 | 2026-09-09 | As cinco que travavam a Fase 2 | §3.4, §3.5, §4, §5 e §5.1 |
 | 2026-09-10 | Schema de `projeto.json` e de uma cena | §4, mais o código de `app/project/` |
-| 2026-09-10 | Como o `stelty` é resolvido | §5 |
+| 2026-09-10 | Como o `stealthy` é resolvido | §5 |
 | 2026-09-10 | Alternância entre blocos e TS, e o conjunto inicial | §6 |
 
 Resta uma:

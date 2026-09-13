@@ -1,4 +1,4 @@
-import { Entity } from 'stelty'
+import { Entity } from 'stealthy'
 
 import Heroi from './Heroi'
 

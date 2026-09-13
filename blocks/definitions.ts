@@ -22,14 +22,14 @@ const COLOURS = {
 /** As peças, na ordem em que aparecem na caixa de ferramentas. */
 export const BLOCK_DEFINITIONS = [
   {
-    type: 'stelty_update',
+    type: 'stealthy_update',
     message0: 'quando atualizar %1',
     args0: [{ type: 'input_statement', name: 'DO' }],
     colour: COLOURS.when,
     tooltip: 'Roda a cada passo do jogo, muitas vezes por segundo.',
   },
   {
-    type: 'stelty_collide',
+    type: 'stealthy_collide',
     message0: 'quando encostar em %1 %2',
     args0: [
       { type: 'field_input', name: 'TARGET', text: '' },
@@ -39,7 +39,7 @@ export const BLOCK_DEFINITIONS = [
     tooltip: 'Roda ao encostar em outra entidade. Sem nome, vale para qualquer uma.',
   },
   {
-    type: 'stelty_move',
+    type: 'stealthy_move',
     message0: 'mover x %1 y %2',
     args0: [
       { type: 'input_value', name: 'X', check: 'Number' },
@@ -51,7 +51,7 @@ export const BLOCK_DEFINITIONS = [
     tooltip: 'Move respeitando as paredes. Os valores são velocidade, em pixels por segundo.',
   },
   {
-    type: 'stelty_destroy',
+    type: 'stealthy_destroy',
     message0: 'destruir',
     previousStatement: null,
     nextStatement: null,
@@ -59,7 +59,7 @@ export const BLOCK_DEFINITIONS = [
     tooltip: 'Tira esta entidade do jogo.',
   },
   {
-    type: 'stelty_variable',
+    type: 'stealthy_variable',
     message0: 'variável %1 começa em %2',
     args0: [
       { type: 'field_input', name: 'NAME', text: 'pontos' },
@@ -69,7 +69,7 @@ export const BLOCK_DEFINITIONS = [
     tooltip: 'Cria um número que esta entidade guarda entre um passo e outro.',
   },
   {
-    type: 'stelty_set',
+    type: 'stealthy_set',
     message0: 'guardar %1 em %2',
     args0: [
       { type: 'input_value', name: 'VALUE', check: 'Number' },
@@ -81,7 +81,7 @@ export const BLOCK_DEFINITIONS = [
     tooltip: 'Troca o valor guardado na variável.',
   },
   {
-    type: 'stelty_change',
+    type: 'stealthy_change',
     message0: 'somar %1 em %2',
     args0: [
       { type: 'input_value', name: 'BY', check: 'Number' },
@@ -93,7 +93,7 @@ export const BLOCK_DEFINITIONS = [
     tooltip: 'Soma ao que já está guardado. Use um número negativo para tirar.',
   },
   {
-    type: 'stelty_get',
+    type: 'stealthy_get',
     message0: 'valor de %1',
     args0: [{ type: 'field_input', name: 'NAME', text: 'pontos' }],
     output: 'Number',
@@ -101,7 +101,7 @@ export const BLOCK_DEFINITIONS = [
     tooltip: 'O número que a variável guarda agora.',
   },
   {
-    type: 'stelty_sound',
+    type: 'stealthy_sound',
     message0: 'tocar som %1',
     args0: [{ type: 'field_input', name: 'NAME', text: 'moeda' }],
     previousStatement: null,
@@ -110,7 +110,7 @@ export const BLOCK_DEFINITIONS = [
     tooltip: 'Toca um som da pasta assets, pelo nome do arquivo sem a extensão.',
   },
   {
-    type: 'stelty_axis_speed',
+    type: 'stealthy_axis_speed',
     message0: 'teclado %1 / %2 × %3',
     args0: [
       { type: 'field_input', name: 'NEGATIVE', text: 'left' },
@@ -132,8 +132,8 @@ export const TOOLBOX = {
       name: 'Quando',
       colour: String(COLOURS.when),
       contents: [
-        { kind: 'block', type: 'stelty_update' },
-        { kind: 'block', type: 'stelty_collide' },
+        { kind: 'block', type: 'stealthy_update' },
+        { kind: 'block', type: 'stealthy_collide' },
       ],
     },
     {
@@ -141,8 +141,8 @@ export const TOOLBOX = {
       name: 'Mover',
       colour: String(COLOURS.motion),
       contents: [
-        { kind: 'block', type: 'stelty_move' },
-        { kind: 'block', type: 'stelty_axis_speed' },
+        { kind: 'block', type: 'stealthy_move' },
+        { kind: 'block', type: 'stealthy_axis_speed' },
         { kind: 'block', type: 'math_number' },
       ],
     },
@@ -150,24 +150,24 @@ export const TOOLBOX = {
       kind: 'category',
       name: 'Vida',
       colour: String(COLOURS.life),
-      contents: [{ kind: 'block', type: 'stelty_destroy' }],
+      contents: [{ kind: 'block', type: 'stealthy_destroy' }],
     },
     {
       kind: 'category',
       name: 'Variáveis',
       colour: String(COLOURS.variable),
       contents: [
-        { kind: 'block', type: 'stelty_variable' },
-        { kind: 'block', type: 'stelty_set' },
-        { kind: 'block', type: 'stelty_change' },
-        { kind: 'block', type: 'stelty_get' },
+        { kind: 'block', type: 'stealthy_variable' },
+        { kind: 'block', type: 'stealthy_set' },
+        { kind: 'block', type: 'stealthy_change' },
+        { kind: 'block', type: 'stealthy_get' },
       ],
     },
     {
       kind: 'category',
       name: 'Som',
       colour: String(COLOURS.sound),
-      contents: [{ kind: 'block', type: 'stelty_sound' }],
+      contents: [{ kind: 'block', type: 'stealthy_sound' }],
     },
   ],
 }

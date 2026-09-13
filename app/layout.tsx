@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'Stelty Engine',
+  title: 'Stealthy Engine',
   description: 'Engine de jogos 2D em TypeScript',
 }
 

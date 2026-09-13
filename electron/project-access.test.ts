@@ -15,7 +15,7 @@ let root: string
 let outside: string
 
 beforeEach(async () => {
-  workspace = mkdtempSync(path.join(os.tmpdir(), 'stelty-'))
+  workspace = mkdtempSync(path.join(os.tmpdir(), 'stealthy-'))
   root = path.join(workspace, 'projeto')
   outside = path.join(workspace, 'fora')
 
@@ -118,7 +118,7 @@ describe('caminhos degenerados', () => {
  * num beforeAll ela chegaria tarde e os testes de link seriam pulados sempre.
  */
 const canLink = ((): boolean => {
-  const probe = mkdtempSync(path.join(os.tmpdir(), 'stelty-link-'))
+  const probe = mkdtempSync(path.join(os.tmpdir(), 'stealthy-link-'))
   try {
     mkdirSync(path.join(probe, 'target'))
     symlinkSync(path.join(probe, 'target'), path.join(probe, 'link'), 'junction')

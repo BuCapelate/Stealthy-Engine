@@ -1,5 +1,5 @@
 /**
- * A linguagem de blocos da Stelty Engine.
+ * A linguagem de blocos da Stealthy Engine.
  *
  * Blocos geram TypeScript em mão única: o que sai daqui é um script como qualquer
  * outro, que roda pelo mesmo registro de módulos e que a pessoa pode abrir e ler.

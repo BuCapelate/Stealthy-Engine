@@ -1,7 +1,7 @@
 import type * as Monaco from 'monaco-editor'
 
 /**
- * Traz o Monaco para a memória e ensina a ele o que é `stelty`.
+ * Traz o Monaco para a memória e ensina a ele o que é `stealthy`.
  *
  * O Monaco vem de `public/monaco`, por cópia local, e não do empacotador nem de CDN:
  * ele carrega os próprios workers por caminho, e o aplicativo tem que abrir sem
@@ -23,14 +23,14 @@ const MONACO_ROOT = '/monaco/vs'
 const MESSAGES = `${MONACO_ROOT}/nls/lang/pt-br.js`
 
 /** As declarações da engine, geradas por `npm run types`. */
-const TYPES_ROOT = '/types/stelty'
+const TYPES_ROOT = '/types/stealthy'
 
 /**
- * O caminho em que as declarações são registradas. É `node_modules/stelty` de
- * propósito: assim o `import ... from 'stelty'` do usuário resolve pela mesma
+ * O caminho em que as declarações são registradas. É `node_modules/stealthy` de
+ * propósito: assim o `import ... from 'stealthy'` do usuário resolve pela mesma
  * regra de sempre, sem truque de configuração.
  */
-const TYPES_AT = 'file:///node_modules/stelty'
+const TYPES_AT = 'file:///node_modules/stealthy'
 
 /** O carregador AMD que o Monaco usa, que ele mesmo instala no window. */
 interface AmdLoader {
@@ -105,7 +105,7 @@ let taught: Promise<void> | null = null
  *
  * Guarda a promessa, e não um booleano: com um booleano marcado antes dos await,
  * uma falha de rede ficaria gravada como sucesso, e a tentativa seguinte abriria o
- * editor sem declaração nenhuma — todo `import from 'stelty'` em vermelho, sem dizer
+ * editor sem declaração nenhuma — todo `import from 'stealthy'` em vermelho, sem dizer
  * por quê. Assim a falha se repete, e quem chamou fica sabendo.
  */
 export function teachEngine(monaco: MonacoApi): Promise<void> {

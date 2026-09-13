@@ -1,4 +1,4 @@
-# Documentação da Stelty Engine
+# Documentação da Stealthy Engine
 
 Documentação em pt-BR para quem **usa** a engine, ou seja, faz jogos com ela. Faz parte do
 produto: uma engine "fácil de aprender" sem documentação não é fácil de aprender.

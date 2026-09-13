@@ -21,8 +21,8 @@ export interface ProjectStore {
 class ElectronProjectStore implements ProjectStore {
   readonly kind = 'electron' as const
 
-  private get bridge(): SteltyBridge['project'] {
-    const bridge = window.stelty?.project
+  private get bridge(): StealthyBridge['project'] {
+    const bridge = window.stealthy?.project
     if (bridge === undefined) throw new Error('A ponte com o Electron não está disponível.')
     return bridge
   }
@@ -159,7 +159,7 @@ let store: ProjectStore | null = null
 /** A camada de armazenamento desta sessão: Electron quando houver, memória quando não. */
 export function projectStore(): ProjectStore {
   if (store === null) {
-    const hasBridge = typeof window !== 'undefined' && window.stelty?.project !== undefined
+    const hasBridge = typeof window !== 'undefined' && window.stealthy?.project !== undefined
     store = hasBridge ? new ElectronProjectStore() : new MemoryProjectStore()
   }
   return store

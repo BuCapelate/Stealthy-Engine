@@ -16,9 +16,9 @@ const coin = text({
   blocks: {
     blocks: [
       {
-        type: 'stelty_collide',
+        type: 'stealthy_collide',
         fields: { TARGET: '' },
-        inputs: { DO: { block: { type: 'stelty_destroy' } } },
+        inputs: { DO: { block: { type: 'stealthy_destroy' } } },
       },
     ],
   },
@@ -27,7 +27,7 @@ const coin = text({
 /** Um "mover" sem nada nos buracos: montagem pela metade. */
 const unfinished = text({
   blocks: {
-    blocks: [{ type: 'stelty_update', inputs: { DO: { block: { type: 'stelty_move' } } } }],
+    blocks: [{ type: 'stealthy_update', inputs: { DO: { block: { type: 'stealthy_move' } } } }],
   },
 })
 
@@ -58,7 +58,7 @@ describe('o código que as peças produzem', () => {
     ['uma peça é null', '{ "blocks": { "blocks": [null] } }'],
     [
       'o buraco tem null no lugar da peça',
-      '{ "blocks": { "blocks": [{ "type": "stelty_update", "inputs": { "DO": { "block": null } } }] } }',
+      '{ "blocks": { "blocks": [{ "type": "stealthy_update", "inputs": { "DO": { "block": null } } }] } }',
     ],
     ['a peça não diz o tipo', '{ "blocks": { "blocks": [{ "x": 1 }] } }'],
   ])('%s vira frase, e não exceção', (_, json) => {

@@ -8,7 +8,7 @@ Uma entidade parada é cenário. Para ela fazer alguma coisa, escreva um arquivo
 Um script exporta **uma classe de entidade**, como `export default`:
 
 ```ts
-import { Entity } from 'stelty'
+import { Entity } from 'stealthy'
 
 export default class Heroi extends Entity {
   speed = 80
@@ -20,7 +20,7 @@ export default class Heroi extends Entity {
 }
 ```
 
-`stelty` é a engine. Não instale nada e não procure o caminho do arquivo: esse nome já
+`stealthy` é a engine. Não instale nada e não procure o caminho do arquivo: esse nome já
 existe, e é por ele que sai tudo o que a engine oferece.
 
 ## Ligando à entidade
@@ -70,7 +70,7 @@ script escolheu: apagar a cor no inspetor não apaga a decisão que está no có
 ## Um arquivo pode usar o outro
 
 ```ts
-import { Entity } from 'stelty'
+import { Entity } from 'stealthy'
 
 import Heroi from './Heroi'
 
@@ -82,7 +82,7 @@ export default class Moeda extends Entity {
 ```
 
 Vale caminho relativo, com ou sem `.ts`. O que não vale é importar pacote de fora: um jogo
-usa `stelty` e os arquivos do próprio projeto, e nada mais.
+usa `stealthy` e os arquivos do próprio projeto, e nada mais.
 
 **Dois arquivos podem se importar um ao outro**, como em qualquer projeto TypeScript: o herói
 pode perguntar se encostou numa moeda, e a moeda, se encostou no herói.

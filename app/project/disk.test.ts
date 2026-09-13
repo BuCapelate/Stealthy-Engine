@@ -26,7 +26,7 @@ const store: ProjectStore = {
   readFile: (relativePath) => access.readFile(relativePath),
   writeFile: (relativePath, contents) => access.writeFile(relativePath, contents),
   list: (relativePath) => access.list(relativePath),
-  assetUrl: (relativePath) => `stelty-asset://${relativePath}`,
+  assetUrl: (relativePath) => `stealthy-asset://${relativePath}`,
 }
 
 const manifest = {
@@ -54,7 +54,7 @@ const scene = {
 }
 
 beforeEach(async () => {
-  root = mkdtempSync(path.join(os.tmpdir(), 'stelty-projeto-'))
+  root = mkdtempSync(path.join(os.tmpdir(), 'stealthy-projeto-'))
   mkdirSync(path.join(root, 'cenas'))
   writeFileSync(path.join(root, 'projeto.json'), JSON.stringify(manifest, null, 2), 'utf8')
   writeFileSync(path.join(root, 'cenas', 'fase1.json'), JSON.stringify(scene, null, 2), 'utf8')

@@ -1,4 +1,4 @@
-# Stelty Engine — Briefing e estado vivo
+# Stealthy Engine — Briefing e estado vivo
 
 > Lido em toda sessão via [CLAUDE.md](CLAUDE.md). Guarda o que não é derivável do código:
 > decisões com data, progresso, pendências. Manter curto; o que virou código sai daqui.
@@ -19,8 +19,8 @@
   API da engine. **Fase 2 fechada.**
 - **Fase 3 concluída** em 2026-09-12: o gerador de blocos, provado por teste, e a aba Blocos no
   editor, com a moeda do exemplo montada em blocos. Verificada no navegador.
-- **Agora:** trocar o nome do projeto de "Stelty" para "Stealthy", pedido em 2026-09-12, e depois
-  a Fase 4. Resta uma pendência no projeto inteiro, e é de Fase 4.
+- **Nome trocado** em 2026-09-13: Stelty virou Stealthy, inclusive no `import` e nas peças.
+- **Agora:** Fase 4, a exportação. Resta uma pendência no projeto inteiro, e é dela.
 
 ## Como rodar
 
@@ -122,6 +122,7 @@ Decisões que abrem a Fase 2, **2026-09-09**:
 | 63 | O `.blocos.json` guarda a montagem inteira do Blockly, com posição e peça solta, e não só o modelo. Reabrir tem que devolver a área de trabalho como a pessoa deixou |
 | 64 | Quem manda no `.ts` é decidido ao abrir a aba, comparando o que as peças gerariam com o arquivo. Montagem incompleta não permite decidir, e na dúvida os blocos não escrevem |
 | 65 | O projeto de exemplo é misturado, herói em TypeScript e moeda em blocos, em vez de um segundo exemplo só em blocos |
+| 66 | O nome é **Stealthy**, de furtividade; "Stelty" foi erro de digitação. Vale para tudo: app "Stealthy Engine", pacote `stealthy-engine`, `import ... from 'stealthy'`, peças `stealthy_*`, `window.stealthy`, `stealthy-asset://`, skills `/stealthy-*` e agent `stealthy-engine-reviewer`. Substitui a 19. Sem apelido para o nome velho: não havia projeto de usuário para proteger. A pasta do protótipo, a pasta local e o repositório no GitHub ainda têm o nome antigo, e renomeá-los é do usuário |
 
 ## Notas técnicas a não esquecer
 

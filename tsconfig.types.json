@@ -6,7 +6,7 @@
     "emitDeclarationOnly": true,
     "incremental": false,
     "rootDir": "engine",
-    "outDir": "public/types/stelty"
+    "outDir": "public/types/stealthy"
   },
   "include": ["engine/**/*.ts"],
   "exclude": ["engine/**/*.test.ts"]

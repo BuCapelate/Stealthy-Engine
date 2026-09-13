@@ -4,7 +4,7 @@ const { contextBridge, ipcRenderer } = require('electron')
  * A unica porta entre o editor e o sistema. Cada funcao aqui tem um canal do outro
  * lado que confere a pasta do projeto antes de tocar no disco.
  */
-contextBridge.exposeInMainWorld('stelty', {
+contextBridge.exposeInMainWorld('stealthy', {
   electronVersion: process.versions.electron,
 
   project: {
@@ -27,6 +27,6 @@ contextBridge.exposeInMainWorld('stelty', {
      * fragmento e query, e o protocolo receberia so o pedaco antes deles.
      */
     assetUrl: (relativePath) =>
-      `stelty-asset://projeto/${String(relativePath).split('/').map(encodeURIComponent).join('/')}`,
+      `stealthy-asset://projeto/${String(relativePath).split('/').map(encodeURIComponent).join('/')}`,
   },
 })

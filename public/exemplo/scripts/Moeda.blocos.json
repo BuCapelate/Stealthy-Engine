@@ -3,12 +3,12 @@
     "languageVersion": 0,
     "blocks": [
       {
-        "type": "stelty_collide",
+        "type": "stealthy_collide",
         "x": 24,
         "y": 24,
         "fields": { "TARGET": "Heroi" },
         "inputs": {
-          "DO": { "block": { "type": "stelty_destroy" } }
+          "DO": { "block": { "type": "stealthy_destroy" } }
         }
       }
     ]

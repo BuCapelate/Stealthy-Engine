@@ -28,7 +28,7 @@ Duas consequências que pegam todo mundo:
   Sem cuidado, o personagem se teletransporta. A engine corta esse tempo num teto para isso não
   acontecer.
 
-## Na Stelty Engine
+## Na Stealthy Engine
 
 Você não escreve o laço. A engine tem uma classe que é dona do tempo e chama, a cada volta, o
 `update` de cada entidade e depois o desenho. Você escreve só o `update`:

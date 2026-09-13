@@ -33,16 +33,16 @@ const UNREADABLE = 'o arquivo de blocos tem uma peça que não dá para ler.'
 
 /** Nome do bloco em português, para a mensagem de erro falar a língua da tela. */
 const LABELS: Record<string, string> = {
-  stelty_update: 'quando atualizar',
-  stelty_collide: 'quando encostar',
-  stelty_move: 'mover',
-  stelty_destroy: 'destruir',
-  stelty_variable: 'variável',
-  stelty_set: 'guardar',
-  stelty_change: 'somar',
-  stelty_get: 'valor de',
-  stelty_sound: 'tocar som',
-  stelty_axis_speed: 'teclado',
+  stealthy_update: 'quando atualizar',
+  stealthy_collide: 'quando encostar',
+  stealthy_move: 'mover',
+  stealthy_destroy: 'destruir',
+  stealthy_variable: 'variável',
+  stealthy_set: 'guardar',
+  stealthy_change: 'somar',
+  stealthy_get: 'valor de',
+  stealthy_sound: 'tocar som',
+  stealthy_axis_speed: 'teclado',
   math_number: 'número',
 }
 
@@ -103,10 +103,10 @@ function toValue(block: SavedBlock): Value {
     case 'math_number':
       return { kind: 'number', value: numberField(block, 'NUM') }
 
-    case 'stelty_get':
+    case 'stealthy_get':
       return { kind: 'variable', name: textField(block, 'NAME') }
 
-    case 'stelty_axis_speed':
+    case 'stealthy_axis_speed':
       // Um bloco só na tela, dois no modelo: o teclado dá -1, 0 ou 1, e a velocidade
       // multiplica. Quem monta não precisa saber dessa conta.
       return {
@@ -126,27 +126,27 @@ function toValue(block: SavedBlock): Value {
 
 function toStatement(block: SavedBlock): Statement {
   switch (block.type) {
-    case 'stelty_move':
+    case 'stealthy_move':
       return { kind: 'move', x: toValue(plugged(block, 'X')), y: toValue(plugged(block, 'Y')) }
 
-    case 'stelty_destroy':
+    case 'stealthy_destroy':
       return { kind: 'destroy' }
 
-    case 'stelty_set':
+    case 'stealthy_set':
       return {
         kind: 'setVariable',
         name: textField(block, 'NAME'),
         to: toValue(plugged(block, 'VALUE')),
       }
 
-    case 'stelty_change':
+    case 'stealthy_change':
       return {
         kind: 'changeVariable',
         name: textField(block, 'NAME'),
         by: toValue(plugged(block, 'BY')),
       }
 
-    case 'stelty_sound':
+    case 'stealthy_sound':
       return { kind: 'playSound', name: textField(block, 'NAME') }
 
     default:
@@ -171,7 +171,7 @@ function toBody(first: SavedBlock | undefined): Statement[] {
 function toHandler(block: SavedBlock): Handler {
   const body = toBody(blockAt(block.inputs?.DO))
 
-  if (block.type === 'stelty_update') return { kind: 'update', body }
+  if (block.type === 'stealthy_update') return { kind: 'update', body }
 
   const target = textField(block, 'TARGET').trim()
   return { kind: 'collide', target: target === '' ? null : target, body }
@@ -202,12 +202,12 @@ export function fromWorkspace(saved: SavedWorkspace, name: string): BlockScript 
   for (const block of topBlocks(saved)) {
     if (isDisabled(block)) continue
 
-    if (block.type === 'stelty_variable') {
+    if (block.type === 'stealthy_variable') {
       variables.push({ name: textField(block, 'NAME'), value: numberField(block, 'VALUE') })
       continue
     }
 
-    if (block.type === 'stelty_update' || block.type === 'stelty_collide') {
+    if (block.type === 'stealthy_update' || block.type === 'stealthy_collide') {
       handlers.push(toHandler(block))
     }
   }

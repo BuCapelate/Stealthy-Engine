@@ -84,7 +84,7 @@ describe('achar a classe da entidade', () => {
 
   test('classe que estende Entity passa', () => {
     const find = entityClassFrom(
-      registryWith(`import { Entity } from 'stelty'\nexport default class Heroi extends Entity {}`),
+      registryWith(`import { Entity } from 'stealthy'\nexport default class Heroi extends Entity {}`),
     )
 
     const Made = find(entity('Heroi.ts'))
@@ -94,7 +94,7 @@ describe('achar a classe da entidade', () => {
 
   test('o que defineEntity devolve também passa', () => {
     const find = entityClassFrom(
-      registryWith(`import { defineEntity } from 'stelty'\nexport default defineEntity({})`),
+      registryWith(`import { defineEntity } from 'stealthy'\nexport default defineEntity({})`),
     )
 
     const Made = find(entity('Heroi.ts'))

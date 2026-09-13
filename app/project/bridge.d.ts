@@ -1,5 +1,5 @@
 /** O que o `preload.cjs` do Electron pendura em `window`. Só existe dentro do app. */
-interface SteltyBridge {
+interface StealthyBridge {
   electronVersion: string
   project: {
     pick(): Promise<string | null>
@@ -13,5 +13,5 @@ interface SteltyBridge {
 }
 
 interface Window {
-  stelty?: SteltyBridge
+  stealthy?: StealthyBridge
 }

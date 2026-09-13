@@ -1,4 +1,4 @@
-import { Entity } from 'stelty'
+import { Entity } from 'stealthy'
 
 /**
  * O personagem que o jogador controla. As teclas de cada ação estão no projeto.json,
