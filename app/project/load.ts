@@ -21,7 +21,7 @@ import type {
   SpriteData,
   TileMapData,
 } from './format'
-import type { Scene, Shape } from '@/engine'
+import type { SaveStorage, Scene, Shape } from '@/engine'
 
 /**
  * Uma classe de entidade que dá para instanciar, que é o que o script do usuário
@@ -47,6 +47,8 @@ export interface LoadOptions {
    * nascer, e é assim que `this.scene.sound.play('moeda')` acha o som.
    */
   sounds?: Record<string, string>
+  /** Onde o save é guardado. Sem isto, como no Jogar do editor, ele dura só a partida. */
+  save?: SaveStorage
 }
 
 /** Extensões de arquivo que o navegador toca como som. */
@@ -173,7 +175,13 @@ export class ProjectGame extends Game {
     scene: SceneFile,
     options: LoadOptions,
   ) {
-    super({ canvas, width: project.width, height: project.height, keys: project.keys })
+    super({
+      canvas,
+      width: project.width,
+      height: project.height,
+      keys: project.keys,
+      save: options.save,
+    })
 
     // Antes das entidades: um script pode tocar som já no primeiro passo.
     for (const [name, url] of Object.entries(options.sounds ?? {})) this.sound.load(name, url)

@@ -13,6 +13,8 @@ export type Value =
   /** Quanto o teclado está pedindo num eixo: -1, 0 ou 1. */
   | { kind: 'axis'; negative: string; positive: string }
   | { kind: 'multiply'; left: Value; right: Value }
+  /** O número guardado no save, ou `fallback` quando ainda não há. */
+  | { kind: 'saveGet'; key: string; fallback: number }
 
 /** Uma ação, das que se empilham dentro de um gancho. */
 export type Statement =
@@ -22,6 +24,8 @@ export type Statement =
   | { kind: 'setVariable'; name: string; to: Value }
   | { kind: 'changeVariable'; name: string; by: Value }
   | { kind: 'playSound'; name: string }
+  /** Guarda um número no save, que sobrevive a fechar o jogo. */
+  | { kind: 'saveSet'; key: string; value: Value }
 
 /** Onde uma pilha de blocos se encaixa. */
 export type Handler =

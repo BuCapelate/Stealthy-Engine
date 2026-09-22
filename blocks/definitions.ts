@@ -17,6 +17,7 @@ const COLOURS = {
   variable: 330,
   sound: 160,
   input: 120,
+  save: 60,
 } as const
 
 /** As peças, na ordem em que aparecem na caixa de ferramentas. */
@@ -121,6 +122,29 @@ export const BLOCK_DEFINITIONS = [
     colour: COLOURS.input,
     tooltip: 'Quanto o teclado está pedindo num eixo, multiplicado pela velocidade.',
   },
+  {
+    type: 'stealthy_save_set',
+    message0: 'guardar no save %1 o valor %2',
+    args0: [
+      { type: 'field_input', name: 'KEY', text: 'recorde' },
+      { type: 'input_value', name: 'VALUE', check: 'Number' },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOURS.save,
+    tooltip: 'Guarda um número no save. Ele continua lá quando o jogo for aberto de novo.',
+  },
+  {
+    type: 'stealthy_save_get',
+    message0: 'valor do save %1, se não houver %2',
+    args0: [
+      { type: 'field_input', name: 'KEY', text: 'recorde' },
+      { type: 'field_number', name: 'FALLBACK', value: 0 },
+    ],
+    output: 'Number',
+    colour: COLOURS.save,
+    tooltip: 'O número guardado no save. Enquanto não houver nada guardado, vale o outro número.',
+  },
 ]
 
 /** A caixa de onde se arrastam as peças, por categoria. */
@@ -168,6 +192,15 @@ export const TOOLBOX = {
       name: 'Som',
       colour: String(COLOURS.sound),
       contents: [{ kind: 'block', type: 'stealthy_sound' }],
+    },
+    {
+      kind: 'category',
+      name: 'Save',
+      colour: String(COLOURS.save),
+      contents: [
+        { kind: 'block', type: 'stealthy_save_set' },
+        { kind: 'block', type: 'stealthy_save_get' },
+      ],
     },
   ],
 }

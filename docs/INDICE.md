@@ -23,6 +23,7 @@ Receitas com a API pública.
 4. [Câmera](usando/04-camera.md)
 5. [Comportamento com TypeScript](usando/05-scripts.md)
 6. [O editor, de ponta a ponta](usando/06-o-editor.md)
+7. [Save: guardar o progresso](usando/07-save.md)
 
 ## Blocos
 

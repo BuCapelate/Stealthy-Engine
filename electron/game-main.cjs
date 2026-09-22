@@ -1,15 +1,17 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
-const { app, BrowserWindow, net, protocol } = require('electron')
+const { app, BrowserWindow, Menu, ipcMain, net, protocol } = require('electron')
 
 const layout = require('../app/project/layout.json')
 const { DATA_PREFIX, pathFromUrl, resolveRequest } = require('./game-files.cjs')
+const { chooseSaveFolder, createSaveWriter, readLatestSave } = require('./game-save.cjs')
 
 /**
  * A casca do jogo exportado. Separada da do editor de propósito: aqui não existe canal
  * de disco, pasta de projeto nem permissão de dispositivo. Do disco, o jogo lê só, e só
- * para leitura, o que veio junto com ele. A rede continua ao alcance, como numa página.
+ * para leitura, o que veio junto com ele, e grava só o próprio save. A rede continua ao
+ * alcance, como numa página.
  */
 
 const SCHEME = 'stealthy-game'
@@ -48,6 +50,51 @@ function resolveFolders() {
   }
 
   return { site: path.resolve(site), data: path.resolve(data) }
+}
+
+/**
+ * Onde fica "ao lado do executável". Empacotado, é a pasta do .exe. Rodando do
+ * repositório, o executável é o Electron do node_modules, e quem diz é o comando.
+ */
+function besideExecutable() {
+  if (app.isPackaged) return path.dirname(process.execPath)
+
+  const fromCommand = process.env.STEALTHY_GAME_SAVE_DIR
+  return path.resolve(fromCommand ?? path.join(app.getPath('temp'), 'stealthy-jogo'))
+}
+
+/**
+ * Liga o save do jogo ao disco. Só a janela do jogo fala por estes canais. Devolve a
+ * função que grava o que estiver pendente, para quem fecha o jogo por outro caminho.
+ */
+function registerSaveChannels(isGameWindow) {
+  const beside = besideExecutable()
+  const folder = chooseSaveFolder(beside, app.getPath('userData'))
+  const writer = createSaveWriter(folder)
+
+  ipcMain.on('save:read', (event) => {
+    if (!isGameWindow(event.sender)) {
+      event.returnValue = '{}'
+      return
+    }
+    // Uma gravação ainda na espera vai ao disco antes de ler: sem isso, recarregar a página
+    // logo depois de guardar leria o save velho, e a próxima gravação apagaria o novo. Se o
+    // disco recusar, ou não houver pasta, vale o que ficou pendente na memória.
+    event.returnValue = readLatestSave(writer, folder, beside)
+  })
+
+  ipcMain.on('save:write', (event, text) => {
+    if (!isGameWindow(event.sender)) return
+    try {
+      writer.write(text)
+    } catch (error) {
+      console.error(error.message)
+    }
+  })
+
+  // Fechar a janela no meio da espera não pode levar a última gravação junto.
+  app.on('before-quit', () => writer.flush())
+  return writer.flush
 }
 
 function registerGameProtocol(folders) {
@@ -109,9 +156,9 @@ function createWindow(folders) {
     ...windowOptions,
     useContentSize: true,
     backgroundColor: '#000000',
-    autoHideMenuBar: true,
     show: false,
     webPreferences: {
+      preload: path.join(__dirname, 'game-preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -140,10 +187,16 @@ function createWindow(folders) {
     window.webContents.on('console-message', (details) => {
       console.log(`[jogo] ${details.message}`)
     })
+    window.webContents.on('before-input-event', (event, input) => {
+      if (input.type !== 'keyDown' || input.key !== 'F12') return
+      event.preventDefault()
+      window.webContents.toggleDevTools()
+    })
     captureWhenAsked(window)
   }
 
   window.loadURL(START_PAGE)
+  return window
 }
 
 /**
@@ -172,7 +225,20 @@ app.whenReady().then(() => {
   if (folders === null) return
 
   registerGameProtocol(folders)
-  createWindow(folders)
+
+  // Sem menu, sem os atalhos dele: o Ctrl+R do menu padrão recarregaria o jogo de quem
+  // joga no meio da partida, e some também o F11. O F12 volta só fora do pacote, em
+  // createWindow.
+  Menu.setApplicationMenu(null)
+
+  let gameWindow = null
+  const flushSave = registerSaveChannels(
+    (sender) => gameWindow !== null && sender === gameWindow.webContents,
+  )
+  gameWindow = createWindow(folders)
+
+  // Desligar ou sair da sessão do Windows não passa pelo before-quit.
+  gameWindow.on('session-end', () => flushSave())
 })
 
 app.on('window-all-closed', () => app.quit())

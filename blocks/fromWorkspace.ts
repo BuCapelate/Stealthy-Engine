@@ -43,6 +43,8 @@ const LABELS: Record<string, string> = {
   stealthy_get: 'valor de',
   stealthy_sound: 'tocar som',
   stealthy_axis_speed: 'teclado',
+  stealthy_save_set: 'guardar no save',
+  stealthy_save_get: 'valor do save',
   math_number: 'número',
 }
 
@@ -119,6 +121,13 @@ function toValue(block: SavedBlock): Value {
         right: { kind: 'number', value: numberField(block, 'SPEED') },
       }
 
+    case 'stealthy_save_get':
+      return {
+        kind: 'saveGet',
+        key: textField(block, 'KEY'),
+        fallback: numberField(block, 'FALLBACK'),
+      }
+
     default:
       throw new BlockError(`o bloco "${labelOf(block)}" não cabe num buraco de número.`)
   }
@@ -148,6 +157,13 @@ function toStatement(block: SavedBlock): Statement {
 
     case 'stealthy_sound':
       return { kind: 'playSound', name: textField(block, 'NAME') }
+
+    case 'stealthy_save_set':
+      return {
+        kind: 'saveSet',
+        key: textField(block, 'KEY'),
+        value: toValue(plugged(block, 'VALUE')),
+      }
 
     default:
       throw new BlockError(`o bloco "${labelOf(block)}" não é uma ação.`)

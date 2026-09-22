@@ -16,6 +16,7 @@ export { Game } from './Game'
 export { Sprite } from './Sprite'
 export { Animation } from './Animation'
 export { Sound } from './Sound'
+export { Save } from './Save'
 export { Camera } from './Camera'
 export { box, circle } from './shapes'
 
@@ -50,6 +51,7 @@ export type { GameOptions } from './Game'
 export type { GameLoopOptions } from './GameLoop'
 export type { KeyMap } from './Input'
 export type { RendererOptions } from './Renderer'
+export type { SaveStorage, SaveValue } from './Save'
 export type { TileMapOptions } from './TileMap'
 
 export type {

@@ -80,5 +80,8 @@ if (problems.length > 0) {
 run(require('electron'), ['electron/game-main.cjs'], {
   STEALTHY_GAME_SITE: path.join(root, 'out'),
   STEALTHY_GAME_DATA: dataDir,
+  // O save fica ao lado dos dados, no lugar de "ao lado do executável", que aqui seria
+  // o Electron dentro do node_modules.
+  STEALTHY_GAME_SAVE_DIR: path.dirname(dataDir),
   ...(options.capture ? { STEALTHY_GAME_CAPTURE: options.capture } : {}),
 })

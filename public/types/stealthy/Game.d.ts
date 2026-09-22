@@ -2,9 +2,11 @@ import { Camera } from './Camera';
 import { GameLoop } from './GameLoop';
 import { Input } from './Input';
 import { Renderer } from './Renderer';
+import { Save } from './Save';
 import { Scene } from './Scene';
 import { Sound } from './Sound';
 import type { KeyMap } from './Input';
+import type { SaveStorage } from './Save';
 /** Opções para montar um jogo. */
 export interface GameOptions {
     canvas: HTMLCanvasElement;
@@ -12,6 +14,8 @@ export interface GameOptions {
     height?: number;
     keys?: KeyMap;
     background?: string;
+    /** Onde o save é guardado. Sem isto, ele vive só enquanto o jogo roda. */
+    save?: SaveStorage;
 }
 /**
  * O jogo inteiro: cena, entrada, desenho e tempo. Estenda para guardar
@@ -28,13 +32,15 @@ export declare class Game {
     readonly loop: GameLoop;
     /** Os sons do jogo. */
     readonly sound: Sound;
+    /** O progresso do jogo, gravado sozinho depois de cada quadro em que mudou. */
+    readonly save: Save;
     /** O pedaço do mundo que aparece na tela. */
     readonly camera: Camera;
     private listeners;
     constructor(options: GameOptions);
     /** Começa a rodar. */
     start(): void;
-    /** Para o laço, solta o teclado, cala o som e esquece os inscritos. Chame ao desmontar. */
+    /** Ao desmontar: para o laço, solta o teclado, cala o som, esquece inscritos e grava o save. */
     stop(): void;
     /** Congela o jogo sem parar de desenhar. */
     pause(): void;

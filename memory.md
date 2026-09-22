@@ -3,7 +3,15 @@
 > Lido em toda sessão via [CLAUDE.md](CLAUDE.md). Guarda o que não é derivável do código:
 > decisões com data, progresso, pendências. Manter curto; o que virou código sai daqui.
 
-## Estado atual (2026-09-09)
+## Estado atual (2026-09-22)
+
+> Para continuar no mesmo esquema de trabalho, ler também
+> [.claude/como-trabalhamos.md](.claude/como-trabalhamos.md), com o passo a passo da empresa, as
+> regras de git e o próximo passo. O arquivo é local: está no `.gitignore` e não vai para o
+> GitHub, então um clone novo não o tem.
+
+- **Commits:** Fase 3 (`2cd7af6`), a troca de nome (`40982b1`) e a rodada 1 da Fase 4 (`e7bf424`,
+  enviado em 2026-09-14) estão no GitHub. A rodada 2 (save) está **no working tree, sem commit**.
 
 - **Fases 0 e 1 concluídas.** O harness existe e o núcleo da engine roda: o Pega-moedas foi
   verificado no navegador em `/exemplo`.
@@ -22,7 +30,17 @@
 - **Nome trocado** em 2026-09-13: Stelty virou Stealthy, inclusive no `import` e nas peças.
 - **Agora:** Fase 4, a exportação, em três rodadas. A pendência 8 fechou em 2026-09-13, e não
   resta nenhuma aberta. **Rodada 1 concluída** em 2026-09-13: o jogo roda sozinho, numa casca
-  Electron própria, sem servidor e sem compilador. Faltam o save e o botão Exportar.
+  Electron própria, sem servidor e sem compilador. **Rodada 2 implementada** no mesmo dia: o save
+  sobrevive a fechar e reabrir o jogo. **Ainda sem commit** (2026-09-22): a rodada 2 e todas as
+  correções dela estão no working tree; o commit `e7bf424` da rodada 1 já está no GitHub. Falta o
+  botão Exportar.
+- **Planos do save.** O `PL-4-01`, primeiro plano da empresa, com os achados da segunda revisão
+  da rodada 2, foi executado em 2026-09-14, e a auditoria dele saiu **APROVADO COM ATENÇÕES**. Os
+  achados dela viraram o `PL-4-02`, que está **aberto**: executado pelas equipes Electron, Engine,
+  Blocos e Documentação, faltam o gate do chefe, a auditoria e o fechamento. Os achados que o
+  usuário deixou para depois estão nas pendências de save, em "Pendências conhecidas do editor".
+  A rodada 2 foi feita antes da regra de um plano por alteração (decisão 80) e não tem plano
+  próprio; não se escreve plano retroativo, e o `PL-4-01` e o `PL-4-02` cobrem as correções.
 
 ## Como rodar
 
@@ -65,7 +83,7 @@ Entrevista de harness com o Claude Code, **2026-09-09**:
 | 21 | JSDoc de uma linha em pt-BR nos símbolos de `engine/index.ts`, exceção à decisão 10 |
 | 22 | Formatação: aspas simples, sem ponto-e-vírgula, 2 espaços, seguindo o protótipo |
 | 23 | Agent revisor herda o modelo da sessão, sem `model` fixo no frontmatter |
-| 24 | Exportação: electron-builder, instalador por usuário sem administrador, jogo autossuficiente com runtime junto, save ao lado do executável |
+| 24 | Exportação: electron-builder, instalador por usuário sem administrador, jogo autossuficiente com runtime junto, save ao lado do executável (revista na 77) |
 
 Fechamento das pendências 1 a 8, também em **2026-09-09**, com o código do protótipo lido antes
 de decidir. O desenho resultante está em [spec.md §3.2 e §3.3](spec.md):
@@ -132,6 +150,34 @@ Decisões que abrem a Fase 2, **2026-09-09**:
 | 71 | Exportação para Windows, com instalador por usuário e pasta, e Linux em `.tar.gz`, tudo saindo do Windows |
 | 72 | Save de chave e valor pela cena, `this.scene.save`. Dentro do editor dura só a partida |
 
+Decisões da rodada 2 da Fase 4, o save, **2026-09-13/14**:
+
+| # | Decisão |
+|---|---|
+| 73 | O save guarda número, texto e verdadeiro/falso, e `get` devolve o padrão também quando o tipo guardado é outro: `get('recorde', 0)` nunca devolve texto |
+| 74 | A engine não grava disco: recebe um `SaveStorage` pelas opções do jogo. Guardar só marca a mudança, e o jogo grava no máximo uma vez por quadro |
+| 75 | A casca do jogo ganha um preload próprio com só ler e gravar o save. O processo principal escolhe onde ele mora, confere o remetente, aceita só JSON de objeto de até 1 MB e junta gravações de meio segundo |
+| 76 | Save estragado não derruba o jogo: vira `save.corrompido.json` e o jogo começa do zero. Com a pasta do executável travada, vale o save de lá até o primeiro save na pasta do usuário |
+| 77 | Jogo instalado grava o save na pasta do usuário, e jogo em pasta grava ao lado do executável. O desinstalador do instalador, que também roda ao atualizar, apaga a pasta de instalação. A casca reconhece o instalado pelo `Uninstall *.exe` ao lado do executável |
+| 78 | A casca do jogo não tem menu: o Ctrl+R do menu padrão recarregava o jogo no meio da partida. Ler o save grava antes o que estiver pendente, e devolve o pendente quando essa gravação falha |
+
+Sem o menu, o F12 das ferramentas de desenvolvedor voltou só para o jogo rodando fora do pacote,
+no `PL-4-01`; no jogo empacotado ele não abre nada.
+
+Organização do trabalho, **2026-09-14**:
+
+| # | Decisão |
+|---|---|
+| 79 | O trabalho é organizado como empresa (2026-09-14): usuário autoriza, chefe (sessão principal) distribui, equipes de Planejamento, Engine, Front, Blocos, Electron e Documentação têm gerente, revisor base e 5 especialistas cada, e a Auditoria é um departamento independente com chefe, revisor base e 5 auditores. A cadeia é sempre inteira, com 2 voltas antes de o impasse ir ao usuário. Detalhe no CLAUDE.md §7 |
+| 80 | Todo pedido vira um plano em `planos/`, no formato de `planos/MODELO.md`, escrito e endurecido pela equipe de Planejamento antes de ir ao usuário. O formato parte da estruturação de planos do LegisFacil (passos com dependência, tamanho, pronto quando e prova; código conferido; decisões travadas, condicionadas e pendentes; endurecimento por gravidade), adaptado à Stealthy |
+| 81 | Um agente não chama outro no Claude Code, então gerente distribui e equipe executa por workflow (`.claude/workflows/`), um por área, dentro do limite de 15 agentes. A auditoria recebe só o caminho do diff: nenhuma instrução do usuário ou do chefe entra nela |
+
+Decisão do usuário no `PL-4-02`, sobre o save que não deu para ler, **2026-09-14**:
+
+| # | Decisão |
+|---|---|
+| 82 | Save que não deu para ler é diferente de save estragado. Quando o tamanho ou a leitura do `save.json` falham, por exemplo porque outro programa segura o arquivo, a casca loga em pt-BR o caminho e o código do erro, o jogo começa do zero e o arquivo fica onde está, sem ser renomeado. Se a falha foi no `save.json` da pasta de gravação, o writer fica marcado como "não lido"; a falha no save ao lado do executável, quando se grava na pasta do usuário, só loga, porque ninguém grava por cima dele. Na primeira gravação com a marca, o original é copiado, sem cobrir nada, para o próximo nome livre de `save.corrompido*.json`, e só depois o save novo é gravado. Se o arquivo sumiu antes da cópia, a marca sai e a gravação segue; se a cópia falha por outro motivo, nada é gravado, o pedido e a marca ficam, sai um log e a gravação conta como falha. A marca sai antes de gravar, então fica no máximo uma cópia mesmo que a gravação falhe várias vezes, e nenhuma leitura tira a marca, nem uma que dê certo depois. A cópia pode ser de um save que estava bom e só estava preso: o nome diz "corrompido", mas o progresso pode estar inteiro nela. Junto, a leitura passou a tirar o BOM do começo do arquivo, que o Bloco de Notas grava e o JSON não aceita; antes, esse save ia para `save.corrompido.json` |
+
 ## Notas técnicas a não esquecer
 
 - **ESLint 9, não 10.** O `npm install` marca a 9 como deprecated, mas a 10 quebra o
@@ -145,9 +191,10 @@ Decisões que abrem a Fase 2, **2026-09-09**:
 - **`next-env.d.ts` é gerado.** Está no `.gitignore` e só aparece depois do primeiro `npm run
   dev` ou `npm run build`. Antes disso, `tsc` acusa erro no import de CSS em `app/layout.tsx`. O
   hook de typecheck detecta a ausência e avisa em vez de acusar erro falso.
-- **Save do jogo exportado (Fase 4).** Salvar ao lado do executável falha quando a pasta é
-  somente leitura, como num pendrive protegido. O caminho de reserva para a pasta do usuário é
-  obrigatório.
+- **Save do jogo exportado (Fase 4).** Só o jogo em pasta salva ao lado do executável; o jogo
+  instalado grava na pasta do usuário, porque o desinstalador apaga a pasta de instalação
+  (decisão 77). Salvar ao lado do executável falha quando a pasta é somente leitura, como num
+  pendrive protegido. O caminho de reserva para a pasta do usuário é obrigatório.
 - **Tamanho do jogo exportado.** Entre 150 MB e 250 MB, porque cada jogo carrega o runtime do
   Electron. Aceito na decisão 24; inviabiliza mandar jogo por e-mail.
 
@@ -246,9 +293,34 @@ Decisões que abrem a Fase 2, **2026-09-09**:
   incompleta. A marca `.stealthy-exportacao` é gravada antes da cópia, e é ela que deixa a
   próxima montagem apagar a pasta; se nem a marca chegou, a mensagem diz qual pasta apagar.
 - **O jogo exportado não tem tela cheia nem captura do mouse**, porque a casca nega toda
-  permissão. Liberar essas duas é decisão a tomar quando um jogo precisar.
+  permissão. O F11 também não funciona: sumiu junto com o menu (decisão 78). Liberar essas duas
+  é decisão a tomar quando um jogo precisar.
 - **O `out/` do Next leva o editor inteiro**, com Monaco, Blockly e `/exemplo`, e a casca serve
   tudo. A rodada 3 filtra o jogo para levar só a tela `/jogo`.
+- **O save pode perder o último meio segundo** se o processo do jogo morrer sem fechar a
+  janela, como numa queda de energia. Fechar normalmente grava tudo, e desligar o Windows com o
+  jogo aberto passa pelo `session-end`, que também grava; no Linux o desligamento não é ouvido.
+- **Reconhecer o jogo instalado pelo desinstalador depende do nome que o electron-builder dá a
+  ele**, `Uninstall <nome>.exe`. Conferir na rodada 3, com o instalador de verdade.
+- **Dois jogos instalados podem dividir o mesmo save.** A pasta do usuário vem do `userData` do
+  Electron, que depende do nome do app, e hoje nenhum jogo exportado tem nome próprio. Na rodada
+  3, cada jogo sai com nome e `appId` únicos, tirados do projeto.
+- **A pasta travada não foi testada com pendrive de verdade.** O teste simula com uma pasta que
+  não pode ser criada; a conferência real fica para o entregável da fase.
+- **Se nem a pasta do usuário puder ser criada, o save fica só na memória** até o jogo fechar. O
+  jogo abre e roda normalmente, e sai uma única mensagem em pt-BR no console, com a pasta; quem
+  joga não vê aviso na janela (PL-4-01).
+- **Menores 5, 6, 7, 8, 9 e 15 da auditoria do `PL-4-01` ficaram para depois**, por decisão do
+  usuário em 2026-09-14, sem mexer em código (`PL-4-02`, T-4). São eles:
+  - 5: o `isGameWindow` que `registerSaveChannels` recebe confere a janela (`event.sender`),
+    mas não o quadro que mandou a mensagem, o `senderFrame` do Electron;
+  - 6: um `read` logo depois de um `write` força a gravação, porque `readLatestSave` chama
+    `writer.flush()` antes de ler;
+  - 7: `writeFileSync` segue link simbólico no modo de desenvolvimento;
+  - 8: a pasta de reserva `temp/stealthy-jogo` do modo repositório nunca é criada;
+  - 9: um `save:write` que chega depois do `before-quit` se perde;
+  - 15: os handlers de `registerSaveChannels` não têm teste, e a ligação entre `save:read` e
+    `readLatestSave`, em `electron/game-main.cjs`, segue sem prova automática.
 - **A primeira exportação precisa de internet**: o electron-builder baixa o Electron de cada
   sistema e o NSIS, e guarda para as próximas.
 - **Trocar de aba descarta o desfazer dos blocos**, como o do editor de código: a área do Blockly
@@ -367,3 +439,58 @@ Nenhuma trava a Fase 1.
   fechadas e cada uma tem teste que falha se a correção voltar. A regra de nome de arquivo, que
   estava duplicada e discordante entre o leitor e a cerca, virou um módulo só. 127 testes verdes,
   nenhum pulado.
+
+- **2026-09-12** — Fase 3, segunda metade: a aba Blocos. Blockly 13.3 por cópia local, peças como
+  JSON puro, montagem inteira no `.blocos.json`, e a mão única decidida ao abrir a aba. O exemplo
+  ficou misturado: herói em TypeScript, moeda em blocos. Abrir a aba marcava "não salvo" à toa,
+  achado no navegador e corrigido. A revisão aprovou com 5 importantes (arquivo de blocos malformado
+  derrubando o editor, aviso falso de peças incompletas, peça desativada gerando código, erro do
+  Blockly em inglês, doc de import em círculo prometendo demais), todos corrigidos com prova por
+  reversão. Commit `2cd7af6`, no GitHub. 309 testes.
+
+- **2026-09-13** — Stelty virou **Stealthy** em tudo: import, peças, ponte, protocolo, pacote,
+  textos e harness (48 arquivos). Commit `40982b1`, no GitHub.
+
+- **2026-09-13** — Fase 4, rodada 1: o jogo roda sozinho. electron-builder instalado e testado à mão
+  (instalador e pasta do Windows, `.tar.gz` do Linux saem do Windows, mas o executável do Linux
+  perde o bit de execução). Next em export estático, registro de módulos rodando JavaScript já
+  compilado, tela `/jogo`, casca Electron própria com protocolo `stealthy-game://`. A revisão
+  **bloqueou**: a montagem dos dados podia apagar a pasta do projeto ou qualquer pasta escolhida.
+  Corrigido com cerca por caminho real e marca `.stealthy-exportacao`, mais trava de navegação,
+  permissões negadas, recusa de atalhos e argumentos lidos direito; tudo provado por reversão.
+  Commit `e7bf424`, enviado ao GitHub em 2026-09-14. 342 testes.
+
+- **2026-09-13/14** — Fase 4, rodada 2: o save. `Save` na engine (API pública nova), `game-save.cjs`
+  e preload próprio na casca, peças de save nos blocos, doc `07-save.md`. Provado na casca: o save
+  passa de 1 para 2 aberturas. A primeira revisão apontou Ctrl+R desfazendo o save, falha de disco
+  derrubando o jogo e o save do jogo instalado sumindo ao desinstalar; o usuário decidiu que jogo
+  instalado grava na pasta do usuário, e tudo foi corrigido. A segunda revisão aprovou com 3
+  importantes e 4 menores, que viraram o pedido do `PL-4-01`. **Sem commit.** 385 testes.
+
+- **2026-09-14** — Diagnóstico do Claude Code (`/doctor`): plugins de Delphi/Firebird desligados no
+  escopo de usuário (cada projeto liga os seus), trechos deriváveis tirados do `CLAUDE.md`, Claude
+  Code atualizado para 2.1.270.
+
+- **2026-09-14** — O trabalho passou a ser organizado **como empresa** (decisões 79 a 81): equipe de
+  Planejamento com planos em `planos/` no formato de `planos/MODELO.md` (inspirado nos planos do
+  LegisFacil, adaptado), 5 equipes de área, Auditoria independente, 48 agentes e 3 workflows
+  (`planejamento`, `equipe`, `auditoria`). A estreia não rodou: a sessão que criou os agentes não os
+  enxerga, e o workflow falhou cinco vezes com "agent type not found" antes de qualquer agente
+  trabalhar. O pedido do `PL-4-01` ficou gravado para uma sessão nova, e o jeito de trabalhar foi
+  registrado em `.claude/como-trabalhamos.md`.
+
+- **2026-09-14** — Primeira volta completa da empresa. O `PL-4-01`, com os achados da segunda
+  revisão do save, foi planejado, aprovado e executado, e a auditoria independente saiu
+  **APROVADO COM ATENÇÕES**: 0 bloqueios, 5 importantes e 21 menores. Ela avisou que a rodada 2
+  não tem plano próprio. Os achados viraram o `PL-4-02`, que o planejamento só fechou na segunda
+  tentativa, consolidado pelo chefe depois do limite de 2 voltas. O usuário escolheu os menores
+  que entram, deixou 5, 6, 7, 8, 9 e 15 como pendência, dispensou plano retroativo da rodada 2,
+  decidiu a leitura que falha (decisão 82) e aprovou o plano. No mesmo dia rodaram a Electron
+  (a leitura que falha, a marca de não lido e o BOM em `game-save.cjs`), a Engine (a ordem de
+  `stop` e `afterFrame` no `Game`) e a Blocos (testes de chave vazia), estas duas aprovadas. Os
+  testes da Electron foram interrompidos no meio, quando o usuário pausou a execução.
+- **2026-09-22** — `PL-4-02` retomado. Os testes do save no disco foram conferidos e aprovados;
+  a única mudança foi trocar o BOM literal, invisível no código do teste do BOM, pelo escape
+  `\uFEFF`, para o teste não ficar verde à toa se alguém o apagar. Depois a Documentação
+  atualizou este arquivo, o `plan.md`, o guia do save e a `spec.md` §7. Faltam o gate do chefe, a
+  auditoria e o fechamento do plano. **Sem commit.**

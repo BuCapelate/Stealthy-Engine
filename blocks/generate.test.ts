@@ -315,4 +315,43 @@ describe('nome que não vira código', () => {
 
     expect(text).toContain('"moeda rara" não serve como nome de script')
   })
+
+  test('save sem nome lido para guardar numa variável é recusado', () => {
+    const text = message(() =>
+      generate(
+        script(
+          [
+            {
+              kind: 'update',
+              body: [{ kind: 'setVariable', name: 'recorde', to: { kind: 'saveGet', key: '  ', fallback: 0 } }],
+            },
+          ],
+          [{ name: 'recorde', value: 0 }],
+        ),
+      ),
+    )
+
+    expect(text).toBe('Coisa: um bloco de save está sem nome.')
+  })
+
+  test('save sem nome dentro de uma multiplicação no mover é recusado', () => {
+    const text = message(() =>
+      generate(
+        script([
+          {
+            kind: 'update',
+            body: [
+              {
+                kind: 'move',
+                x: times(axis('left', 'right'), { kind: 'saveGet', key: '', fallback: 80 }),
+                y: number(0),
+              },
+            ],
+          },
+        ]),
+      ),
+    )
+
+    expect(text).toBe('Coisa: um bloco de save está sem nome.')
+  })
 })

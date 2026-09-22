@@ -2,11 +2,13 @@ import { Camera } from './Camera'
 import { GameLoop } from './GameLoop'
 import { Input } from './Input'
 import { Renderer } from './Renderer'
+import { Save } from './Save'
 import { Scene } from './Scene'
 import { Sound } from './Sound'
 import { DEFAULT_HEIGHT, DEFAULT_WIDTH } from './settings'
 
 import type { KeyMap } from './Input'
+import type { SaveStorage } from './Save'
 
 /** Opções para montar um jogo. */
 export interface GameOptions {
@@ -15,6 +17,8 @@ export interface GameOptions {
   height?: number
   keys?: KeyMap
   background?: string
+  /** Onde o save é guardado. Sem isto, ele vive só enquanto o jogo roda. */
+  save?: SaveStorage
 }
 
 /**
@@ -37,6 +41,9 @@ export class Game {
   /** Os sons do jogo. */
   readonly sound: Sound
 
+  /** O progresso do jogo, gravado sozinho depois de cada quadro em que mudou. */
+  readonly save: Save
+
   /** O pedaço do mundo que aparece na tela. */
   readonly camera: Camera
 
@@ -51,7 +58,8 @@ export class Game {
 
     this.input = new Input(options.keys ?? {})
     this.sound = new Sound()
-    this.scene = new Scene(this.input, this.sound)
+    this.save = new Save(options.save)
+    this.scene = new Scene(this.input, this.sound, this.save)
     this.camera = new Camera(width, height)
     this.renderer = new Renderer(context, {
       width,
@@ -67,7 +75,10 @@ export class Game {
         this.camera.update(this.scene.tileMap?.worldBounds ?? null)
       },
       draw: () => this.renderer.draw(this.scene, this.camera),
-      afterFrame: () => this.notify(),
+      afterFrame: () => {
+        this.notify()
+        this.save.flush()
+      },
     })
   }
 
@@ -76,12 +87,13 @@ export class Game {
     this.loop.start()
   }
 
-  /** Para o laço, solta o teclado, cala o som e esquece os inscritos. Chame ao desmontar. */
+  /** Ao desmontar: para o laço, solta o teclado, cala o som, esquece inscritos e grava o save. */
   stop(): void {
     this.loop.stop()
     this.input.dispose()
     this.sound.stopAll()
     this.listeners.clear()
+    this.save.flush()
   }
 
   /** Congela o jogo sem parar de desenhar. */

@@ -12,6 +12,15 @@ interface StealthyBridge {
   }
 }
 
+/** O que o `game-preload.cjs` pendura em `window`. Só existe na casca do jogo exportado. */
+interface StealthyGameBridge {
+  save: {
+    read(): string
+    write(text: string): void
+  }
+}
+
 interface Window {
   stealthy?: StealthyBridge
+  stealthyGame?: StealthyGameBridge
 }

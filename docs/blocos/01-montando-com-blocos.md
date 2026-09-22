@@ -41,6 +41,8 @@ moeda é montada em blocos.
 | somar … em … | Soma ao valor de uma variável. Um número negativo tira. |
 | valor de … | O número que a variável guarda agora. |
 | tocar som … | Toca um som de `assets/`, pelo nome do arquivo sem a extensão. |
+| guardar no save … o valor … | Guarda um número que continua lá quando o jogo for aberto de novo. |
+| valor do save …, se não houver … | O número guardado no save. Enquanto não houver nada, vale o outro. |
 
 ## Quando algo falta
 

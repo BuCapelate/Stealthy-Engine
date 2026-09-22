@@ -159,15 +159,24 @@ save de chave e valor pela cena.
 **Entregável, verificado:** o projeto de exemplo abre na casca do jogo, sem servidor e sem
 editor, e desenha herói, moedas e mapa. A página não referencia o pedaço do compilador.
 
-### Rodada 2 — Save
+### Rodada 2 — Save ✅ (2026-09-14)
 
-- `Save` na engine, com `this.scene.save.get` e `.set`, e os blocos de save.
-- `save.json` ao lado do executável, com reserva na pasta do usuário quando for somente leitura.
+- [x] `Save` na engine, puro e testado: `get`, `set`, `has`, `remove`, `clear`; gravado pelo
+      jogo no máximo uma vez por quadro, por um `SaveStorage` recebido de fora
+- [x] `electron/game-save.cjs`: no jogo em pasta, `save.json` ao lado do executável, com
+      reserva na pasta do usuário; no jogo instalado, na pasta do usuário; gravação por
+      temporário, save estragado posto de lado
+- [x] `game-preload.cjs` com só ler e gravar o save; a casca confere quem pede e o que chega
+- [x] Peças "guardar no save" e "valor do save", com teste passando pelo compilador
+- [x] `docs/usando/07-save.md`
+
+**Entregável, verificado na casca:** um projeto que conta as aberturas grava `{"aberturas":1}`
+na primeira vez e `{"aberturas":2}` na segunda, com a janela fechada entre as duas.
 
 ### Rodada 3 — Botão Exportar
 
 - Botão no editor e canal `project:export`; instalador e pasta do Windows, `.tar.gz` do Linux.
 - Nome e ícone do jogo no `projeto.json`; o jogo leva só a tela `/jogo`, sem o editor.
 
-**Entregável da fase:** instalar o jogo mínimo, copiar a pasta instalada para um pendrive, rodar
-em outro PC sem a engine e confirmar que o save acompanhou.
+**Entregável da fase:** exportar o jogo mínimo em pasta, copiar essa pasta para um pendrive,
+rodar em outro PC sem a engine e confirmar que o save acompanhou.

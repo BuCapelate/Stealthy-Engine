@@ -224,6 +224,74 @@ describe('o que o Blockly salva vira modelo', () => {
     expect(() => fromWorkspace(saved, 'Coisa')).toThrow('"mover" está com um buraco vazio')
   })
 
+  test('as peças de save viram o save da cena, no código que se escreveria à mão', () => {
+    const saved = build((workspace) => {
+      const counter = workspace.newBlock('stealthy_variable')
+      counter.setFieldValue('moedas', 'NAME')
+      counter.setFieldValue(0, 'VALUE')
+
+      const collide = workspace.newBlock('stealthy_collide')
+      const change = workspace.newBlock('stealthy_change')
+      change.setFieldValue('moedas', 'NAME')
+      const one = workspace.newBlock('math_number')
+      one.setFieldValue(1, 'NUM')
+      plug(change, 'BY', one)
+
+      const store = workspace.newBlock('stealthy_save_set')
+      store.setFieldValue('recorde', 'KEY')
+      const current = workspace.newBlock('stealthy_get')
+      current.setFieldValue('moedas', 'NAME')
+      plug(store, 'VALUE', current)
+
+      change.nextConnection?.connect(store.previousConnection!)
+      stack(collide, change)
+
+      const update = workspace.newBlock('stealthy_update')
+      const restore = workspace.newBlock('stealthy_set')
+      restore.setFieldValue('moedas', 'NAME')
+      const stored = workspace.newBlock('stealthy_save_get')
+      stored.setFieldValue('recorde', 'KEY')
+      stored.setFieldValue(-1, 'FALLBACK')
+      plug(restore, 'VALUE', stored)
+      stack(update, restore)
+    })
+
+    expect(generate(fromWorkspace(saved, 'Moeda'))).toBe(
+      [
+        `import { Entity } from 'stealthy'`,
+        ``,
+        `export default class Moeda extends Entity {`,
+        `  moedas = 0`,
+        ``,
+        `  update(): void {`,
+        `    this.moedas = this.scene.save.get('recorde', -1)`,
+        `  }`,
+        ``,
+        `  onCollide(): void {`,
+        `    this.moedas += 1`,
+        `    this.scene.save.set('recorde', this.moedas)`,
+        `  }`,
+        `}`,
+        ``,
+      ].join('\n'),
+    )
+  })
+
+  test('peça de save sem nome vira frase, e não uma chave vazia no código', () => {
+    const saved = build((workspace) => {
+      const update = workspace.newBlock('stealthy_update')
+      const store = workspace.newBlock('stealthy_save_set')
+      store.setFieldValue('   ', 'KEY')
+      const zero = workspace.newBlock('math_number')
+      plug(store, 'VALUE', zero)
+      stack(update, store)
+    })
+
+    expect(() => generate(fromWorkspace(saved, 'Coisa'))).toThrow(
+      'Coisa: um bloco de save está sem nome.',
+    )
+  })
+
   test('área de trabalho vazia vira um script vazio, e não um erro', () => {
     expect(fromWorkspace({}, 'Coisa')).toEqual({ name: 'Coisa', variables: [], handlers: [] })
   })

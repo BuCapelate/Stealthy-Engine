@@ -10,6 +10,7 @@ import { entityClassFrom } from '@/app/project/scripts'
 import { readGameManifest, readProjectFile, readSceneFile } from '@/app/project/validate'
 
 import type { GameManifest, ProjectFile, SceneFile } from '@/app/project/format'
+import type { SaveStorage } from '@/engine'
 
 /**
  * O jogo exportado: a mesma montagem do Jogar do editor, a partir de uma pasta de dados
@@ -67,6 +68,20 @@ const SAME_SITE_PATH = /^\/(?![/\\])/
 function dataUrlFromAddress(): string {
   const asked = new URLSearchParams(window.location.search).get('dados')
   return asked !== null && SAME_SITE_PATH.test(asked) ? asked.replace(/\/+$/, '') : DEFAULT_DATA
+}
+
+/**
+ * O save no disco, pela casca do jogo. No navegador não há casca, e o jogo roda com o
+ * save só na memória, como no Jogar do editor.
+ */
+function saveStorage(): SaveStorage | undefined {
+  const bridge = window.stealthyGame?.save
+  if (bridge === undefined) return undefined
+
+  return {
+    read: () => JSON.parse(bridge.read()) as unknown,
+    write: (values) => bridge.write(JSON.stringify(values)),
+  }
 }
 
 export default function JogoPage() {
@@ -136,6 +151,7 @@ function Running({ loaded }: { loaded: LoadedGame }) {
         assetUrl,
         entityClass: entityClassFrom(registry),
         sounds: soundsFrom(manifest.assets, assetUrl),
+        save: saveStorage(),
       })
     },
     [project, scene, manifest, dataUrl],

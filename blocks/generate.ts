@@ -124,6 +124,36 @@ function variablesOf(statement: Statement): string[] {
       return [statement.name, ...readsOf(statement.to)]
     case 'changeVariable':
       return [statement.name, ...readsOf(statement.by)]
+    case 'saveSet':
+      return readsOf(statement.value)
+    default:
+      return []
+  }
+}
+
+/** Os nomes de save que um valor lê. */
+function saveKeysOfValue(value: Value): string[] {
+  switch (value.kind) {
+    case 'saveGet':
+      return [value.key]
+    case 'multiply':
+      return [...saveKeysOfValue(value.left), ...saveKeysOfValue(value.right)]
+    default:
+      return []
+  }
+}
+
+/** Os nomes de save que uma ação lê ou escreve. */
+function saveKeysOf(statement: Statement): string[] {
+  switch (statement.kind) {
+    case 'move':
+      return [...saveKeysOfValue(statement.x), ...saveKeysOfValue(statement.y)]
+    case 'setVariable':
+      return saveKeysOfValue(statement.to)
+    case 'changeVariable':
+      return saveKeysOfValue(statement.by)
+    case 'saveSet':
+      return [statement.key, ...saveKeysOfValue(statement.value)]
     default:
       return []
   }
@@ -152,6 +182,11 @@ function validate(script: BlockScript): void {
   for (const handler of script.handlers) {
     for (const used of handler.body.flatMap(variablesOf)) {
       if (!declared.has(used)) fail(`a variável "${used}" é usada, mas não foi criada`)
+    }
+
+    // O save recusa chave vazia na hora de jogar; aqui a frase chega antes, na montagem.
+    if (handler.body.flatMap(saveKeysOf).some((key) => key.trim() === '')) {
+      fail('um bloco de save está sem nome')
     }
 
     if (handler.kind === 'collide' && handler.target !== null) {
@@ -194,6 +229,8 @@ function valueToCode(value: Value): string {
       return `this.input.axis(${quote(value.negative)}, ${quote(value.positive)})`
     case 'multiply':
       return `${valueToCode(value.left)} * ${valueToCode(value.right)}`
+    case 'saveGet':
+      return `this.scene.save.get(${quote(value.key)}, ${value.fallback})`
   }
 }
 
@@ -227,6 +264,8 @@ function statementToCode(statement: Statement, column: number): string[] {
       return [`this.${statement.name} += ${valueToCode(statement.by)}`]
     case 'playSound':
       return [`this.scene.sound.play(${quote(statement.name)})`]
+    case 'saveSet':
+      return [`this.scene.save.set(${quote(statement.key)}, ${valueToCode(statement.value)})`]
   }
 }
 

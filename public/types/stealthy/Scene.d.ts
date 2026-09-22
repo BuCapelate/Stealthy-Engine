@@ -1,3 +1,4 @@
+import { Save } from './Save';
 import { Sound } from './Sound';
 import { TileMap } from './TileMap';
 import type { Entity, EntityClass, EntityScene } from './Entity';
@@ -13,13 +14,15 @@ export declare class Scene implements EntityScene {
     input: InputState;
     /** Os sons do jogo, o mesmo objeto que `game.sound`. Numa cena solta, cale com `stopAll`. */
     readonly sound: Sound;
+    /** O progresso do jogo, o mesmo objeto que `game.save`. Numa cena solta, vive só na memória. */
+    readonly save: Save;
     /** Tamanho do tile, herdado do primeiro TileMap adicionado. */
     tileSize: number;
     private map;
     private stepping;
     private silent;
     private dying;
-    constructor(input?: InputState, sound?: Sound);
+    constructor(input?: InputState, sound?: Sound, save?: Save);
     /** O mapa de tiles da cena, se houver um. */
     get tileMap(): TileMap | null;
     /** Coloca uma entidade na cena e devolve a própria, para encadear. */

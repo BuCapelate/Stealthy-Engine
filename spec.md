@@ -361,13 +361,17 @@ Blocos não ganham execução própria.
 
 - **Ferramenta:** electron-builder.
 - **Formato:** instalador por usuário, gravando na pasta do próprio usuário. Não exige
-  administrador. A pasta instalada pode ser copiada, inclusive para um pendrive, e roda em outro
-  PC.
+  administrador. O jogo também sai em pasta, que pode ser copiada, inclusive para um pendrive, e
+  roda em outro PC levando o progresso junto. Copiar a pasta instalada leva o jogo, mas não o
+  progresso, que fica na pasta do usuário.
 - **Autossuficiência:** cada jogo exportado carrega o runtime junto. Quem recebe não instala
   mais nada, ao custo de 150 MB a 250 MB por jogo.
-- **Save:** ao lado do executável, para o progresso acompanhar a pasta copiada. Se a pasta for
-  somente leitura, como num pendrive protegido contra gravação, cai para a pasta do usuário no
-  sistema. Esse caminho de reserva é obrigatório, não opcional.
+- **Save:** o jogo em pasta grava ao lado do executável, para o progresso acompanhar a pasta
+  copiada; o jogo instalado grava na pasta do usuário no sistema (revisto em 2026-09-14, ver o
+  Save abaixo). Se ao lado do executável não der para gravar, como num pendrive protegido contra
+  gravação, cai para a pasta do usuário. Esse caminho de reserva é obrigatório, não opcional. Se
+  nem a pasta do usuário aceitar gravar, o jogo segue, mas o save fica só na memória até o jogo
+  fechar.
 
 **Como o jogo exportado roda (Decidido em 2026-09-13).**
 - **Export estático do Next**, com `output: 'export'`. O projeto não tem rota de API nem nada
@@ -383,14 +387,26 @@ Blocos não ganham execução própria.
   de projeto e com toda permissão de dispositivo negada. Do disco, o jogo lê só, e só para
   leitura, as páginas e os dados que vieram junto. A rede continua ao alcance, como numa página:
   limitar isso com uma política de segurança de conteúdo é decisão ainda não tomada. Negar toda
-  permissão inclui tela cheia e captura do mouse: se um jogo precisar delas, liberar essas duas é
-  decisão a tomar junto.
+  permissão inclui tela cheia e captura do mouse, e sem menu some também o F11: se um jogo
+  precisar delas, liberar essas duas é decisão a tomar junto.
 - **Quem exporta:** um botão no editor, rodando do repositório. Um editor instalável, que leve o
   electron-builder dentro, fica para depois da Fase 4.
 - **Sistemas:** Windows, com instalador por usuário e pasta, e Linux em `.tar.gz`. Os dois saem
   do Windows; o AppImage exigiria Linux ou Docker, e o save nunca ficaria ao lado dele.
-- **Save:** chave e valor pela cena, `this.scene.save.get` e `.set`. Dentro do editor dura só a
-  partida.
+- **Save:** chave e valor pela cena, `this.scene.save.get` e `.set`, com número, texto ou
+  verdadeiro/falso. `get` devolve o padrão também quando o valor guardado é de outro tipo.
+  Guardar só marca a mudança; o jogo grava no máximo uma vez por quadro, e a casca junta as
+  gravações de meio segundo numa só, grava por temporário e troca, e grava o que faltar ao
+  fechar. Quem grava entra pelas opções do jogo (`SaveStorage`): a engine não conhece disco.
+  Na casca, o jogo em pasta grava o `save.json` ao lado do executável; o jogo instalado grava
+  na pasta do usuário, porque desinstalar e atualizar apagam a pasta de instalação (decidido em
+  2026-09-14). A casca reconhece o instalado pelo desinstalador que o instalador deixa ao lado do
+  executável. Pasta onde não dá para gravar também cai para a do usuário. Save estragado é
+  posto de lado sem cobrir um anterior, e o jogo começa do zero. Save que não deu para ler, preso
+  por outro programa, fica onde está, e o jogo também começa do zero; antes da primeira gravação
+  por cima, o original é copiado com o nome de save estragado, mesmo que estivesse bom, e se a
+  cópia falhar o jogo não grava por cima e tenta de novo na gravação seguinte. O BOM no começo do
+  arquivo é aceito na leitura. Dentro do editor o save dura só a partida. Nos blocos, só números.
 
 ## 8. Índice de pendências
 
