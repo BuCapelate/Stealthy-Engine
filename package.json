@@ -24,7 +24,8 @@
     "blockly": "node tools/copy-blockly.mjs",
     "vendor": "npm run monaco && npm run blockly",
     "jogo:dados": "node tools/build-game.mjs",
-    "jogo:local": "node tools/play-local.mjs"
+    "jogo:local": "node tools/play-local.mjs",
+    "empresa:check": "node tools/check-empresa.mjs"
   },
   "dependencies": {
     "blockly": "13.3.0",
