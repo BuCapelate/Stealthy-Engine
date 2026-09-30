@@ -1,3 +1,4 @@
+import { GAME_ID, MAX_ID } from '@/electron/game-app-id.cjs'
 import { describe, expect, test } from 'vitest'
 
 import { FORMAT_VERSION } from './format'
@@ -88,6 +89,57 @@ describe('projeto.json', () => {
   test('aponta a ação exata quando uma tecla não é texto', () => {
     const broken = { ...manifest(), keys: { left: ['KeyA'], right: [42] } }
     expect(errorFrom(() => readProjectFile(broken))).toContain('projeto.keys.right[0]')
+  })
+
+  test('aceita a identidade do jogo exportado', () => {
+    const read = readProjectFile({ ...manifest(), id: 'meu-jogo-1a2b3c4d' })
+    expect(read.id).toBe('meu-jogo-1a2b3c4d')
+  })
+
+  test('projeto sem identidade abre, e nenhuma é inventada', () => {
+    expect(readProjectFile(manifest()).id).toBeUndefined()
+  })
+
+  test('recusa identidade malformada, e diz a forma esperada', () => {
+    for (const id of ['meu-jogo', 'meu-jogo-1A2B3C4D', 'meu-jogo-1a2b3c', 'Meu-Jogo-1a2b3c4d']) {
+      const message = errorFrom(() => readProjectFile({ ...manifest(), id }))
+      expect(message).toContain('projeto.id')
+      expect(message).toContain('nome-1a2b3c4d')
+    }
+  })
+
+  test('recusa identidade que tem a forma certa mas passa do teto', () => {
+    const suffix = '-1a2b3c4d'
+    const id = 'a'.repeat(MAX_ID + 1 - suffix.length) + suffix
+
+    expect(id).toHaveLength(MAX_ID + 1)
+    expect(GAME_ID.test(id)).toBe(true)
+
+    const message = errorFrom(() => readProjectFile({ ...manifest(), id }))
+    expect(message).toContain('projeto.id')
+    expect(message).toContain('nome-1a2b3c4d')
+  })
+
+  test('aceita identidade com exatamente o teto de caracteres', () => {
+    const suffix = '-1a2b3c4d'
+    const id = 'a'.repeat(MAX_ID - suffix.length) + suffix
+
+    expect(id).toHaveLength(MAX_ID)
+    expect(readProjectFile({ ...manifest(), id }).id).toBe(id)
+  })
+
+  test('a identidade sobrevive a ler, gravar e reler', () => {
+    const original = { ...manifest(), id: 'meu-jogo-1a2b3c4d' }
+    const written = JSON.stringify(readProjectFile(original))
+
+    expect(readProjectFile(JSON.parse(written)).id).toBe(original.id)
+  })
+
+  test('projeto sem identidade continua sem ela depois de gravar e reler', () => {
+    const written = JSON.stringify(readProjectFile(manifest()))
+
+    expect(written).not.toContain('"id"')
+    expect(readProjectFile(JSON.parse(written)).id).toBeUndefined()
   })
 
   test('campo que falta dá mensagem diferente de campo errado', () => {

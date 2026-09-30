@@ -12,6 +12,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { buildGameData } from './build-game.mjs'
+import { gameIdentity } from './game-identity.mjs'
 
 /**
  * A montagem dos dados do jogo exportado. O ponto sensível é que a saída é apagada antes
@@ -82,6 +83,216 @@ describe('montar', () => {
     const { problems } = buildGameData(project, output)
     expect(problems[0]).toMatch(/^scripts\/Heroi\.ts, linha 1: /)
     expect(existsSync(output)).toBe(false)
+  })
+})
+
+/**
+ * A identidade sai do nome do projeto e viaja no `jogo.json`, porque a casca a lê na
+ * abertura: é por ela que dois jogos não dividem trava de instância nem pasta de save.
+ */
+describe('a identidade do jogo', () => {
+  const nameProject = (name: string) => {
+    writeFileSync(path.join(project, 'projeto.json'), JSON.stringify({ name }))
+  }
+
+  const exportedIdentity = (folder: string) => {
+    const output = path.join(workspace, folder)
+    expect(buildGameData(project, output).problems).toEqual([])
+    return JSON.parse(readFileSync(path.join(output, 'jogo.json'), 'utf8')).identity
+  }
+
+  test('sai do nome do projeto, e não do nome da engine', () => {
+    nameProject('Pega Moedas')
+    const identity = exportedIdentity('saida')
+
+    expect(identity.productName).toBe('Pega Moedas')
+    expect(identity.appId).toMatch(/^com\.stealthy\.jogo\.pega-moedas-[0-9a-f]{8}$/)
+    expect(`${identity.productName} ${identity.appId}`).not.toContain('stealthy-engine')
+  })
+
+  test('dois projetos de nomes diferentes não dividem identidade', () => {
+    nameProject('Pega Moedas')
+    const first = exportedIdentity('saida-1')
+    nameProject('Fuga do Porão')
+    const second = exportedIdentity('saida-2')
+
+    expect(second.productName).toBe('Fuga do Porão')
+    expect(second.productName).not.toBe(first.productName)
+    expect(second.appId).not.toBe(first.appId)
+  })
+
+  test('o mesmo nome dá sempre a mesma identidade', () => {
+    nameProject('Pega Moedas')
+    expect(exportedIdentity('saida-1')).toEqual(exportedIdentity('saida-2'))
+  })
+
+  const projectFile = () => path.join(project, 'projeto.json')
+  // Tira o BOM como o build-game faz: um projeto.json salvo pelo Bloco de Notas tem um, e
+  // a exportação o preserva de propósito — mexer na formatação do usuário é o que ela evita.
+  const readProject = () => JSON.parse(readFileSync(projectFile(), 'utf8').replace(/^\uFEFF/, ''))
+
+  test('a primeira exportação grava o id de volta no projeto.json', () => {
+    nameProject('Pega Moedas')
+    expect(readProject().id).toBeUndefined()
+
+    const identity = exportedIdentity('saida')
+
+    expect(readProject().id).toMatch(/^pega-moedas-[0-9a-f]{8}$/)
+    // O appId é o prefixo mais o id: quem lê o projeto sabe qual pasta o jogo usa.
+    expect(identity.appId).toBe(`com.stealthy.jogo.${readProject().id}`)
+  })
+
+  test('gravar o id acrescenta uma linha, e não reformata o projeto do usuário', () => {
+    // O projeto.json é do usuário e costuma estar no controle de versão dele: uma exportação
+    // que reserializa o arquivo aparece no diff como se tivesse reescrito o projeto inteiro.
+    const compacto = '{\n  "name": "Pega Moedas",\n  "keys": { "up": ["KeyW", "ArrowUp"] }\n}\n'
+    writeFileSync(projectFile(), compacto)
+
+    exportedIdentity('saida')
+    const depois = readFileSync(projectFile(), 'utf8')
+
+    expect(depois).toContain('"keys": { "up": ["KeyW", "ArrowUp"] }')
+    expect(depois.split('\n')).toHaveLength(compacto.split('\n').length + 1)
+    expect(readProject().id).toMatch(/^pega-moedas-[0-9a-f]{8}$/)
+  })
+
+  test('projeto.json salvo com BOM continua sendo lido, e recebe id próprio', () => {
+    // O editor de texto do Windows costuma salvar com BOM, e `JSON.parse` o recusa. Sem tirar
+    // o BOM, abrir o projeto.json no Bloco de Notas e salvar fazia o jogo cair na identidade
+    // de reserva — a mesma para todos —, e dois jogos assim voltavam a dividir pasta de save.
+    writeFileSync(projectFile(), `\uFEFF{ "name": "Pega Moedas" }\n`)
+
+    const identity = exportedIdentity('saida')
+
+    expect(identity.productName).toBe('Pega Moedas')
+    expect(identity.appId).toMatch(/^com\.stealthy\.jogo\.pega-moedas-[0-9a-f]{8}$/)
+    expect(readProject().id).toMatch(/^pega-moedas-[0-9a-f]{8}$/)
+    // O BOM continua lá: a exportação lê apesar dele, e não reescreve o arquivo do usuário.
+    expect(readFileSync(projectFile(), 'utf8').startsWith('\uFEFF')).toBe(true)
+  })
+
+  test('projeto.json que não é objeto para a exportação, em vez de ser sobrescrito', () => {
+    // Antes, uma lista passava pela guarda, a inserção não casava e a reserialização gravava
+    // `{"0":"fase1","id":"..."}` por cima: o conteúdo do usuário sumia, sem cópia e sem aviso.
+    const lista = '["fase1", "fase2"]\n'
+    writeFileSync(projectFile(), lista)
+
+    const { problems } = buildGameData(project, path.join(workspace, 'saida'))
+
+    expect(problems).toHaveLength(1)
+    expect(problems[0]).toContain('identidade própria')
+    expect(readFileSync(projectFile(), 'utf8')).toBe(lista)
+  })
+
+  test('a prévia não escreve no projeto do usuário, e mesmo assim identifica o jogo', () => {
+    // `jogo:local` existe para ver o jogo rodando. Antes desta guarda ele gravava o `id` no
+    // `projeto.json` — inclusive no do exemplo, que está no git — sem dizer uma palavra.
+    const antes = '{ "name": "Pega Moedas" }\n'
+    writeFileSync(projectFile(), antes)
+    const output = path.join(workspace, 'previa')
+
+    expect(buildGameData(project, output, { semearId: false }).problems).toEqual([])
+
+    expect(readFileSync(projectFile(), 'utf8')).toBe(antes)
+    // A identidade continua viajando no jogo.json: o que não acontece é a gravação.
+    const identity = JSON.parse(readFileSync(path.join(output, 'jogo.json'), 'utf8')).identity
+    expect(identity.appId).toMatch(/^com\.stealthy\.jogo\.pega-moedas-[0-9a-f]{8}$/)
+  })
+
+  test('id bem formado porém longo demais é recusado, e não vira pasta de save', () => {
+    // A forma casar não basta: o teto existe porque o `appId` vira nome de pasta e chave de
+    // registro, e o caminho instalado ainda tem de caber nos 260 do Windows. Sem esta guarda,
+    // um `id` de 200 caracteres passava pelo editor e era trocado na exportação — mandando o
+    // save de quem já jogava para outra pasta.
+    const longo = `${'a'.repeat(200)}-1a2b3c4d`
+    writeFileSync(projectFile(), JSON.stringify({ name: 'Pega Moedas', id: longo }))
+
+    exportedIdentity('saida')
+
+    expect(readProject().id).not.toBe(longo)
+    expect(readProject().id).toMatch(/^pega-moedas-[0-9a-f]{8}$/)
+  })
+
+  test('id malformado que já está no arquivo não vira chave duplicada', () => {
+    writeFileSync(projectFile(), '{\n  "name": "Pega Moedas",\n  "id": "MEU-JOGO"\n}\n')
+
+    exportedIdentity('saida')
+    const depois = readFileSync(projectFile(), 'utf8')
+
+    // Uma chave `id` só: JSON com chave repetida é imprevisível pela RFC 8259.
+    expect(depois.match(/"id"/g)).toHaveLength(1)
+    expect(readProject().id).toMatch(/^pega-moedas-[0-9a-f]{8}$/)
+  })
+
+  test('projeto.json que a inserção não entende cai na reserialização, sem perder dado', () => {
+    // Formatação imprevista não pode custar o campo: melhor um arquivo reformatado que um
+    // projeto sem identidade, que é o que faria o save de quem já joga sumir na atualização.
+    writeFileSync(projectFile(), '{"name":"Pega Moedas","scale":3}')
+
+    exportedIdentity('saida')
+
+    expect(readProject()).toMatchObject({ name: 'Pega Moedas', scale: 3 })
+    expect(readProject().id).toMatch(/^pega-moedas-[0-9a-f]{8}$/)
+  })
+
+  test('o id semeado é o que o nome produzia antes dele existir', () => {
+    // É esta igualdade que faz um jogo já distribuído continuar na mesma pasta de save:
+    // se ela quebrar, toda atualização apaga o progresso de quem já joga.
+    nameProject('Projeto de exemplo')
+    expect(exportedIdentity('saida').appId).toBe('com.stealthy.jogo.projeto-de-exemplo-468e3465')
+  })
+
+  test('renomear o jogo depois de exportado não muda o appId', () => {
+    nameProject('Pega Moedas')
+    const antes = exportedIdentity('saida-1')
+    const id = readProject().id
+
+    writeFileSync(projectFile(), JSON.stringify({ name: 'Pega Moedas 2', id }))
+    const depois = exportedIdentity('saida-2')
+
+    expect(depois.appId).toBe(antes.appId)
+    expect(depois.productName).toBe('Pega Moedas 2')
+    expect(depois.productName).not.toBe(antes.productName)
+  })
+
+  test('dois projetos de mesmo nome, com id próprio, não dividem save', () => {
+    writeFileSync(projectFile(), JSON.stringify({ name: 'Pega Moedas', id: 'pega-moedas-aaaaaaaa' }))
+    const first = exportedIdentity('saida-1')
+    writeFileSync(projectFile(), JSON.stringify({ name: 'Pega Moedas', id: 'pega-moedas-bbbbbbbb' }))
+    const second = exportedIdentity('saida-2')
+
+    expect(second.productName).toBe(first.productName)
+    expect(second.appId).not.toBe(first.appId)
+  })
+
+  test('id malformado é ignorado e semeado de novo, em vez de virar pasta', () => {
+    for (const bad of ['../fuga', 'MAIUSCULA-aaaaaaaa', 'sem-digest', 'nul', '']) {
+      writeFileSync(projectFile(), JSON.stringify({ name: 'Pega Moedas', id: bad }))
+      expect(gameIdentity(readProject()).id).toMatch(/^pega-moedas-[0-9a-f]{8}$/)
+    }
+  })
+
+  test('projeto sem nome cai na identidade de reserva do package.json', () => {
+    const identity = exportedIdentity('saida')
+
+    expect(identity.productName).toBe('Jogo Stealthy')
+    expect(identity.appId).toMatch(/^com\.stealthy\.jogo\.jogo-stealthy-[0-9a-f]{8}$/)
+  })
+
+  test('nome que não serve de pasta é limpo, e dois deles seguem com appId diferente', () => {
+    const colon = gameIdentity({ name: 'Herói: fuga' })
+    const question = gameIdentity({ name: 'Herói? fuga' })
+
+    expect(colon.productName).toBe('Herói fuga')
+    expect(question.productName).toBe(colon.productName)
+    expect(question.appId).not.toBe(colon.appId)
+  })
+
+  test('nome que não sobra nada, ou nome reservado do Windows, cai na reserva', () => {
+    expect(gameIdentity({ name: '   ' }).productName).toBe('Jogo Stealthy')
+    expect(gameIdentity({ name: 'CON' }).productName).toBe('Jogo Stealthy')
+    expect(gameIdentity({ name: 42 }).productName).toBe('Jogo Stealthy')
+    expect(gameIdentity(null).productName).toBe('Jogo Stealthy')
   })
 })
 

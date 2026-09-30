@@ -53,4 +53,5 @@ mapa grande.
 
 ---
 
-Anterior: [03 — HUD em HTML](03-hud-em-html.md) · Índice: [../INDICE.md](../INDICE.md)
+Anterior: [03 — HUD em HTML](03-hud-em-html.md) · Próximo:
+[05 — Comportamento com TypeScript](05-scripts.md) · Índice: [../INDICE.md](../INDICE.md)

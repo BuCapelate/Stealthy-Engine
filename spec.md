@@ -196,6 +196,19 @@ Três decisões que a implementação fechou, todas em 2026-09-09:
   ponte. Não usam Zustand: `useSyncExternalStore` sobre o `subscribe` do próprio jogo resolve, e
   já compara o valor antes de re-renderizar. O Zustand do editor é outro assunto, e não toca nisto.
 
+#### O canal de erro do laço (2026-09-26, decisão 93)
+
+`GameOptions` ganhou `onError?: (place: string, error: unknown) => void`. O laço absorve o erro
+que escapa do passo, de quem observa o jogo e da gravação do save, para um `this.nada.x` num
+script não matar o quadro seguinte; o `place` é a frase em pt-BR que diz onde. Sem o callback, o
+comportamento é o de antes, um `console.error`; **com o callback, o console não sai** — ele é o
+padrão de quem não passa nada. Quem liga o editor e o jogo exportado é `app/`, de fora: o editor
+manda o erro para o console do editor e para o jogo, e o jogo exportado para a frase que quem joga
+vê. A engine continua sem conhecer React, Next nem Electron.
+
+O JSDoc de `SaveStorage.write` deixou de mandar engolir erro: **erro que escapa dali é registrado**,
+pelo mesmo canal, **e a mudança continua marcada para a gravação seguinte**.
+
 #### O que ficou deliberadamente de fora da Fase 1
 
 - **Câmera.** O mundo da Fase 1 cabe numa tela. Entra na Fase 2, junto do editor, e a API do
@@ -266,8 +279,17 @@ MeuJogo/
     moeda.wav
 ```
 
-**Pendente:** o schema exato de `projeto.json` e de uma cena, e o número de versão do formato.
-Fecham na rodada 1 da Fase 2, junto com o código que lê e grava.
+**Decidido em 2026-09-10:** o schema de `projeto.json` e de uma cena, e o número de versão do
+formato, fecharam na rodada 1 da Fase 2. O schema vive no código que lê e grava, em
+`app/project/` (ver §8).
+
+**O `id` do jogo (mudança de formato, 2026-09-26, decisão 94).** O `projeto.json` ganhou o campo
+`id`: a **identidade do jogo exportado**, da qual saem o `appId` e a pasta de save do jogo
+instalado (§7). O `name` passa a ser só o que aparece na tela. O campo é **opcional na leitura**,
+para os projetos que existem hoje continuarem abrindo, e **preservado na gravação** — o editor
+não o apaga ao salvar, e projeto que não tem `id` continua sem ele no arquivo. A forma é validada
+na borda de leitura, como qualquer campo do manifesto, e o `id` fora dela é recusado com uma frase
+que nomeia `projeto.id`. Quem semeia o campo é a exportação, uma vez, e grava o valor de volta.
 
 ## 5. Execução do código do usuário (Fase 2) — Decidido em 2026-09-09
 
@@ -366,12 +388,43 @@ Blocos não ganham execução própria.
   progresso, que fica na pasta do usuário.
 - **Autossuficiência:** cada jogo exportado carrega o runtime junto. Quem recebe não instala
   mais nada, ao custo de 150 MB a 250 MB por jogo.
+- **Identidade por jogo (decidido em 2026-09-24, revisto em 2026-09-26 pela decisão 94):** cada
+  jogo exportado sai com `appId` e `productName` próprios **quando o `id` de cada projeto é
+  próprio** (ver o parágrafo seguinte para quando não é). É o que permite a trava de instância
+  única por jogo (abrir o mesmo jogo duas vezes traz a janela existente à frente, em vez de abrir
+  outra) e o que a pasta de save do jogo instalado, abaixo, deriva. A trava do Chromium é por
+  pasta do sistema e é requisitada depois de a casca trocar a pasta do usuário. Por isso ela só é
+  pedida quando o jogo tem pasta própria (`decideInstance`, em `electron/game-instance-lock.cjs`).
+  Jogo que não a conseguiu (identidade ausente, recusada ou pasta negada) **não recebe trava
+  nenhuma**, porque pedi-la na pasta que todos os jogos dividem valeria entre jogos diferentes e
+  faria o segundo jogo aberto fechar sozinho; duas cópias dele podem ficar abertas ao mesmo
+  tempo, gravando o mesmo save. **O `appId` sai do `id` do
+  `projeto.json` (§4), não do nome:** ele é `com.stealthy.jogo.<id>`, com o `id` na forma
+  `<slug>-<8 hexadecimais>`. Só o `productName` continua saindo do nome, e renomear o jogo passou a
+  mudar só ele. Projeto que ainda não tem `id` recebe, na primeira exportação, exatamente o
+  `<slug>-<digest>` que o nome produzia antes, e esse valor é gravado de volta no `projeto.json`:
+  por isso o `appId` de um jogo já distribuído **não muda um byte** e ninguém perde save — o
+  exemplo medido é `com.stealthy.jogo.projeto-de-exemplo-468e3465`. **Limite conhecido:** como a
+  semeadura é função pura do nome, dois projetos distintos de mesmo nome, nenhum com `id`, recebem
+  o mesmo `id`, o mesmo `appId`, a mesma pasta de save e a mesma trava; e copiar a pasta de um
+  projeto leva o `id` do original junto. O `id` é que separa dois jogos, não o nome; a saída hoje é
+  manual (apagar a linha do `id` da cópia antes da primeira exportação e trocar o nome). A forma
+  vive num lugar só,
+  `electron/game-app-id.cjs`, de onde a casca e a exportação (`tools/game-identity.mjs`) leem: a
+  exportação falha alto quando o `appId` que gerou não casa com a forma ou quando o prefixo diverge
+  do `build.appId` do `package.json`, e a casca aceita só essa forma, com teto de comprimento.
+  Identidade recusada é **registrada**, com o valor saneado na mensagem, e antes caía sem aviso na
+  pasta compartilhada. Todo jogo que acaba sem pasta própria, seja por identidade ausente (jogo
+  exportado antes dela), recusada ou pasta negada, escreve no console, ao abrir, o motivo e as
+  duas consequências (save junto com o dos outros jogos e ausência da trava); a leitura do
+  manifesto de um jogo antigo é quieta, mas esse aviso não. O sufixo de 8 hexadecimais é o que mantém fora nome de app alheio e
+  nome que o Windows reserva para dispositivo, sem precisar de lista de nomes proibidos.
 - **Save:** o jogo em pasta grava ao lado do executável, para o progresso acompanhar a pasta
-  copiada; o jogo instalado grava na pasta do usuário no sistema (revisto em 2026-09-14, ver o
-  Save abaixo). Se ao lado do executável não der para gravar, como num pendrive protegido contra
-  gravação, cai para a pasta do usuário. Esse caminho de reserva é obrigatório, não opcional. Se
-  nem a pasta do usuário aceitar gravar, o jogo segue, mas o save fica só na memória até o jogo
-  fechar.
+  copiada; o jogo instalado grava na pasta do usuário no sistema, **própria de cada jogo**,
+  derivada do `appId` (revisto em 2026-09-14 e de novo em 2026-09-24, ver o Save abaixo). Se ao
+  lado do executável não der para gravar, como num pendrive protegido contra gravação, cai para a
+  pasta do usuário. Esse caminho de reserva é obrigatório, não opcional. Se nem a pasta do usuário
+  aceitar gravar, o jogo segue, mas o save fica só na memória até o jogo fechar.
 
 **Como o jogo exportado roda (Decidido em 2026-09-13).**
 - **Export estático do Next**, com `output: 'export'`. O projeto não tem rota de API nem nada
@@ -400,8 +453,19 @@ Blocos não ganham execução própria.
   fechar. Quem grava entra pelas opções do jogo (`SaveStorage`): a engine não conhece disco.
   Na casca, o jogo em pasta grava o `save.json` ao lado do executável; o jogo instalado grava
   na pasta do usuário, porque desinstalar e atualizar apagam a pasta de instalação (decidido em
-  2026-09-14). A casca reconhece o instalado pelo desinstalador que o instalador deixa ao lado do
-  executável. Pasta onde não dá para gravar também cai para a do usuário. Save estragado é
+  2026-09-14). Essa pasta do usuário é **própria de cada jogo**, derivada do `appId` (decisão
+  revista em 2026-09-24, ver §7 acima): na primeira abertura, se a pasta nova não tiver save, o
+  jogo herda o da pasta compartilhada antiga e deixa ali um `save.migrado.json`, dizendo que
+  aquele save foi migrado; outro jogo que abra depois encontra a marca e começa do zero, em vez
+  de herdar o mesmo progresso. A marca **só é gravada depois da primeira gravação bem-sucedida na
+  pasta própria do jogo** (ajustado em 2026-09-26): antes disso ninguém levou nada, e reivindicar
+  trancaria os outros jogos fora de um save que nenhum deles tem — enquanto essa gravação não
+  acontece, a leitura continua caindo na pasta compartilhada. A marca guarda **só o basename** da
+  pasta própria, nunca caminho absoluto, porque outros jogos leem essa pasta e um caminho contaria a
+  eles o nome de usuário do sistema. Marca que não deu para ler, ou que não diz para quem o save
+  foi, conta como de outro jogo. O `save.json` antigo nunca é gravado, renomeado nem apagado. A
+  casca reconhece o instalado pelo desinstalador que o instalador deixa ao lado do executável.
+  Pasta onde não dá para gravar também cai para a do usuário. Save estragado é
   posto de lado sem cobrir um anterior, e o jogo começa do zero. Save que não deu para ler, preso
   por outro programa, fica onde está, e o jogo também começa do zero; antes da primeira gravação
   por cima, o original é copiado com o nome de save estragado, mesmo que estivesse bom, e se a
@@ -420,8 +484,17 @@ Fechadas, e onde cada uma virou decisão escrita:
 | 2026-09-10 | Como o `stealthy` é resolvido | §5 |
 | 2026-09-10 | Alternância entre blocos e TS, e o conjunto inicial | §6 |
 | 2026-09-13 | Export estático do Next e assinatura do executável | §7 |
+| 2026-09-24 | Identidade por jogo (`appId`/`productName`) e pasta de save própria com migração e marca, revisando a decisão 77 | §7 |
+| 2026-09-26 | Identidade do jogo por `id` estável no `projeto.json`, e o canal de erro do laço por `onError` | §3.3, §4 e §7 |
 
-Não resta nenhuma aberta.
+Abertas, esperando decisão do dono do projeto:
+
+| Desde | O que falta decidir | Onde está descrita |
+|---|---|---|
+| 2026-09-13 | Limitar com política de segurança de conteúdo a rede que o jogo exportado alcança | §7 |
+| 2026-09-13 | Liberar tela cheia, captura do mouse e F11 no jogo exportado, se algum jogo precisar | §7 |
+
+As duas são da Fase 4 e não travam nada do que já está feito.
 
 Cada pendência é fechada por decisão explícita do dono do projeto e registrada em
 [memory.md](memory.md) com data.

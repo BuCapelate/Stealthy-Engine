@@ -132,8 +132,32 @@
   importantes e 18 menores, e os 6 importantes viraram o `PL-4-03`, com o planejamento parado. A
   rodada 2 do save foi commitada em `a85f78c` e enviada ao GitHub, com a árvore limpa.
 
+- **2026-09-24** — `PL-4-04` executado, auditado e commitado (`e910434`): o esquema da empresa com
+  designação de modelo e esforço por serviço, cadeia proporcional ao tamanho, equipes de código em
+  paralelo, sênior e integração, auditoria por faixa e o `npm run empresa:check` (decisões 83 a 91).
+
+- **2026-09-24** — `PL-4-03`, os achados da auditoria do fechamento do save, executado. Foi o
+  primeiro plano a rodar no esquema novo e o primeiro com **as três equipes de código em paralelo**:
+  Electron, Engine e Blocos em arquivos disjuntos, e a Documentação depois delas; Blocos e Engine
+  voltaram aprovadas sem volta, a Electron com uma. As escolhas do usuário trocaram as duas rotas
+  baratas pelas caras: a trava de instância única **e** o temporário de save por processo, com
+  identidade por jogo agora (`appId` e `productName` próprios, decisão 77 revista); a proteção de
+  borda do laço no `Game` (decisão 92) em vez de mexer no `throw` de `Save.set`, com o primeiro
+  `engine/Game.test.ts` e dublê de canvas para ela ter prova por reversão; a leitura da pasta antiga
+  quando a nova está vazia; e o Monaco com DOMPurify 3.4.8 adiado para um plano de dependência
+  próprio. Na execução, a própria Electron achou que a leitura de reserva podia fazer um jogo herdar
+  o save de outro, e o usuário decidiu na hora: primeiro que abrir leva e deixa `save.migrado.json`
+  na pasta antiga, o que virou o passo P-14. O sênior da Electron escreveu em
+  `electron/game-main.cjs`, fora da cerca do passo dele, e o usuário ratificou, porque reverter
+  deixaria a pasta nova sem leitura de reserva. Entraram também o `.trim()` na chave das peças de
+  save, o teste de verdade da espera de 500 ms, três provas por reversão em `blocks/generate.ts` e
+  cinco dos 18 menores (7, 10, 11, 15 e 18).
+
 ## Pendências fechadas
 
 - **2026-09-09** — As cinco pendências que travavam a Fase 2 foram fechadas, e o desenho está em
   [spec.md §3.4, §3.5, §4, §5 e §5.1](spec.md).
 - **2026-09-13** — A pendência 8, da Fase 4, fechou, e não restou nenhuma aberta da lista da fase.
+- **2026-09-24** — "Dois jogos instalados podem dividir o mesmo save" fechou no `PL-4-03`, com a
+  identidade por jogo: a pasta do save do jogo instalado passou a ser própria de cada jogo, derivada
+  do `appId` (decisão 77 revista), com migração e marca na primeira abertura.

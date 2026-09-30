@@ -85,12 +85,22 @@ export class GameLoop {
     if (!this.pausedFlag) {
       const plan = stepsFor(elapsed, this.leftover, this.fixedStep)
       this.leftover = plan.leftover
-      for (let i = 0; i < plan.steps; i++) this.options.update(this.fixedStep)
+      // O stop() pode vir de dentro do próprio passo, por quem recebe o erro que a borda
+      // absorveu: sem reconsultar running, os passos atrasados rodariam num jogo já parado.
+      for (let i = 0; i < plan.steps && this.running; i++) this.options.update(this.fixedStep)
     }
+
+    // Parou no meio do passo: o resto do quadro também não acontece. Quem impede o próximo é
+    // este return, e não o cancelAnimationFrame do stop(): aquele cancela o pedido em aberto,
+    // e o quadro que já está rodando não é cancelável.
+    if (!this.running) return
 
     this.options.draw()
     this.options.afterFrame?.(elapsed)
 
-    this.frameRequest = requestAnimationFrame(this.onFrame)
+    // A segunda guarda existe porque o stop() também pode vir de dentro do afterFrame — de um
+    // inscrito que lança no notify, ou do save que falha ao gravar. Sem ela, o quadro seguinte
+    // seria pedido com o jogo parado, e um start() depois deixaria dois laços encadeados.
+    if (this.running) this.frameRequest = requestAnimationFrame(this.onFrame)
   }
 }

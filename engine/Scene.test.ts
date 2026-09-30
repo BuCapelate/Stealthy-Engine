@@ -116,6 +116,79 @@ describe('remoção durante o passo', () => {
   })
 })
 
+describe('passo que lança', () => {
+  test('depois de um passo que lançou, remover fora do passo tira da lista na hora', () => {
+    const scene = new Scene()
+    const thrower = scene.add(new Counter(0, 0))
+    const dropped = scene.add(new Counter(100, 0))
+
+    thrower.update = () => {
+      throw new Error('falha no script')
+    }
+
+    expect(() => scene.update(FIXED_STEP)).toThrow('falha no script')
+
+    scene.remove(dropped)
+
+    expect(scene.entities).toEqual([thrower])
+    expect(dropped.alive).toBe(true)
+  })
+
+  test('depois de um passo que lançou, remover fora do passo não vira destroy', () => {
+    const scene = new Scene()
+    let destroyCalls = 0
+    let explodes = true
+
+    const thrower = scene.add(new Counter(0, 0))
+    thrower.update = function () {
+      this.updates++
+      if (explodes) throw new Error('falha no script')
+    }
+
+    const dropped = scene.add(new Counter(100, 0))
+    dropped.onDestroy = () => {
+      destroyCalls++
+    }
+
+    expect(() => scene.update(FIXED_STEP)).toThrow('falha no script')
+    explodes = false
+
+    dropped.destroy()
+    scene.remove(dropped)
+    scene.update(FIXED_STEP)
+
+    expect(destroyCalls).toBe(0)
+    expect(scene.entities).toEqual([thrower])
+  })
+
+  test('destruição pendente de um passo que lançou sai no passo seguinte', () => {
+    const scene = new Scene()
+    let destroyCalls = 0
+    let explodes = true
+
+    const doomed = scene.add(new Counter(0, 0))
+    doomed.onDestroy = () => {
+      destroyCalls++
+    }
+
+    const thrower = scene.add(new Counter(100, 0))
+    thrower.update = function () {
+      this.updates++
+      doomed.destroy()
+      if (explodes) throw new Error('falha no script')
+    }
+
+    expect(() => scene.update(FIXED_STEP)).toThrow('falha no script')
+    expect(destroyCalls).toBe(0)
+
+    explodes = false
+    scene.update(FIXED_STEP)
+
+    expect(destroyCalls).toBe(1)
+    expect(scene.entities).toEqual([thrower])
+  })
+})
+
 describe('contato entre entidades', () => {
   test('quem morre no meio da varredura não bate em mais ninguém', () => {
     const scene = new Scene()

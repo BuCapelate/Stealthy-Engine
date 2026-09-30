@@ -1,3 +1,4 @@
+import { GAME_ID, MAX_ID } from '@/electron/game-app-id.cjs'
 import { unsafeReason } from '@/electron/safe-name.cjs'
 
 import { FOLDERS, FORMAT_VERSION, GAME_MANIFEST } from './format'
@@ -93,6 +94,21 @@ function asSafeName(value: unknown, path: string): string {
   return name
 }
 
+function asGameId(value: unknown, path: string): string {
+  const id = asString(value, path)
+  // A forma e o teto vêm de `electron/game-app-id.cjs`, a mesma casa que a casca e a
+  // exportação usam — e não de uma cópia aqui. Uma cópia sem o teto deixava o editor abrir,
+  // calado, um `id` de 200 caracteres que a exportação depois descartava e trocava por outro,
+  // mandando o save de quem já jogava para uma pasta diferente.
+  if (id.length > MAX_ID || !GAME_ID.test(id)) {
+    fail(
+      path,
+      `"${id}" não é uma identidade de jogo: a forma é nome-1a2b3c4d, em minúsculas, terminando em 8 dígitos hexadecimais`,
+    )
+  }
+  return id
+}
+
 function asArray(value: unknown, path: string): unknown[] {
   present(value, path)
   if (!Array.isArray(value)) fail(path, 'deveria ser uma lista')
@@ -179,6 +195,9 @@ export function readProjectFile(value: unknown, prefix = 'projeto'): ProjectFile
   return {
     format: checkFormat(raw.format, `${prefix}.format`),
     name: asString(raw.name, `${prefix}.name`),
+    // Sem o id no retorno, salvar o projeto apagaria a identidade dele, e quem joga o
+    // jogo exportado perderia o save na atualização seguinte.
+    id: optional(raw.id, `${prefix}.id`, asGameId),
     width: asPositiveInt(raw.width, `${prefix}.width`),
     height: asPositiveInt(raw.height, `${prefix}.height`),
     scale: asPositiveInt(raw.scale, `${prefix}.scale`),

@@ -164,8 +164,8 @@ editor, e desenha herói, moedas e mapa. A página não referencia o pedaço do 
 - [x] `Save` na engine, puro e testado: `get`, `set`, `has`, `remove`, `clear`; gravado pelo
       jogo no máximo uma vez por quadro, por um `SaveStorage` recebido de fora
 - [x] `electron/game-save.cjs`: no jogo em pasta, `save.json` ao lado do executável, com
-      reserva na pasta do usuário; no jogo instalado, na pasta do usuário; gravação por
-      temporário, save estragado posto de lado
+      reserva na pasta do usuário; no jogo instalado, na pasta do usuário (pasta própria de
+      cada jogo desde o PL-4-03); gravação por temporário, save estragado posto de lado
 - [x] `game-preload.cjs` com só ler e gravar o save; a casca confere quem pede e o que chega
 - [x] Peças "guardar no save" e "valor do save", com teste passando pelo compilador
 - [x] `docs/usando/07-save.md`
@@ -175,8 +175,15 @@ na primeira vez e `{"aberturas":2}` na segunda, com a janela fechada entre as du
 
 ### Rodada 3 — Botão Exportar
 
-- Botão no editor e canal `project:export`; instalador e pasta do Windows, `.tar.gz` do Linux.
-- Nome e ícone do jogo no `projeto.json`; o jogo leva só a tela `/jogo`, sem o editor.
+- [x] Identidade por jogo: `productName` sai do nome, e o `appId` sai do `id` que o
+      `projeto.json` guarda — no lugar da identidade fixa da engine —, e dela sai a pasta de save
+      própria de cada jogo instalado. Renomear o jogo deixa de mexer no save de quem já joga
+      (PL-4-03, 2026-09-24; o `id` veio no PL-4-07, 2026-09-26, decisão 94)
+- [ ] Botão no editor e canal `project:export`; instalador e pasta do Windows, `.tar.gz` do Linux
+- [ ] Filtro do `out/` para o jogo exportado levar só a tela `/jogo`, sem o editor
+- [ ] Permissão de execução no `.tar.gz` do Linux
+- [ ] Nome do desinstalador
+- [ ] Ícone do jogo no `projeto.json`
 
 **Entregável da fase:** exportar o jogo mínimo em pasta, copiar essa pasta para um pendrive,
 rodar em outro PC sem a engine e confirmar que o save acompanhou.

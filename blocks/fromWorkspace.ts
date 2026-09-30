@@ -124,7 +124,7 @@ function toValue(block: SavedBlock): Value {
     case 'stealthy_save_get':
       return {
         kind: 'saveGet',
-        key: textField(block, 'KEY'),
+        key: textField(block, 'KEY').trim(),
         fallback: numberField(block, 'FALLBACK'),
       }
 
@@ -161,7 +161,7 @@ function toStatement(block: SavedBlock): Statement {
     case 'stealthy_save_set':
       return {
         kind: 'saveSet',
-        key: textField(block, 'KEY'),
+        key: textField(block, 'KEY').trim(),
         value: toValue(plugged(block, 'VALUE')),
       }
 

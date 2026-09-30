@@ -46,10 +46,16 @@ O console é o primeiro lugar para olhar. Ele recebe:
 
 - erro de formato ao abrir o projeto, com o caminho dentro do arquivo
 - erro de compilação do script, com arquivo e linha
-- erro em tempo de execução, com arquivo e linha quando vem de um script seu
+- erro em tempo de execução, dizendo em que parte do jogo aconteceu — sem linha, que ali seria a
+  do código gerado
 - aviso de imagem que não carregou
 
 ## O que ainda não dá para fazer
 
 Criar projeto, criar cena, criar arquivo de script e desenhar o mapa de tiles. Por enquanto isso
 se faz criando os arquivos na mão, no formato descrito em [Seu primeiro jogo](01-primeiro-jogo.md).
+
+---
+
+Anterior: [05 — Comportamento com TypeScript](05-scripts.md) · Próximo:
+[07 — Save: guardar o progresso](07-save.md) · Índice: [../INDICE.md](../INDICE.md)

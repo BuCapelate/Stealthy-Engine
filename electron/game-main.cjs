@@ -4,8 +4,11 @@ const { pathToFileURL } = require('node:url')
 const { app, BrowserWindow, Menu, ipcMain, net, protocol } = require('electron')
 
 const layout = require('../app/project/layout.json')
+const { appIdForLog, isSafeAppId } = require('./game-app-id.cjs')
 const { DATA_PREFIX, pathFromUrl, resolveRequest } = require('./game-files.cjs')
+const { decideInstance } = require('./game-instance-lock.cjs')
 const { chooseSaveFolder, createSaveWriter, readLatestSave } = require('./game-save.cjs')
+const { windowOptionsFromText } = require('./game-window-options.cjs')
 
 /**
  * A casca do jogo exportado. Separada da do editor de propósito: aqui não existe canal
@@ -18,16 +21,23 @@ const SCHEME = 'stealthy-game'
 const HOST = 'jogo'
 const START_PAGE = `${SCHEME}://${HOST}/jogo`
 
-/** Ampliação e tamanho quando o projeto não diz: o padrão da engine, 320×180, vezes 3. */
-const FALLBACK_SCALE = 3
-const FALLBACK_SIZE = { width: 320 * FALLBACK_SCALE, height: 180 * FALLBACK_SCALE }
-
 protocol.registerSchemesAsPrivileged([
   {
     scheme: SCHEME,
     privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true },
   },
 ])
+
+/**
+ * Onde moram os dados do jogo. `null` quando o comando que abriu a casca não disse onde é.
+ * Quem reclama da falta é `resolveFolders`; aqui a resposta serve antes de a janela existir.
+ */
+function dataFolder() {
+  if (app.isPackaged) return path.join(process.resourcesPath, DATA_PREFIX)
+
+  const fromCommand = process.env.STEALTHY_GAME_DATA
+  return fromCommand ? path.resolve(fromCommand) : null
+}
 
 /**
  * Onde moram as páginas e os dados do jogo. Empacotado, dentro de `resources`. Rodando
@@ -37,19 +47,85 @@ function resolveFolders() {
   if (app.isPackaged) {
     return {
       site: path.join(process.resourcesPath, 'site'),
-      data: path.join(process.resourcesPath, DATA_PREFIX),
+      data: dataFolder(),
     }
   }
 
   const site = process.env.STEALTHY_GAME_SITE
-  const data = process.env.STEALTHY_GAME_DATA
+  const data = dataFolder()
   if (!site || !data) {
     console.error('Faltam STEALTHY_GAME_SITE e STEALTHY_GAME_DATA. Use npm run jogo:local.')
     app.exit(1)
     return null
   }
 
-  return { site: path.resolve(site), data: path.resolve(data) }
+  return { site: path.resolve(site), data }
+}
+
+/**
+ * O identificador deste jogo, que a exportação gravou no manifesto. `null` em três casos, e
+ * todos eles abrem dividindo a pasta do sistema com os outros jogos:
+ *
+ * 1. **sem manifesto ou sem o campo** — é o jogo exportado antes de a identidade existir,
+ *    situação normal de quem já distribuiu, e passa calada;
+ * 2. **manifesto que está lá e não abre** — pacote pela metade ou arquivo preso, é defeito e
+ *    aparece no console;
+ * 3. **`appId` que `isSafeAppId` recusa** — manifesto remontado à mão, ou exportação que gerou
+ *    o que a regra não aceita; também é defeito, e o valor recusado aparece no console.
+ *
+ * O console é o único canal daqui: a janela ainda não existe, e o jogo abre do mesmo jeito.
+ */
+function readGameAppId() {
+  const data = dataFolder()
+  if (data === null) return null
+
+  const manifestFile = path.join(data, layout.gameManifest)
+  let manifest = null
+  try {
+    manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'))
+  } catch (error) {
+    // Arquivo que não existe é o jogo exportado antes da identidade, e é normal. Arquivo que
+    // está lá e não deu para ler ou parsear é defeito, e calá-lo some com a única pista de que
+    // o pacote veio quebrado. JSON.parse não tem `code`, e por isso a mensagem entra no lugar.
+    if (error.code !== 'ENOENT') {
+      console.error(
+        `Não deu para ler a identidade em ${manifestFile} (${error.code ?? error.message}).`,
+      )
+    }
+    return null
+  }
+
+  const appId = manifest?.identity?.appId
+  if (appId === undefined) return null
+
+  if (!isSafeAppId(appId)) {
+    console.error(
+      `A identidade em ${manifestFile} foi recusada: ${appIdForLog(appId)}. A casca só aceita o que a exportação gera, na forma com.stealthy.jogo.<nome>-<8 hexadecimais>.`,
+    )
+    return null
+  }
+  return appId
+}
+
+/**
+ * Dá a este jogo uma pasta do sistema só dele, e diz se conseguiu. É a chave de duas coisas:
+ * a trava de instância única, que o Chromium guarda dentro dessa pasta, e o save do jogo
+ * instalado, que sai dela. Tem de acontecer antes do primeiro `app.getPath('userData')`, que
+ * é em `registerSaveChannels`.
+ */
+function useOwnUserFolder(appId) {
+  const folder = path.join(app.getPath('appData'), appId)
+  try {
+    // O `setPath` recusa pasta que não existe, e na primeira abertura ela ainda não existe.
+    fs.mkdirSync(folder, { recursive: true })
+    app.setPath('userData', folder)
+    return true
+  } catch (error) {
+    console.error(
+      `Não deu para usar a pasta ${folder} (${error.code ?? error.message}). Este jogo vai dividir a pasta do sistema com os outros jogos.`,
+    )
+    return false
+  }
 }
 
 /**
@@ -66,8 +142,14 @@ function besideExecutable() {
 /**
  * Liga o save do jogo ao disco. Só a janela do jogo fala por estes canais. Devolve a
  * função que grava o que estiver pendente, para quem fecha o jogo por outro caminho.
+ * `sharedUserFolder` é a pasta do sistema de antes de este jogo ter a própria: enquanto a
+ * dele não tiver save, o `save.json` de lá é lido, e nunca gravado, renomeado nem apagado; a
+ * migração deixa uma marca em arquivo próprio, ao lado, para o próximo jogo não herdar o mesmo.
+ * A marca sai só depois da primeira gravação que dá certo na pasta deste jogo: quem abre, lê o
+ * save de lá e fecha sem gravar não levou nada, e a pasta antiga segue sem marca, para o
+ * próximo jogo ainda poder herdar.
  */
-function registerSaveChannels(isGameWindow) {
+function registerSaveChannels(isGameWindow, sharedUserFolder) {
   const beside = besideExecutable()
   const folder = chooseSaveFolder(beside, app.getPath('userData'))
   const writer = createSaveWriter(folder)
@@ -80,7 +162,7 @@ function registerSaveChannels(isGameWindow) {
     // Uma gravação ainda na espera vai ao disco antes de ler: sem isso, recarregar a página
     // logo depois de guardar leria o save velho, e a próxima gravação apagaria o novo. Se o
     // disco recusar, ou não houver pasta, vale o que ficou pendente na memória.
-    event.returnValue = readLatestSave(writer, folder, beside)
+    event.returnValue = readLatestSave(writer, folder, beside, sharedUserFolder)
   })
 
   ipcMain.on('save:write', (event, text) => {
@@ -123,30 +205,22 @@ function isGameAddress(address) {
   }
 }
 
-function positiveInteger(value) {
-  return Number.isInteger(value) && value > 0 ? value : null
-}
-
 /**
  * Nome e tamanho da janela vêm do projeto. Arquivo estranho aqui só perde o tamanho:
- * quem diz o que está errado é a página, que valida o projeto e mostra a frase.
+ * quem diz o que está errado é a página, que valida o projeto e mostra a frase. Quem lê o
+ * texto é esta função; quem o interpreta é `game-window-options.cjs`, que é testado sem
+ * Electron — inclusive o BOM que o Bloco de Notas deixa no `projeto.json`.
  */
 function windowOptionsFromProject(folders) {
+  const projectFile = path.join(folders.data, layout.projectFile)
+  let text = null
   try {
-    const projectFile = path.join(folders.data, layout.projectFile)
-    const project = JSON.parse(fs.readFileSync(projectFile, 'utf8'))
-    const scale = positiveInteger(project.scale) ?? FALLBACK_SCALE
-    const width = positiveInteger(project.width)
-    const height = positiveInteger(project.height)
-
-    return {
-      title: typeof project.name === 'string' ? project.name : app.getName(),
-      width: width === null ? FALLBACK_SIZE.width : width * scale,
-      height: height === null ? FALLBACK_SIZE.height : height * scale,
-    }
+    text = fs.readFileSync(projectFile, 'utf8')
   } catch {
-    return { title: app.getName(), ...FALLBACK_SIZE }
+    // Projeto ausente ou preso por outro programa: a janela sai com o nome e o tamanho de
+    // reserva, e a página é quem mostra a frase sobre o projeto que não abriu.
   }
+  return windowOptionsFromText(text, app.getName())
 }
 
 function createWindow(folders) {
@@ -220,25 +294,62 @@ function captureWhenAsked(window) {
   })
 }
 
-app.whenReady().then(() => {
-  const folders = resolveFolders()
-  if (folders === null) return
+let gameWindow = null
 
-  registerGameProtocol(folders)
+/** A outra cópia deste jogo não abre janela nenhuma: traz para a frente a que já está aberta. */
+function showExistingWindow() {
+  if (gameWindow === null || gameWindow.isDestroyed()) return
+  if (gameWindow.isMinimized()) gameWindow.restore()
+  gameWindow.focus()
+}
 
-  // Sem menu, sem os atalhos dele: o Ctrl+R do menu padrão recarregaria o jogo de quem
-  // joga no meio da partida, e some também o F11. O F12 volta só fora do pacote, em
-  // createWindow.
-  Menu.setApplicationMenu(null)
+const appId = readGameAppId()
+// A pasta que todos os jogos dividiam é lida antes do setPath, porque depois dele
+// `getPath('userData')` já responde a pasta própria deste jogo e a de antes não tem mais como
+// ser sabida. Quem já jogava tem o progresso lá, e é de lá que o save é lido na primeira vez.
+const sharedUserFolder = app.getPath('userData')
+const hasOwnUserFolder = appId !== null && useOwnUserFolder(appId)
 
-  let gameWindow = null
-  const flushSave = registerSaveChannels(
-    (sender) => gameWindow !== null && sender === gameWindow.webContents,
+if (!hasOwnUserFolder) {
+  console.error(
+    `Este jogo não tem pasta do sistema só dele e vai usar ${sharedUserFolder}, que todos os jogos Stealthy dividem. Duas consequências: o save fica junto com o dos outros, e a trava de instância única não é pedida, porque ali ela valeria entre jogos diferentes e faria o segundo jogo aberto fechar sozinho — então duas cópias deste jogo podem ficar abertas ao mesmo tempo, gravando o mesmo save.`,
   )
-  gameWindow = createWindow(folders)
+}
 
-  // Desligar ou sair da sessão do Windows não passa pelo before-quit.
-  gameWindow.on('session-end', () => flushSave())
-})
+// A trava é por pasta do sistema, e por isso vem depois da pasta própria de cada jogo: sem ela,
+// abrir um jogo com outro aberto traria o outro à frente em vez de abrir este. A decisão de
+// pedi-la, e o que fazer com a resposta, mora em game-instance-lock.cjs, que é testado sem
+// Electron. O `second-instance` só entra quando a trava foi mesmo pedida e concedida: sem ela o
+// evento nunca chega.
+const instance = decideInstance(hasOwnUserFolder, () => app.requestSingleInstanceLock())
+
+if (instance.canStart) {
+  if (instance.hasLock) app.on('second-instance', showExistingWindow)
+
+  app.whenReady().then(() => {
+    const folders = resolveFolders()
+    if (folders === null) return
+
+    registerGameProtocol(folders)
+
+    // Sem menu, sem os atalhos dele: o Ctrl+R do menu padrão recarregaria o jogo de quem
+    // joga no meio da partida, e some também o F11. O F12 volta só fora do pacote, em
+    // createWindow.
+    Menu.setApplicationMenu(null)
+
+    const flushSave = registerSaveChannels(
+      (sender) => gameWindow !== null && sender === gameWindow.webContents,
+      sharedUserFolder,
+    )
+    gameWindow = createWindow(folders)
+
+    // Desligar ou sair da sessão do Windows não passa pelo before-quit.
+    gameWindow.on('session-end', () => flushSave())
+  })
+} else {
+  // Sair antes do whenReady: assim esta cópia não trata o protocolo, não abre os canais de save
+  // e não põe um segundo gravador sobre a mesma pasta, que é o que corrompia o save.
+  app.quit()
+}
 
 app.on('window-all-closed', () => app.quit())

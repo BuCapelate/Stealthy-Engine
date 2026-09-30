@@ -297,6 +297,57 @@ describe('o que o Blockly salva vira modelo', () => {
   })
 })
 
+describe('a chave do save não guarda o espaço que ninguém vê', () => {
+  /** Grava e lê a mesma chave, com a chave de cada peça como quem monta a digitou. */
+  const savePair = (writeKey: string, readKey: string) =>
+    build((workspace) => {
+      const counter = workspace.newBlock('stealthy_variable')
+      counter.setFieldValue('moedas', 'NAME')
+      counter.setFieldValue(0, 'VALUE')
+
+      const update = workspace.newBlock('stealthy_update')
+
+      const restore = workspace.newBlock('stealthy_set')
+      restore.setFieldValue('moedas', 'NAME')
+      const stored = workspace.newBlock('stealthy_save_get')
+      stored.setFieldValue(readKey, 'KEY')
+      stored.setFieldValue(0, 'FALLBACK')
+      plug(restore, 'VALUE', stored)
+
+      const store = workspace.newBlock('stealthy_save_set')
+      store.setFieldValue(writeKey, 'KEY')
+      const current = workspace.newBlock('stealthy_get')
+      current.setFieldValue('moedas', 'NAME')
+      plug(store, 'VALUE', current)
+
+      restore.nextConnection?.connect(store.previousConnection!)
+      stack(update, restore)
+    })
+
+  /** As duas peças na mesma chave, que é o que quem monta quis nos dois casos abaixo. */
+  const sameKey = [
+    `import { Entity } from 'stealthy'`,
+    ``,
+    `export default class Coisa extends Entity {`,
+    `  moedas = 0`,
+    ``,
+    `  update(): void {`,
+    `    this.moedas = this.scene.save.get('recorde', 0)`,
+    `    this.scene.save.set('recorde', this.moedas)`,
+    `  }`,
+    `}`,
+    ``,
+  ].join('\n')
+
+  test('espaço à direita na peça que lê não lê de uma chave diferente', () => {
+    expect(generate(fromWorkspace(savePair('recorde', 'recorde '), 'Coisa'))).toBe(sameKey)
+  })
+
+  test('espaço à direita na peça que grava não grava em uma chave diferente', () => {
+    expect(generate(fromWorkspace(savePair('recorde ', 'recorde'), 'Coisa'))).toBe(sameKey)
+  })
+})
+
 describe('o que está pela metade vira frase clara', () => {
   test('buraco vazio diz qual bloco está incompleto', () => {
     const saved = build((workspace) => {

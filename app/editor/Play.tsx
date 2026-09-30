@@ -30,8 +30,10 @@ function messageOf(problem: unknown): string {
 }
 
 /**
- * A frase do erro que estourou durante a partida. Quando ele vem de um script, o
- * `sourceURL` que o registro escreve dá o arquivo e a linha de graça.
+ * A frase do erro que estourou durante a partida. Quando ele vem de um script, o `sourceURL`
+ * que o registro escreve dá o **arquivo**. A linha vem junto, mas é a do JavaScript gerado,
+ * deslocada pelo que o `new Function` acrescenta em volta — o mapa embutido só é aplicado pelo
+ * DevTools ao exibir, nunca ao `stack`. Por isso ela não é prometida a quem usa a engine.
  */
 function describeCrash(file: string | undefined, line: number, problem: unknown): string {
   const message = messageOf(problem)
@@ -92,23 +94,27 @@ export function Play() {
     }
   }, [])
 
-  // Erro dentro de um quadro não passa por try/catch nosso: ele estoura no laço do
-  // navegador. Tudo que acontece com o jogo no ar é registrado, mesmo vindo de fora
-  // do script: um jogo travado calado é pior que uma mensagem a mais no console.
-  useEffect(() => {
-    const stop = (text: string) => {
-      useEditor.getState().log('erro', text)
-      running.current?.stop()
-      setStatus('failed')
-    }
+  // Registrado uma vez, com refs e getState em vez de valor capturado do render: o
+  // jogo que create() monta vive fora do React, e este callback precisa continuar
+  // válido mesmo que o componente tenha renderizado de novo desde então.
+  const reportError = useCallback((text: string) => {
+    useEditor.getState().log('erro', text)
+    running.current?.stop()
+    setStatus('failed')
+  }, [])
 
+  // Erro de dentro de um quadro chega pelo onError do jogo, ligado em create() abaixo.
+  // Este ouvinte de window cobre o que acontece fora do quadro: o carregamento, um
+  // await de script, um handler de HTML. Tudo é registrado, mesmo vindo de fora do
+  // script: um jogo travado calado é pior que uma mensagem a mais no console.
+  useEffect(() => {
     const onError = (event: ErrorEvent) => {
-      stop(describeCrash(event.filename, event.lineno, event.error ?? event.message))
+      reportError(describeCrash(event.filename, event.lineno, event.error ?? event.message))
     }
 
     // Um `await` que rejeita dentro de um script não vira ErrorEvent, e sumiria.
     const onRejection = (event: PromiseRejectionEvent) => {
-      stop(messageOf(event.reason))
+      reportError(messageOf(event.reason))
     }
 
     window.addEventListener('error', onError)
@@ -119,7 +125,7 @@ export function Play() {
       window.removeEventListener('unhandledrejection', onRejection)
       running.current = null
     }
-  }, [])
+  }, [reportError])
 
   const create = useCallback(
     (canvas: HTMLCanvasElement) => {
@@ -131,7 +137,13 @@ export function Play() {
 
       try {
         const sounds = soundsFrom(editor.assets, assetUrl)
-        const game = new ProjectGame(canvas, project, scene, { assetUrl, entityClass, sounds })
+        const game = new ProjectGame(canvas, project, scene, {
+          assetUrl,
+          entityClass,
+          sounds,
+          // A mesma frase do jogo exportado: o `place` da engine é fragmento em minúsculas.
+          onError: (place, error) => reportError(`Houve um erro ${place}: ${messageOf(error)}`),
+        })
         running.current = game
         return game
       } catch (problem) {
@@ -143,7 +155,7 @@ export function Play() {
         return new Game({ canvas, width: project.width, height: project.height })
       }
     },
-    [project, scene, assetUrl, entityClass],
+    [project, scene, assetUrl, entityClass, reportError],
   )
 
   const togglePause = () => {
@@ -166,7 +178,7 @@ export function Play() {
   if (status === 'failed') {
     return (
       <p className="rounded border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-300">
-        O jogo não rodou. O console abaixo diz o arquivo e a linha.
+        O jogo não rodou. O console abaixo diz o que aconteceu.
       </p>
     )
   }

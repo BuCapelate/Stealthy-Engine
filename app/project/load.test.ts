@@ -1,9 +1,9 @@
-import { describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import { DEFAULT_ENTITY_COLOR, Entity, Scene, TileMap } from '@/engine'
-import { populateScene, soundsFrom, syncEntity, toEntity, toTileMap } from './load'
+import { DEFAULT_ENTITY_COLOR, Entity, FIXED_STEP, Scene, TileMap } from '@/engine'
+import { ProjectGame, populateScene, soundsFrom, syncEntity, toEntity, toTileMap } from './load'
 
-import type { EntityData, TileMapData } from './format'
+import type { EntityData, ProjectFile, SceneFile, TileMapData } from './format'
 import type { LoadOptions } from './load'
 
 /** Devolve o caminho recebido, para o teste conferir o que foi pedido ao armazenamento. */
@@ -243,6 +243,116 @@ describe('entidade com script', () => {
 
     expect(placed[0].entity).toBeInstanceOf(Heroi)
     expect(placed[1].entity).not.toBeInstanceOf(Heroi)
+  })
+})
+
+/**
+ * Contexto 2d de mentira, que só responde ao que o Renderer chama. O ambiente de teste é
+ * node, sem DOM, então o dublê vive aqui e nunca em engine/.
+ */
+function fakeCanvas(): HTMLCanvasElement {
+  const noop = () => {}
+  const context = {
+    imageSmoothingEnabled: true,
+    fillStyle: '',
+    strokeStyle: '',
+    save: noop,
+    restore: noop,
+    translate: noop,
+    clearRect: noop,
+    fillRect: noop,
+    strokeRect: noop,
+    beginPath: noop,
+    arc: noop,
+    fill: noop,
+    drawImage: noop,
+  }
+
+  // Só o que o Renderer chama: o cast evita reproduzir a interface inteira do canvas.
+  return { getContext: () => context } as unknown as HTMLCanvasElement
+}
+
+/**
+ * requestAnimationFrame de mentira: o laço só anda quando o teste manda, entregando um
+ * quadro de FIXED_STEP segundos.
+ */
+function fakeFrame(): () => void {
+  let pending: FrameRequestCallback | null = null
+  const now = vi.spyOn(performance, 'now').mockImplementation(() => 0)
+
+  globalThis.requestAnimationFrame = (callback: FrameRequestCallback) => {
+    pending = callback
+    return 1
+  }
+  globalThis.cancelAnimationFrame = () => {
+    pending = null
+  }
+
+  return () => {
+    const callback = pending
+    if (callback === null) throw new Error('o laço não pediu quadro nenhum')
+    pending = null
+    callback(FIXED_STEP * 1000)
+    now.mockImplementation(() => FIXED_STEP * 1000)
+  }
+}
+
+function restoreFrames(): void {
+  Reflect.deleteProperty(globalThis, 'requestAnimationFrame')
+  Reflect.deleteProperty(globalThis, 'cancelAnimationFrame')
+  vi.restoreAllMocks()
+}
+
+const projectData = (): ProjectFile => ({
+  format: 1,
+  name: 'Jogo',
+  width: 320,
+  height: 180,
+  scale: 2,
+  keys: {},
+  scenes: ['fase1'],
+  startScene: 'fase1',
+})
+
+const sceneData = (): SceneFile => ({
+  format: 1,
+  name: 'Fase 1',
+  tileMap: null,
+  entities: [entityData()],
+})
+
+describe('ProjectGame', () => {
+  afterEach(() => {
+    restoreFrames()
+  })
+
+  test('o onError passado nas opções chega ao script que lança dentro do passo', () => {
+    class Broken extends Entity {
+      update(): void {
+        throw new Error('bum: this.nada.x')
+      }
+    }
+
+    const frame = fakeFrame()
+    const places: string[] = []
+    const errors: unknown[] = []
+
+    const game = new ProjectGame(fakeCanvas(), projectData(), sceneData(), {
+      ...options,
+      entityClass: () => Broken,
+      onError: (place, error) => {
+        places.push(place)
+        errors.push(error)
+      },
+    })
+
+    game.start()
+    frame()
+
+    expect(places).toEqual(['no passo do jogo'])
+    expect((errors[0] as Error).message).toContain('bum: this.nada.x')
+
+    game.stop()
   })
 })
 

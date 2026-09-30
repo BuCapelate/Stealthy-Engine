@@ -44,6 +44,8 @@ export const FOLDERS: Readonly<typeof layout.folders> = layout.folders
 export interface ProjectFile {
   format: number
   name: string
+  /** Identidade do jogo exportado, que vira o `appId` e a pasta de save; o `name` é só o que aparece na tela. */
+  id?: string
   /** Resolução interna, em pixels de mundo. */
   width: number
   height: number

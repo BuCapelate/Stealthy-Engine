@@ -71,7 +71,10 @@ const options = readArguments(process.argv.slice(2))
 if (!options.skipBuild) run(process.execPath, [require.resolve('next/dist/bin/next'), 'build'])
 
 const dataDir = path.join(root, 'dist', 'jogo-local', 'dados')
-const { problems } = buildGameData(options.projectDir, dataDir)
+// `semearId: false` porque isto é prévia: ver o jogo rodando não pode mexer no `projeto.json`
+// do usuário, que costuma estar no controle de versão dele. Quem grava a identidade é a
+// exportação de verdade.
+const { problems } = buildGameData(options.projectDir, dataDir, { semearId: false })
 if (problems.length > 0) {
   for (const problem of problems) console.error(problem)
   process.exit(1)

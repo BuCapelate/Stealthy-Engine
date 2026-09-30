@@ -95,7 +95,9 @@ guardar num campo `static` ou ler uma constante dele no topo do arquivo não fun
 ## Quando dá errado
 
 Erro de sintaxe aparece no console do editor **antes** de o jogo começar, com o arquivo e a
-linha, em português. Erro que só acontece rodando também cai lá, dizendo o arquivo.
+linha, em português. Erro que só acontece rodando também cai lá, dizendo **em que parte do jogo**
+aconteceu — no passo, ao gravar o save — e a mensagem. Aí não espere a linha: o que roda é o
+JavaScript gerado a partir do seu script, e o número que apareceria seria o dele, não o seu.
 
 Se o jogo não começa, o console é o primeiro lugar para olhar.
 
@@ -106,3 +108,8 @@ vivo: um `setInterval`, um `addEventListener` no `window` ou um som criado por f
 pé até a página recarregar.
 
 Se o seu script criar algo assim, desfaça no `onDestroy` da entidade.
+
+---
+
+Anterior: [04 — Câmera](04-camera.md) · Próximo:
+[06 — O editor, de ponta a ponta](06-o-editor.md) · Índice: [../INDICE.md](../INDICE.md)

@@ -87,6 +87,12 @@ function saveStorage(): SaveStorage | undefined {
 export default function JogoPage() {
   const [state, setState] = useState<State>({ status: 'loading' })
 
+  // setState do React já é estável entre renders: o useCallback aqui só evita recriar
+  // create() em Running a cada render de JogoPage.
+  const fail = useCallback((message: string) => {
+    setState({ status: 'failed', message })
+  }, [])
+
   useEffect(() => {
     let cancelled = false
 
@@ -105,14 +111,16 @@ export default function JogoPage() {
     }
   }, [])
 
-  // Erro dentro de um quadro estoura no laço do navegador, fora de qualquer try nosso.
-  // Quem joga vê a frase em vez de uma tela congelada sem explicação.
+  // Erro de dentro de um quadro chega pelo onError do jogo, ligado em Running abaixo.
+  // Este ouvinte de window cobre o que acontece fora do quadro: o carregamento, um
+  // await de script, um handler de HTML. Quem joga vê a frase em vez de uma tela
+  // congelada sem explicação.
   useEffect(() => {
     const onError = (event: ErrorEvent) => {
-      setState({ status: 'failed', message: messageOf(event.error ?? event.message) })
+      fail(messageOf(event.error ?? event.message))
     }
     const onRejection = (event: PromiseRejectionEvent) => {
-      setState({ status: 'failed', message: messageOf(event.reason) })
+      fail(messageOf(event.reason))
     }
 
     window.addEventListener('error', onError)
@@ -121,7 +129,7 @@ export default function JogoPage() {
       window.removeEventListener('error', onError)
       window.removeEventListener('unhandledrejection', onRejection)
     }
-  }, [])
+  }, [fail])
 
   return (
     <main className="flex min-h-screen items-center justify-center overflow-auto bg-black text-neutral-100">
@@ -133,12 +141,12 @@ export default function JogoPage() {
         </p>
       )}
 
-      {state.status === 'ready' && <Running loaded={state.loaded} />}
+      {state.status === 'ready' && <Running loaded={state.loaded} onError={fail} />}
     </main>
   )
 }
 
-function Running({ loaded }: { loaded: LoadedGame }) {
+function Running({ loaded, onError }: { loaded: LoadedGame; onError: (message: string) => void }) {
   const { project, scene, manifest, dataUrl } = loaded
 
   const create = useCallback(
@@ -152,9 +160,12 @@ function Running({ loaded }: { loaded: LoadedGame }) {
         entityClass: entityClassFrom(registry),
         sounds: soundsFrom(manifest.assets, assetUrl),
         save: saveStorage(),
+        // O `place` da engine é fragmento em minúsculas ("no passo do jogo"): vira frase
+        // aqui, porque quem joga lê isto depois de "O jogo não pôde continuar.".
+        onError: (place, error) => onError(`Houve um erro ${place}: ${messageOf(error)}`),
       })
     },
-    [project, scene, manifest, dataUrl],
+    [project, scene, manifest, dataUrl, onError],
   )
 
   return (

@@ -21,7 +21,7 @@ import type {
   SpriteData,
   TileMapData,
 } from './format'
-import type { SaveStorage, Scene, Shape } from '@/engine'
+import type { GameOptions, SaveStorage, Scene, Shape } from '@/engine'
 
 /**
  * Uma classe de entidade que dá para instanciar, que é o que o script do usuário
@@ -49,6 +49,8 @@ export interface LoadOptions {
   sounds?: Record<string, string>
   /** Onde o save é guardado. Sem isto, como no Jogar do editor, ele dura só a partida. */
   save?: SaveStorage
+  /** Para onde vai o erro que o laço absorveu: o console do editor, ou a tela de quem joga. */
+  onError?: GameOptions['onError']
 }
 
 /** Extensões de arquivo que o navegador toca como som. */
@@ -181,6 +183,7 @@ export class ProjectGame extends Game {
       height: project.height,
       keys: project.keys,
       save: options.save,
+      onError: options.onError,
     })
 
     // Antes das entidades: um script pode tocar som já no primeiro passo.

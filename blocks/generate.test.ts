@@ -354,4 +354,67 @@ describe('nome que não vira código', () => {
 
     expect(text).toBe('Coisa: um bloco de save está sem nome.')
   })
+
+  test('variável lida por um save.set é recusada, se não foi criada', () => {
+    const text = message(() =>
+      generate(
+        script(
+          [
+            {
+              kind: 'update',
+              body: [{ kind: 'saveSet', key: 'recorde', value: { kind: 'variable', name: 'vidas' } }],
+            },
+          ],
+          [],
+        ),
+      ),
+    )
+
+    expect(text).toBe('Coisa: a variável "vidas" é usada, mas não foi criada.')
+  })
+
+  test('save sem nome lido para variar outra variável é recusado', () => {
+    const text = message(() =>
+      generate(
+        script(
+          [
+            {
+              kind: 'update',
+              body: [
+                {
+                  kind: 'changeVariable',
+                  name: 'pontos',
+                  by: { kind: 'saveGet', key: '', fallback: 0 },
+                },
+              ],
+            },
+          ],
+          [{ name: 'pontos', value: 0 }],
+        ),
+      ),
+    )
+
+    expect(text).toBe('Coisa: um bloco de save está sem nome.')
+  })
+
+  test('save sem nome dentro do valor guardado por um save.set é recusado', () => {
+    const text = message(() =>
+      generate(
+        script([
+          {
+            kind: 'update',
+            body: [
+              {
+                kind: 'saveSet',
+                key: 'recorde',
+                value: { kind: 'saveGet', key: ' ', fallback: 0 },
+              },
+            ],
+          },
+        ]),
+      ),
+    )
+
+    expect(text).toBe('Coisa: um bloco de save está sem nome.')
+  })
 })

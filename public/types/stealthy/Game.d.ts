@@ -16,6 +16,8 @@ export interface GameOptions {
     background?: string;
     /** Onde o save é guardado. Sem isto, ele vive só enquanto o jogo roda. */
     save?: SaveStorage;
+    /** Para onde vai o erro que o laço absorveu, com o lugar em pt-BR. Sem isto, ele sai no console. */
+    onError?: (place: string, error: unknown) => void;
 }
 /**
  * O jogo inteiro: cena, entrada, desenho e tempo. Estenda para guardar
@@ -37,6 +39,8 @@ export declare class Game {
     /** O pedaço do mundo que aparece na tela. */
     readonly camera: Camera;
     private listeners;
+    private readonly onError?;
+    private isReporting;
     constructor(options: GameOptions);
     /** Começa a rodar. */
     start(): void;
@@ -49,4 +53,5 @@ export declare class Game {
     /** Avisa a cada quadro desenhado. Devolve a função que cancela a inscrição. */
     subscribe(listener: () => void): () => void;
     private notify;
+    private reportLoopError;
 }

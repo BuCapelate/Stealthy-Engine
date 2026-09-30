@@ -7,8 +7,8 @@ export interface SaveStorage {
   read(): unknown
   /**
    * Grava tudo. Chamado no máximo uma vez por quadro, e só quando algo mudou. O objeto
-   * continua sendo da engine: serialize na hora, não guarde a referência. Não lance erro
-   * aqui, porque o laço do jogo para se um erro escapar.
+   * continua sendo da engine: serialize na hora, não guarde a referência. Erro que escapar
+   * daqui é registrado, e a mudança continua marcada para a gravação seguinte.
    */
   write(values: Readonly<Record<string, SaveValue>>): void
 }
@@ -55,7 +55,11 @@ export class Save {
     return typeof value === typeof fallback ? value : fallback
   }
 
-  /** Guarda um valor na chave. O jogo grava sozinho, logo depois do quadro. */
+  /**
+   * Guarda um valor na chave. O jogo grava sozinho, logo depois do quadro. Valor que não é
+   * número finito, texto ou true/false lança erro, e dentro do Game o laço sobrevive: a falha
+   * é registrada e o quadro seguinte acontece.
+   */
   set(key: string, value: SaveValue): void {
     if (typeof key !== 'string' || key.trim() === '') {
       throw new Error('save.set: a chave deveria ser um texto não vazio.')
@@ -97,7 +101,6 @@ export class Save {
   }
 
   private isEmpty(): boolean {
-    for (const key in this.values) return false
-    return true
+    return Object.keys(this.values).length === 0
   }
 }

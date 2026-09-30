@@ -28,7 +28,7 @@ function fileOf(writer: { file: string | null }): string {
   return writer.file
 }
 
-type DiskCall = 'readFileSync' | 'statSync' | 'renameSync' | 'copyFileSync'
+type DiskCall = 'readFileSync' | 'statSync' | 'renameSync' | 'copyFileSync' | 'writeFileSync'
 
 /**
  * Faz uma chamada de `fs` lançar com `code` só quando `matches` aceita os argumentos, e chama
@@ -56,6 +56,12 @@ function corruptCopiesIn(folder: string): string[] {
   return readdirSync(folder).filter((name) => name.startsWith('save.corrompido'))
 }
 
+/** Os temporários de gravação que sobraram na pasta, qualquer que seja o nome deles. */
+function temporariesIn(folder: string): string[] {
+  if (!existsSync(folder)) return []
+  return readdirSync(folder).filter((name) => name.endsWith('.tmp'))
+}
+
 function hasLogged(log: { mock: { calls: unknown[][] } }, ...parts: string[]): boolean {
   return log.mock.calls.some(([message]) => parts.every((part) => String(message).includes(part)))
 }
@@ -70,6 +76,9 @@ beforeEach(() => {
 afterEach(() => {
   // Antes da limpeza: um espião de fs que sobrasse chegaria ao rmSync e ao próximo teste.
   vi.restoreAllMocks()
+  // vi.restoreAllMocks() não desliga temporizador falso: sem isto, o teste que usa
+  // vi.useFakeTimers() vazaria o timer falso para os testes seguintes deste arquivo.
+  vi.useRealTimers()
   rmSync(workspace, { recursive: true, force: true })
 })
 
@@ -181,10 +190,11 @@ describe('ler', () => {
       mkdirSync(user, { recursive: true })
       const file = path.join(user, 'save.json')
       writeFileSync(file, '{"fase":5}')
-      failWhen(call, code, ([target]) => target === file)
+      const locked = failWhen(call, code, ([target]) => target === file)
 
       expect(save.readSave(user, beside)).toBe('{}')
       expect(hasLogged(quiet, file, code)).toBe(true)
+      locked.mockRestore()
       expect(readFileSync(file, 'utf8')).toBe('{"fase":5}')
       expect(corruptCopiesIn(user)).toEqual([])
       expect(corruptCopiesIn(beside)).toEqual([])
@@ -207,6 +217,324 @@ describe('ler', () => {
   })
 })
 
+describe('a pasta que os jogos dividiam antes de cada um ter a sua', () => {
+  /** A pasta antiga, irmã da deste jogo: as duas vivem dentro da pasta do usuário. */
+  function sharedFolder(text: string | null): string {
+    const folder = path.join(workspace, 'usuario', 'Jogo Stealthy')
+    mkdirSync(folder, { recursive: true })
+    if (text !== null) writeFileSync(path.join(folder, 'save.json'), text)
+    return folder
+  }
+
+  /** A marca de save migrado, que fica na pasta antiga ao lado do save dela. */
+  function markFile(folder: string): string {
+    return path.join(folder, 'save.migrado.json')
+  }
+
+  test('pasta nova sem save: vale o progresso da pasta antiga', () => {
+    const shared = sharedFolder('{"fase":7}')
+    mkdirSync(user, { recursive: true })
+
+    expect(save.readSave(user, beside, undefined, shared)).toBe('{"fase":7}')
+  })
+
+  test('depois da primeira gravação, só a pasta nova vale, e a antiga fica intacta', () => {
+    const shared = sharedFolder('{"fase":7}')
+    mkdirSync(user, { recursive: true })
+    const writer = save.createSaveWriter(user, 60_000)
+
+    writer.write('{"fase":8}')
+    expect(save.readLatestSave(writer, user, beside, shared)).toBe('{"fase":8}')
+    expect(readFileSync(path.join(user, 'save.json'), 'utf8')).toBe('{"fase":8}')
+    expect(readdirSync(shared)).toEqual(['save.json'])
+    expect(readFileSync(path.join(shared, 'save.json'), 'utf8')).toBe('{"fase":7}')
+  })
+
+  test('save estragado na pasta antiga não é posto de lado: lá nada é criado nem renomeado', () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const shared = sharedFolder('{quebrado')
+    mkdirSync(user, { recursive: true })
+
+    expect(save.readSave(user, beside, undefined, shared)).toBe('{}')
+    expect(readdirSync(shared)).toEqual(['save.json'])
+    expect(readFileSync(path.join(shared, 'save.json'), 'utf8')).toBe('{quebrado')
+    expect(corruptCopiesIn(user)).toEqual([])
+    expect(quiet).not.toHaveBeenCalled()
+  })
+
+  test('pasta antiga que nem existe não derruba nada, e não é criada', () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const missing = path.join(workspace, 'usuario', 'Jogo Que Nunca Existiu')
+    mkdirSync(user, { recursive: true })
+
+    expect(save.readSave(user, beside, undefined, missing)).toBe('{}')
+    expect(existsSync(missing)).toBe(false)
+    expect(quiet).not.toHaveBeenCalled()
+  })
+
+  test('o save ao lado do executável continua valendo antes do da pasta antiga', () => {
+    const shared = sharedFolder('{"fase":7}')
+    writeFileSync(path.join(beside, 'save.json'), '{"fase":3}')
+    mkdirSync(user, { recursive: true })
+
+    expect(save.readSave(user, beside, undefined, shared)).toBe('{"fase":3}')
+  })
+
+  test('jogo em pasta não herda o save da pasta antiga', () => {
+    const shared = sharedFolder('{"fase":7}')
+
+    expect(save.readSave(beside, beside, undefined, shared)).toBe('{}')
+    expect(readdirSync(shared)).toEqual(['save.json'])
+  })
+
+  test('abriu e fechou sem gravar: a pasta antiga não fica marcada, e o próximo jogo ainda herda', () => {
+    const shared = sharedFolder('{"fase":7}')
+    const other = path.join(workspace, 'usuario', 'Outro Jogo')
+    mkdirSync(user, { recursive: true })
+    mkdirSync(other, { recursive: true })
+
+    // O jogador abriu o jogo, viu o menu e fechou: nada chegou à pasta própria, então ninguém
+    // levou o save de lá, e reivindicá-lo trancaria os outros jogos fora de um save sem dono.
+    const writer = save.createSaveWriter(user, 60_000)
+    expect(save.readLatestSave(writer, user, beside, shared)).toBe('{"fase":7}')
+    expect(writer.flush()).toBe(true)
+
+    expect(existsSync(markFile(shared))).toBe(false)
+    expect(readdirSync(shared)).toEqual(['save.json'])
+    expect(existsSync(path.join(user, 'save.json'))).toBe(false)
+
+    const otherWriter = save.createSaveWriter(other, 60_000)
+    expect(save.readLatestSave(otherWriter, other, beside, shared)).toBe('{"fase":7}')
+  })
+
+  test('a marca aparece depois da primeira gravação na pasta do jogo, e o segundo começa do zero', () => {
+    const shared = sharedFolder('{"fase":7}')
+    const other = path.join(workspace, 'usuario', 'Outro Jogo')
+    mkdirSync(user, { recursive: true })
+    mkdirSync(other, { recursive: true })
+    const writer = save.createSaveWriter(user, 60_000)
+
+    expect(save.readLatestSave(writer, user, beside, shared)).toBe('{"fase":7}')
+    expect(existsSync(markFile(shared))).toBe(false)
+
+    writer.write('{"fase":8}')
+    expect(writer.flush()).toBe(true)
+
+    const mark = JSON.parse(readFileSync(markFile(shared), 'utf8'))
+    expect(mark.migratedTo).toBe(path.basename(user))
+    // A marca diz para quem o save foi, e nunca o que havia dentro dele.
+    expect(readFileSync(markFile(shared), 'utf8')).not.toContain('fase')
+    expect(readdirSync(shared).sort()).toEqual(['save.json', 'save.migrado.json'])
+    expect(readFileSync(path.join(shared, 'save.json'), 'utf8')).toBe('{"fase":7}')
+
+    expect(save.readSave(other, beside, undefined, shared)).toBe('{}')
+  })
+
+  test('a marca não leva caminho nenhum dentro, só o nome da pasta de quem levou', () => {
+    const shared = sharedFolder('{"fase":7}')
+    mkdirSync(user, { recursive: true })
+    const writer = save.createSaveWriter(user, 60_000)
+
+    expect(save.readLatestSave(writer, user, beside, shared)).toBe('{"fase":7}')
+    writer.write('{"fase":8}')
+    expect(writer.flush()).toBe(true)
+
+    // Outros jogos leem esta pasta: um caminho aqui contaria a eles o nome de usuário do
+    // sistema e que jogos há nele. O JSON escapa a barra invertida, então a comparação é com
+    // os valores de dentro da marca, e não com o texto do arquivo.
+    const mark = JSON.parse(readFileSync(markFile(shared), 'utf8'))
+    expect(Object.keys(mark).sort()).toEqual(['at', 'migratedTo'])
+    expect(Object.values(mark).some((value) => String(value).includes(path.sep))).toBe(false)
+    expect(mark.migratedTo).toBe('Meu Jogo')
+  })
+
+  test('a marca da versão anterior, com o caminho dentro, segue sendo do dono dela', () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const shared = sharedFolder('{"fase":7}')
+    mkdirSync(user, { recursive: true })
+
+    // Três campos, como gravava a versão que ainda guardava o caminho absoluto. Quem diz de
+    // quem a marca é sempre foi o `migratedTo`, e o conteúdo dele não mudou: quem levou o save
+    // na versão antiga continua se reconhecendo, em vez de começar do zero numa atualização.
+    const old =
+      '{"migratedTo":"Meu Jogo","folder":"C:\\\\Users\\\\alguem\\\\AppData\\\\Roaming\\\\Meu Jogo","at":"2026-01-01T00:00:00.000Z"}'
+    writeFileSync(markFile(shared), old)
+
+    expect(save.readSave(user, beside, undefined, shared)).toBe('{"fase":7}')
+    expect(readFileSync(markFile(shared), 'utf8')).toBe(old)
+    expect(quiet).not.toHaveBeenCalled()
+  })
+
+  test('o jogo que levou o save segue lendo de lá, e não reescreve a marca', () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const shared = sharedFolder('{"fase":7}')
+    mkdirSync(user, { recursive: true })
+    const writer = save.createSaveWriter(user, 60_000)
+
+    expect(save.readLatestSave(writer, user, beside, shared)).toBe('{"fase":7}')
+    writer.write('{"fase":8}')
+    expect(writer.flush()).toBe(true)
+    const mark = readFileSync(markFile(shared), 'utf8')
+
+    // O save da pasta própria sumiu, e o jogo volta a herdar de lá, porque a marca é dele.
+    rmSync(path.join(user, 'save.json'))
+    expect(save.readLatestSave(writer, user, beside, shared)).toBe('{"fase":7}')
+    writer.write('{"fase":9}')
+    expect(writer.flush()).toBe(true)
+
+    expect(readFileSync(markFile(shared), 'utf8')).toBe(mark)
+    expect(quiet).not.toHaveBeenCalled()
+    expect(readdirSync(shared).sort()).toEqual(['save.json', 'save.migrado.json'])
+  })
+
+  test('outro jogo chegou primeiro à marca: o aviso diz isso, e a marca dele fica', () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const shared = sharedFolder('{"fase":7}')
+    mkdirSync(user, { recursive: true })
+    const writer = save.createSaveWriter(user, 60_000)
+
+    // Os dois jogos abriram juntos: nenhum viu marca ao ler, e o outro gravou primeiro.
+    expect(save.readLatestSave(writer, user, beside, shared)).toBe('{"fase":7}')
+    const existing = '{"migratedTo":"Outro Jogo"}'
+    writeFileSync(markFile(shared), existing)
+
+    writer.write('{"fase":8}')
+    expect(writer.flush()).toBe(true)
+
+    expect(
+      hasLogged(quiet, 'Não deu para marcar o save migrado', markFile(shared), 'chegou primeiro'),
+    ).toBe(true)
+    expect(readFileSync(markFile(shared), 'utf8')).toBe(existing)
+    expect(readFileSync(path.join(user, 'save.json'), 'utf8')).toBe('{"fase":8}')
+  })
+
+  test('com a marca de outro jogo, começa do zero e o save antigo continua intacto', () => {
+    const shared = sharedFolder('{"fase":7}')
+    const existing = '{"migratedTo":"com.stealthy.jogo.outro-1a2b3c4d"}'
+    writeFileSync(markFile(shared), existing)
+    mkdirSync(user, { recursive: true })
+
+    expect(save.readSave(user, beside, undefined, shared)).toBe('{}')
+    expect(readFileSync(path.join(shared, 'save.json'), 'utf8')).toBe('{"fase":7}')
+    expect(readFileSync(markFile(shared), 'utf8')).toBe(existing)
+    expect(readdirSync(shared).sort()).toEqual(['save.json', 'save.migrado.json'])
+  })
+
+  test('marca que não diz para quem o save foi conta como de outro jogo: começa do zero', () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const shared = sharedFolder('{"fase":7}')
+    const existing = '{"at":"2026-09-24T12:00:00.000Z"}'
+    writeFileSync(markFile(shared), existing)
+    mkdirSync(user, { recursive: true })
+
+    expect(save.readSave(user, beside, undefined, shared)).toBe('{}')
+    expect(quiet).not.toHaveBeenCalled()
+    expect(readFileSync(markFile(shared), 'utf8')).toBe(existing)
+    expect(readFileSync(path.join(shared, 'save.json'), 'utf8')).toBe('{"fase":7}')
+  })
+
+  test('marca grande demais conta como de outro jogo, e não vai inteira para a memória', () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const shared = sharedFolder('{"fase":7}')
+    const huge = `{"migratedTo":"Meu Jogo","x":"${'a'.repeat(save.MAX_SAVE_BYTES)}"}`
+    writeFileSync(markFile(shared), huge)
+    mkdirSync(user, { recursive: true })
+    const reads = vi.spyOn(fs, 'readFileSync')
+
+    expect(save.readSave(user, beside, undefined, shared)).toBe('{}')
+    expect(reads.mock.calls.some(([target]) => target === markFile(shared))).toBe(false)
+    expect(quiet).not.toHaveBeenCalled()
+    expect(readFileSync(markFile(shared), 'utf8')).toBe(huge)
+    expect(readFileSync(path.join(shared, 'save.json'), 'utf8')).toBe('{"fase":7}')
+  })
+
+  test('marca que não deu para ler conta como de outro jogo: começa do zero, avisa, e fica', () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const shared = sharedFolder('{"fase":7}')
+    const existing = '{"migratedTo":"Meu Jog'
+    writeFileSync(markFile(shared), existing)
+    mkdirSync(user, { recursive: true })
+
+    let text: string | undefined
+    expect(() => {
+      text = save.readSave(user, beside, undefined, shared)
+    }).not.toThrow()
+    expect(text).toBe('{}')
+    expect(hasLogged(quiet, 'Não deu para ler a marca de save migrado', markFile(shared))).toBe(
+      true,
+    )
+    expect(readFileSync(markFile(shared), 'utf8')).toBe(existing)
+    expect(readFileSync(path.join(shared, 'save.json'), 'utf8')).toBe('{"fase":7}')
+  })
+
+  test('marca que não deu para gravar: o progresso herdado fica guardado mesmo assim', () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const shared = sharedFolder('{"fase":7}')
+    mkdirSync(user, { recursive: true })
+    const writer = save.createSaveWriter(user, 60_000)
+
+    expect(save.readLatestSave(writer, user, beside, shared)).toBe('{"fase":7}')
+    failWhen('writeFileSync', 'EPERM', ([target]) => target === markFile(shared))
+
+    writer.write('{"fase":8}')
+    expect(() => {
+      expect(writer.flush()).toBe(true)
+    }).not.toThrow()
+    expect(hasLogged(quiet, 'Não deu para marcar o save migrado', markFile(shared), 'EPERM')).toBe(
+      true,
+    )
+    expect(readFileSync(path.join(user, 'save.json'), 'utf8')).toBe('{"fase":8}')
+    expect(readdirSync(shared)).toEqual(['save.json'])
+    expect(readFileSync(path.join(shared, 'save.json'), 'utf8')).toBe('{"fase":7}')
+  })
+
+  test('writer sem pasta: a reivindicação não deixa marca, porque nada chega ao disco', () => {
+    const shared = sharedFolder('{"fase":7}')
+    mkdirSync(user, { recursive: true })
+    const writer = save.createSaveWriter(null, 60_000)
+
+    // `readLatestSave` nunca junta as duas coisas, mas `readSave` e `createSaveWriter` são
+    // exportados e dá para chamá-los assim. Com o save só na memória, marcar diria que este
+    // jogo levou um progresso que nenhum disco tem.
+    const text = save.readSave(user, beside, undefined, shared, writer.claimSharedSave)
+    expect(text).toBe('{"fase":7}')
+
+    writer.write('{"fase":8}')
+    expect(writer.flush()).toBe(false)
+    expect(writer.pendingText).toBe('{"fase":8}')
+    expect(existsSync(markFile(shared))).toBe(false)
+    expect(readdirSync(shared)).toEqual(['save.json'])
+  })
+
+  test('sem migração não há marca: a pasta própria já tinha save', () => {
+    const shared = sharedFolder('{"fase":7}')
+    mkdirSync(user, { recursive: true })
+    writeFileSync(path.join(user, 'save.json'), '{"fase":9}')
+
+    expect(save.readSave(user, beside, undefined, shared)).toBe('{"fase":9}')
+    expect(existsSync(markFile(shared))).toBe(false)
+    expect(readdirSync(shared)).toEqual(['save.json'])
+  })
+
+  test('sem migração não há marca: a pasta antiga não tem save', () => {
+    const shared = sharedFolder(null)
+    mkdirSync(user, { recursive: true })
+
+    expect(save.readSave(user, beside, undefined, shared)).toBe('{}')
+    expect(existsSync(markFile(shared))).toBe(false)
+    expect(readdirSync(shared)).toEqual([])
+  })
+
+  test('sem migração não há marca: o save de lá está estragado', () => {
+    const shared = sharedFolder('{quebrado')
+    mkdirSync(user, { recursive: true })
+
+    expect(save.readSave(user, beside, undefined, shared)).toBe('{}')
+    expect(existsSync(markFile(shared))).toBe(false)
+    expect(readdirSync(shared)).toEqual(['save.json'])
+  })
+})
+
 describe('gravar', () => {
   test('pedidos seguidos viram uma gravação só, com o último', () => {
     const writer = save.createSaveWriter(beside, 60_000)
@@ -217,14 +545,34 @@ describe('gravar', () => {
 
     writer.flush()
     expect(readFileSync(fileOf(writer), 'utf8')).toBe('{"recorde":2}')
-    expect(existsSync(`${fileOf(writer)}.tmp`)).toBe(false)
+    expect(temporariesIn(beside)).toEqual([])
   })
 
-  test('grava sozinho depois da espera', async () => {
-    const writer = save.createSaveWriter(beside, 10)
+  test('o temporário leva o pid, para duas cópias do jogo não gravarem no mesmo arquivo', () => {
+    const writer = save.createSaveWriter(beside, 60_000)
+    const writes = vi.spyOn(fs, 'writeFileSync')
+
+    writer.write('{"recorde":3}')
+    expect(writer.flush()).toBe(true)
+
+    // Prova indireta: o mesmo processo sempre repete o pid, então o que se confere é que ele
+    // está no nome, e não que dois writers daqui usem temporários diferentes.
+    const temporary = String(writes.mock.calls[0][0])
+    expect(temporary.startsWith(`${fileOf(writer)}.`)).toBe(true)
+    expect(temporary).toContain(String(process.pid))
+    expect(temporary.endsWith('.tmp')).toBe(true)
+    expect(temporariesIn(beside)).toEqual([])
+  })
+
+  test('grava sozinho depois da espera', () => {
+    vi.useFakeTimers()
+    const writer = save.createSaveWriter(beside)
     writer.write('{"recorde":7}')
 
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    vi.advanceTimersByTime(499)
+    expect(existsSync(fileOf(writer))).toBe(false)
+
+    vi.advanceTimersByTime(1)
     expect(readFileSync(fileOf(writer), 'utf8')).toBe('{"recorde":7}')
   })
 
@@ -244,7 +592,7 @@ describe('gravar', () => {
     mkdirSync(gone)
     expect(writer.flush()).toBe(true)
     expect(readFileSync(fileOf(writer), 'utf8')).toBe('{"recorde":9}')
-    expect(existsSync(`${fileOf(writer)}.tmp`)).toBe(false)
+    expect(temporariesIn(gone)).toEqual([])
   })
 
   test('flush sem pedido não cria arquivo', () => {
@@ -338,7 +686,11 @@ describe('save que não deu para ler', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     markByFailedRead(writer, beside)
 
-    const swap = failWhen('renameSync', 'EBUSY', ([source]) => source === `${file}.tmp`)
+    const swap = failWhen(
+      'renameSync',
+      'EBUSY',
+      ([source]) => source === `${file}.${process.pid}.tmp`,
+    )
     writer.write('{"recorde":1}')
     expect(writer.flush()).toBe(false)
     expect(writer.flush()).toBe(false)

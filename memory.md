@@ -3,32 +3,62 @@
 > Lido em toda sessão via [CLAUDE.md](CLAUDE.md). Guarda o que não é derivável do código:
 > decisões com data, progresso, pendências. Manter curto; o que virou código sai daqui.
 
-## Estado atual (2026-09-23)
+## Estado atual (2026-09-29)
 
 > Para continuar no mesmo esquema de trabalho, ler também
 > [.claude/como-trabalhamos.md](.claude/como-trabalhamos.md), com o passo a passo da empresa, as
 > regras de git e o próximo passo. O arquivo é local: está no `.gitignore` e não vai para o
 > GitHub, então um clone novo não o tem.
 
-- **Commits:** Fase 3 (`2cd7af6`), a troca de nome (`40982b1`), a rodada 1 da Fase 4 (`e7bf424`) e
-  a rodada 2, o save (`a85f78c`, de 2026-09-22), estão no GitHub. O `PL-4-04` (linha abaixo) está
-  em execução, e o que ele mudou aguarda autorização do usuário para entrar no git.
+- **Commits:** Fase 3 (`2cd7af6`), a troca de nome (`40982b1`), a rodada 1 da Fase 4 (`e7bf424`),
+  a rodada 2, o save (`a85f78c`, de 2026-09-22), e o esquema da empresa do `PL-4-04` (`e910434`,
+  de 2026-09-24) estão no GitHub. O `PL-4-03` (linha abaixo) foi executado, e o que ele mudou
+  aguarda o fechamento e a autorização do usuário para entrar no git.
 - **Fases 0 a 3 concluídas.** O núcleo da engine roda, com o Pega-moedas verificado no navegador
   em `/exemplo`; o editor abre o `projeto-exemplo` com cena, inspetor, assets, console e Monaco; e
   a aba Blocos monta a moeda do exemplo. As datas estão em [memory-historico.md](memory-historico.md).
 - **Agora:** Fase 4, a exportação, em três rodadas. A **rodada 1** (o jogo roda sozinho, numa casca
   Electron própria, sem servidor e sem compilador) e a **rodada 2** (o save sobrevive a fechar e
   reabrir o jogo) estão concluídas e commitadas. Falta o botão Exportar.
-- **Planos do save.** O `PL-4-01` e o `PL-4-02`, com os achados das revisões da rodada 2, estão
-  **executados**. A auditoria do `PL-4-02` saiu **APROVADO COM ATENÇÕES**: 0 bloqueios, 6
-  importantes e 18 menores. Os 6 importantes viraram o `PL-4-03`, cujo **planejamento está parado**,
-  com as seções escritas, e retoma depois do `PL-4-04`. Os achados que o usuário deixou para depois
-  estão nas pendências de save, em "Pendências conhecidas do editor". A rodada 2 foi feita antes da
-  regra de um plano por alteração (decisão 80) e não tem plano próprio; não se escreve plano
-  retroativo, e o `PL-4-01` e o `PL-4-02` cobrem as correções.
-- **`PL-4-04`, o esquema da empresa, em execução** nesta sessão: designação de modelo e esforço por
-  serviço, cadeia proporcional ao tamanho, equipes de código em paralelo, sênior e integração,
-  auditoria por faixa e o verificador `npm run empresa:check` (decisões 83 a 91).
+- **Planos do save.** O `PL-4-01`, o `PL-4-02` e o `PL-4-03`, com os achados das revisões e da
+  auditoria da rodada 2, estão **executados**. A auditoria do `PL-4-02` saiu **APROVADO COM
+  ATENÇÕES**: 0 bloqueios, 6 importantes e 18 menores, e os 6 importantes viraram o `PL-4-03`. Os
+  achados que o usuário deixou para depois estão nas pendências de save, em "Pendências conhecidas
+  do editor". A rodada 2 foi feita antes da regra de um plano por alteração (decisão 80) e não tem
+  plano próprio; não se escreve plano retroativo, e o `PL-4-01` e o `PL-4-02` cobrem as correções.
+- **`PL-4-04`, o esquema da empresa, executado e commitado** em 2026-09-24: designação de modelo e
+  esforço por serviço, cadeia proporcional ao tamanho, equipes de código em paralelo, sênior e
+  integração, auditoria por faixa e o verificador `npm run empresa:check` (decisões 83 a 91).
+- **`PL-4-03` executado em 2026-09-24**, e foi o primeiro plano com as **três equipes de código em
+  paralelo** — Electron, Engine e Blocos em arquivos disjuntos, e a Documentação depois delas.
+  **Fechou:** a trava de instância única por jogo e o temporário de save por processo; o `.trim()`
+  na chave das peças de save; a proteção de borda do laço no `Game` (decisão 92), com o primeiro
+  `engine/Game.test.ts`; o teste de verdade da espera de 500 ms; três provas por reversão em
+  `blocks/generate.ts`; a identidade por jogo na exportação, com `appId` e `productName` próprios;
+  a pasta de save própria de cada jogo, com migração e marca (decisão 77 revista); e o recorte de
+  cinco menores. **Não fechou:** "o último a gravar vence", o ramo da chave de `Save.set`, que
+  segue lançando, e os 13 menores fora do recorte. A verificação na casca, com o jogo reexportado e
+  a trava de instância única provada à mão, foi feita em 2026-09-25, e a **auditoria independente
+  saiu BLOQUEADO** no mesmo dia, com 3 bloqueios, 7 importantes e 17 menores; os bloqueios viraram
+  o `PL-4-07`. Nada do `PL-4-03` foi commitado.
+- **`PL-4-07` executado em 2026-09-26**, para desbloquear o `PL-4-03`: três ondas de código e a
+  Documentação depois delas. **Fechou:** o destino do erro que a borda do laço absorve (decisão 93);
+  a identidade do jogo saindo do `id` e não do nome, com a forma do `appId` numa casa só
+  (decisão 94); a marca de migração que reivindicava sem migrar e guardava caminho absoluto; e o
+  `Scene.stepping` preso depois de um passo que lança. Já com os testes que os consertos da
+  auditoria, abaixo, acrescentaram, a suíte passa com **528 testes em 34 arquivos** e
+  `tsc --noEmit` limpo, medidos em 2026-09-29.
+- **As duas auditorias do `PL-4-07`, em 2026-09-29.** A primeira saiu **BLOQUEADO**, com 3
+  bloqueios, todos em código que o chefe escreveu, e os três foram conferidos e consertados: o
+  `writeProjectId`, que com um `projeto.json` que não fosse objeto simples gravava
+  `{"0":"fase1","id":"…"}` por cima do arquivo do usuário, e gravava sem temporário; o
+  `projeto.json` com BOM, que fazia `JSON.parse` falhar, a identidade cair na de reserva — a mesma
+  para todos — e o `id` nunca ser semeado; e o recorte do diff, que deixava
+  `examples/projeto-exemplo/projeto.json` e o `plan.md` de fora, julgados pelo disco em vez de como
+  alteração. A segunda saiu **APROVADO COM ATENÇÕES, com zero bloqueios**, e os achados de texto
+  dela são o que esta rodada fecha, aqui e em `docs/usando/07-save.md`. **Faltam** a prova por
+  reversão do `PL-4-07`, que não tem registro nenhum no repositório e é do chefe confirmar antes do
+  commit, e a autorização do usuário para o commit, que cobre o `PL-4-03` e o `PL-4-07` juntos.
 
 ## Como rodar
 
@@ -146,11 +176,28 @@ Decisões da rodada 2 da Fase 4, o save, **2026-09-13/14**:
 | 74 | A engine não grava disco: recebe um `SaveStorage` pelas opções do jogo. Guardar só marca a mudança, e o jogo grava no máximo uma vez por quadro |
 | 75 | A casca do jogo ganha um preload próprio com só ler e gravar o save. O processo principal escolhe onde ele mora, confere o remetente, aceita só JSON de objeto de até 1 MB e junta gravações de meio segundo |
 | 76 | Save estragado não derruba o jogo: vira `save.corrompido.json` e o jogo começa do zero. Com a pasta do executável travada, vale o save de lá até o primeiro save na pasta do usuário |
-| 77 | Jogo instalado grava o save na pasta do usuário, e jogo em pasta grava ao lado do executável. O desinstalador do instalador, que também roda ao atualizar, apaga a pasta de instalação. A casca reconhece o instalado pelo `Uninstall *.exe` ao lado do executável |
+| 77 | Jogo instalado grava o save na pasta do usuário, e jogo em pasta grava ao lado do executável. O desinstalador do instalador, que também roda ao atualizar, apaga a pasta de instalação. A casca reconhece o instalado pelo `Uninstall *.exe` ao lado do executável (revista em 2026-09-24) |
 | 78 | A casca do jogo não tem menu: o Ctrl+R do menu padrão recarregava o jogo no meio da partida. Ler o save grava antes o que estiver pendente, e devolve o pendente quando essa gravação falha |
 
 Sem o menu, o F12 das ferramentas de desenvolvedor voltou só para o jogo rodando fora do pacote,
 no `PL-4-01`; no jogo empacotado ele não abre nada.
+
+**A decisão 77 foi revista em 2026-09-24, pelo `PL-4-03`, e isto é mudança de compatibilidade.**
+Ela dizia que o jogo instalado grava na pasta do usuário, sem qualificar qual; com a identidade
+por jogo (`appId` e `productName` próprios, tirados do projeto), essa pasta passa a ser **própria
+de cada jogo**, derivada do `appId`. Com isso **fecha, para jogos de `id` diferente que
+conseguiram a pasta própria**, a pendência de dois jogos instalados dividirem o mesmo save, que
+estava em "Pendências conhecidas do editor" e voltou para lá estreita, com o que sobrou. **O
+recorte é esse, e não "nomes diferentes"**: copiar a pasta de um projeto e renomear o jogo dá dois
+nomes diferentes com o mesmo `id`, e dois jogos que não conseguiram pasta própria dividem a
+compartilhada por mais diferentes que sejam os nomes. O preço é quebra de
+caminho — um jogo já instalado deixaria de achar o próprio progresso —, e é por isso que existe a
+migração da primeira abertura, descrita em "Notas técnicas a não esquecer". **Em 2026-09-26 a
+decisão 94 tirou essa pasta de cima do nome do jogo:** ela continua derivada do `appId`, mas o
+`appId` passa a sair do `id` do `projeto.json`, e renomear o jogo não mexe mais nela. **O que
+separa um jogo do outro é o `id`, e não o nome:** dois projetos distintos de mesmo nome, nenhum
+dos dois com `id` gravado, seguem recebendo o mesmo `appId` e a mesma pasta — está na pendência
+estreita de "Pendências conhecidas do editor".
 
 Organização do trabalho, **2026-09-14**:
 
@@ -180,6 +227,14 @@ Esquema da empresa revisto pelo `PL-4-04`, **2026-09-22/23**, no lugar das decis
 | 90 | Durante plano aprovado a escrita é liberada **por caminho**, nunca `Edit`/`Write` secos, mais `npx tsc --noEmit` e `npx vitest run`. Seguem pedindo confirmação `npm install`, commit, push, o resto do `npx` e `node -e`; e ficam fora do `allow` `CLAUDE.md`, `.claude/**`, `package.json`, `package-lock.json`, `.gitignore`, o gate e `public/monaco/**` |
 | 91 | O esquema da empresa é conferido por `npm run empresa:check` (`tools/check-empresa.mjs`): frontmatter dos agentes, permissões e caminhos de hook, disparo seco dos três workflows, agente chamado que existe, cabeçalho e títulos do plano, frases do esquema antigo e a divisão deste arquivo. Documento de harness não tem gate próprio; este é o substituto |
 
+Uso da cadeia curta (decisão 85) em **2026-09-25**: o chefe corrigiu duas linhas de comentário em
+`engine/Scene.ts`, que explicavam o `try/finally` do passo pelo bug errado — diziam que a marca
+presa fazia "`sweep()` não rodar e `onDestroy` nunca chegar", e o `sweep()` é chamado dentro do
+próprio `update()` sem consultar `stepping`. O dano real é outro: `remove()` de fora do passo passa
+a enfileirar em vez de destacar. Comentário, sem mudança de lógica, num arquivo que já existia.
+Diagnóstico errado veio do parecer da auditoria e foi para o `PL-4-07` sem o chefe conferir; quem
+pegou foi o `stealthy-engine-nucleo`, provando que o cenário do plano passava com e sem a correção.
+
 Uso da cadeia curta (decisão 85) em **2026-09-23**: o chefe trocou, em `tools/check-empresa.mjs`,
 a constante `CANONICAL_TYPES` de `planejamento: 9` para `planejamento: 8`, com duas linhas de
 comentário explicando, porque o sênior de Planejamento toma o lugar do especialista da seção mais
@@ -189,6 +244,19 @@ Achado pelo `stealthy-electron-empacotamento` no modo seco, e a tabela canônica
 citam 9 — a contagem de tipos distintos em mais de um lugar do texto, inclusive no "Pronto quando"
 de P-04 — continuam abertos: estão fora da cerca desta equipe e vão como pendência ao
 chefe/Planejamento. Prova: `npm run empresa:check` sai 0.
+
+Decisão do usuário no `PL-4-03`, sobre o laço que morria com o save, **2026-09-24**:
+
+| # | Decisão |
+|---|---|
+| 92 | O laço do jogo ganha proteção de borda no `Game`: exceção que escape do passo da cena, da câmera ou do `flush` do save depois do quadro vira uma linha de console em pt-BR e o jogo continua rodando, em vez de o laço parar para sempre. O `throw` de valor inválido em `Save.set` fica onde está, e o mesmo conserto fecha o caminho `flush` → `afterFrame`. O preço, assumido pelo usuário: a borda **engole erro de script de quem programa** — um `this.x.y` de objeto inexistente passa a virar linha de console num laço que segue rodando. **Essa última frase foi superada em parte pela 93**, em 2026-09-26: o console é o destino de quem não passa `onError`, e com o callback ele **substitui** o console — o editor liga nele para registrar o erro, parar o jogo e marcar a partida como falha, e o jogo exportado, para mostrar a frase a quem joga |
+
+Decisões do `PL-4-07`, que desbloqueou o `PL-4-03`, **2026-09-25/26**:
+
+| # | Decisão |
+|---|---|
+| 93 | O erro que a borda da decisão 92 absorve volta a ter destino: `GameOptions` ganha `onError?: (place: string, error: unknown) => void`, **API pública**. Sem o callback o comportamento é o de antes, o `console.error` — o console é o padrão de quem não passa callback; **com ele, o callback substitui o console**. Os lugares são em pt-BR: `'no passo do jogo'`, `'ao avisar quem observa o jogo'`, `'ao gravar o save, depois do quadro'` e `'ao gravar o save, ao parar o jogo'`, porque `notify()` e o `flush()` do `stop()` ganharam borda própria. O editor liga em `log('erro', …)` + `stop()` + `failed`; o jogo exportado liga na frase que quem joga vê; e os ouvintes de `window` **ficam**, porque erro de fora do quadro continua existindo. A frase "O jogo continua rodando" é condicional ao laço estar rodando: no `stop()` ele já parou, e prometer o contrário seria mentir |
+| 94 | A identidade do jogo sai do `id` do `projeto.json`, não do nome: o campo é opcional na leitura e preservado na gravação, e o `appId` é `com.stealthy.jogo.<id>`. Projeto sem `id` recebe, na primeira exportação, exatamente o `<slug>-<digest>` que o nome produzia antes, então **o `appId` de um jogo já distribuído não muda um byte e ninguém perde save**; renomear passou a mudar só o `productName`. **Revê a 77 revista** e fecha o defeito de renomear um jogo já distribuído deixar órfão o progresso de quem joga — **só esse**: como a semeadura é função pura do nome, dois projetos distintos de mesmo nome e **sem `id`** recebem o mesmo, e copiar a pasta de um projeto leva o `id` do original junto, então nos dois casos os jogos seguem dividindo save (pendência estreita registrada em "Pendências conhecidas do editor"). A forma do `appId` tem **uma casa só**, `electron/game-app-id.cjs`, de onde a exportação (`tools/game-identity.mjs`) e a casca leem: a casca recusa o que a exportação não produziria e **registra o valor recusado**, em vez de cair calada na pasta que os jogos dividiam |
 
 ## Notas técnicas a não esquecer
 
@@ -207,6 +275,28 @@ chefe/Planejamento. Prova: `npm run empresa:check` sai 0.
   instalado grava na pasta do usuário, porque o desinstalador apaga a pasta de instalação
   (decisão 77). Salvar ao lado do executável falha quando a pasta é somente leitura, como num
   pendrive protegido. O caminho de reserva para a pasta do usuário é obrigatório.
+- **A pasta do save do jogo instalado é própria de cada jogo desde 2026-09-24**, derivada do
+  `appId` (decisões 77 revista e 94). Para ninguém perder progresso, o jogo lê o save da pasta
+  compartilhada antiga enquanto a pasta própria dele não tiver save. A marca `save.migrado.json` é
+  deixada lá **só depois da primeira gravação que dá certo na pasta própria**, e não na leitura:
+  reivindicar antes trancava os outros jogos fora de um save que jogo nenhum tinha levado. Ela diz
+  para qual identidade o save foi, e essa identidade é **só o nome da pasta própria**, nunca o
+  caminho, porque outros jogos leem essa pasta e um caminho contaria a eles o nome de usuário do
+  sistema. Outro jogo que abra depois e ache a marca começa do zero; quem deixou a marca reconhece a
+  sua e volta a ler de lá. O `save.json` antigo **nunca** é gravado, renomeado nem apagado: a marca é
+  arquivo próprio, ao lado, e não contém o conteúdo do save. Falha ao gravar a marca não derruba o
+  jogo, só loga em pt-BR, e o `EEXIST` diz o que de fato aconteceu, que é outro jogo ter chegado
+  primeiro. **Limite aceito:** dois jogos abertos no mesmo instante podem migrar os dois — o
+  `flag: 'wx'` garante que a marca do primeiro não é coberta, e não há trava.
+- **A exportação passou a gravar no `projeto.json` do usuário.** Até o `PL-4-07` ela só lia esse
+  arquivo; desde 2026-09-26, quando o projeto ainda não tem `id`, ela **escreve** nele o `id`
+  semeado (`writeProjectId`, em `tools/build-game.mjs`). É a única escrita fora da pasta de saída,
+  e é no projeto de quem usa a engine, que costuma estar no controle de versão dele: por isso
+  acrescenta uma linha em vez de reserializar o arquivo, confere a inserção antes de ir ao disco e
+  só cai na reserialização quando a conferência não bate, preserva o BOM no caminho da inserção, e
+  grava por temporário e `renameSync`. Falha ao gravar volta como problema em pt-BR, não como
+  stack trace. Sem essa gravação o `id` seria recalculado a cada exportação, e a identidade
+  voltaria a depender do nome.
 - **Tamanho do jogo exportado.** Entre 150 MB e 250 MB, porque cada jogo carrega o runtime do
   Electron. Aceito na decisão 24; inviabiliza mandar jogo por e-mail.
 
@@ -305,7 +395,33 @@ chefe/Planejamento. Prova: `npm run empresa:check` sai 0.
   gravando o invisível em prosa. O jeito seguro em markdown é mover texto por `git show` ou
   redirecionamento, nunca redigitando, e conferir depois com `grep`. Quem levantou foi o
   `stealthy-docs-memoria`, no P-11; o chefe deixou de fora na hora porque não estava no plano, e
-  agora entra, autorizado.
+  agora entra, autorizado. **Ampliação de 2026-09-24, achado da Electron no `PL-4-03`:** a barra
+  invertida também colapsa quando o escape passa pelo `command` do Bash, inclusive dentro de
+  heredoc com delimitador citado — o escape chega ao arquivo com o BOM já interpretado, e não é só
+  o parâmetro de conteúdo do `Write`/`Edit` que faz isso. A forma que funcionou foi montar a barra
+  por código, `String.fromCharCode(92) + 'uFEFF'`, e é parente da nota "barra invertida não
+  sobrevive ao heredoc do shell nesta máquina", acima.
+- **O `equipe.js` só detecta conflito na distribuição; violação de cerca durante a execução
+  passa.** Aconteceu no `PL-4-03`, em 2026-09-24: o sênior da Electron escreveu em
+  `electron/game-main.cjs`, que a §5 do plano dava a outro passo, sem os papéis de integração
+  serem acionados. O usuário **ratificou**, porque reverter deixaria a pasta nova do save sem a
+  leitura de reserva. Quem pegou foi a revisão, não o workflow; fechar esse furo é assunto de um
+  plano futuro do harness.
+- **Instrução do usuário vazou para dentro de agentes em execução.** No `PL-4-07`, em 2026-09-26,
+  dois especialistas receberam no próprio prompt uma "user request" que era uma mensagem do usuário
+  ao chefe, sem relação com a tarefa deles e pedindo escrita em arquivo de harness. **Os dois
+  recusaram** e devolveram ao chefe, tratando texto de canal indireto como dado e não como ordem,
+  que é a conduta certa. Vale registrado porque a barreira foi o **juízo dos agentes**, não o
+  harness: nada no workflow impediu o texto de chegar.
+- **`grep -i` não relaciona letra acentuada com a sem acento.** `grep -i icone` **não** acha
+  "Ícone", e por isso o chefe manteve um achado vivo por uma rodada inteira, em 2026-09-25. A busca
+  certa é `grep -inP "[iÍ]cone"`.
+- **A marca `stepping` da `Scene` não fica mais presa**, fechada por `finally` no `update()` pelo
+  `PL-4-07`, em 2026-09-26. Fica registrado o dano que ela causava, porque o diagnóstico falso
+  circulou da auditoria para o plano (acima, no uso da cadeia curta de 2026-09-25): `remove()`
+  chamado **de fora** do passo passava a enfileirar em vez de destacar — a entidade continua na
+  lista, quem só ia sair é marcado como morto, e sobre entidade já morta o `remove()` vira no-op que
+  engole o `onDestroy` a que ela tinha direito.
 
 ## Pendências conhecidas do editor
 
@@ -334,14 +450,95 @@ chefe/Planejamento. Prova: `npm run empresa:check` sai 0.
   é decisão a tomar quando um jogo precisar.
 - **O `out/` do Next leva o editor inteiro**, com Monaco, Blockly e `/exemplo`, e a casca serve
   tudo. A rodada 3 filtra o jogo para levar só a tela `/jogo`.
+- **Quatro avisos do Dependabot no DOMPurify 3.4.8**, que entra embutido no `monaco-editor` 0.56.0
+  (`package.json:32`, `package-lock.json` pinando `dompurify` em `3.4.8`): GHSA-55q2-fjhq-7xh7
+  (moderado, ≤ 3.4.12, XSS por subárvore solta depois da remoção do gancho `IN_PLACE`),
+  GHSA-cmwh-pvxp-8882 (moderado, ≤ 3.4.10, `ALLOWED_ATTR` poluído por `setConfig`),
+  GHSA-c2j3-45gr-mqc4 (baixo, ≤ 3.4.11) e GHSA-vxr8-fq34-vvx9 (baixo, < 3.4.9). Três fatos, cada
+  um com o arquivo que o prova: **`overrides` do npm não resolve**, porque o app não carrega o
+  pacote de `node_modules` e sim a cópia de `public/monaco/vs`, com o DOMPurify dentro do bundle
+  (`app/editor/monaco.ts:15,83-91`, o `MONACO_ROOT = '/monaco/vs'` carregado pelo AMD;
+  `tools/copy-monaco.mjs:14-48`, que copia `node_modules/monaco-editor/min/vs` para
+  `public/monaco/vs`; `public/monaco/version.txt`, com `0.56.0`; e
+  `public/monaco/vs/editor-KLE6jdfb.js`, onde estão `DOMPurify`, `IN_PLACE` e a string `3.4.8`);
+  **a sugestão do `npm audit`, monaco-editor 0.53.0, é mais antiga que a instalada**
+  (`package.json:32`, `package-lock.json:7960-7969` e `:4911-4916`); e **só um Monaco com DOMPurify
+  acima de 3.4.12 corrige**. A exposição real, sem exagero: no editor, o markdown renderizado vem
+  do JSDoc da engine e do código do próprio usuário, e abrir projeto de terceiros já é perigoso
+  hoje por falta de isolamento; no jogo exportado, o Monaco viaja no `out/` como peso morto — o que
+  liga esta pendência ao item do `out/`, acima, e o certo é revisitar as duas juntas na rodada 3.
+  Subir o Monaco é **decisão pendente do usuário, não tarefa pendente da equipe**: em 2026-09-24 o
+  usuário decidiu que isso vira **plano de dependência próprio, depois do `PL-4-03`**, que confere
+  a versão corrigida, recopia `public/monaco` e revalida o editor e as declarações. Nada de
+  `npm audit` nem `npm install` até lá.
+- **Duas instâncias ainda podem sobrescrever o progresso uma da outra: "o último a gravar vence".**
+  Desde 2026-09-24 a trava de instância única e o temporário de save por processo evitam que duas
+  aberturas do mesmo jogo escrevam o mesmo arquivo temporário, mas duas instâncias que leram o
+  mesmo `save.json` antes continuam podendo gravar por cima do progresso da outra, sem aviso. O que
+  o conserto reduziu é **corrupção de arquivo**, não perda por sobrescrita.
+- **Dois jogos ainda podem dividir save, por três portas que a decisão 94 não fechou.** Ela fechou
+  a metade do renomear; esta é a que sobrou, e é estreita. A semeadura de `gameIdFrom`, em
+  `tools/game-identity.mjs`, é **função pura do nome** — `<slug>-sha256(nome)[0:8]` —, então (a)
+  dois projetos distintos chamados "Pega Moedas", nenhum dos dois com `id` gravado, recebem o mesmo
+  `id`, e com ele o mesmo `appId`, a mesma pasta de save e a mesma trava de instância única; e (b)
+  quem copia a pasta de um projeto para começar outro jogo leva o `id` do original junto, e os dois
+  passam a dividir tudo isso. A terceira porta não passa por `id` nenhum: (c) **jogo sem identidade
+  utilizável** — o `jogo.json` que foi junto com ele não existe, não deu para ler, não traz
+  `identity.appId` ou traz um que o `isSafeAppId` recusa — e **jogo cuja pasta própria o sistema
+  negou** gravam na **pasta compartilhada**, a do sistema que todos os jogos dividem, e ficam com o
+  save junto com o de qualquer outro que esteja na mesma situação: em
+  `electron/game-save.cjs:230` a migração devolve `EMPTY` porque
+  `folder === sharedUserFolder`, e é nessa mesma pasta que a gravação acontece. As saídas, hoje,
+  são manuais. Para (a) e (b), está escrita em `docs/usando/07-save.md`: apagar a linha do `id` na
+  cópia antes da primeira exportação dela **e trocar o nome do jogo**, porque o `id` novo é semeado
+  a partir do nome — apagar só o `id` de uma cópia que ficou com o mesmo nome devolve o mesmo `id`,
+  e cai de volta no caso (a). **Em (c) a saída depende do sub-caso, e juntar os dois
+  engana:** sem identidade utilizável, reexportar com a versão atual devolve a pasta própria;
+  **com identidade, mas pasta negada pelo sistema, reexportar não resolve** — `useOwnUserFolder`
+  (`electron/game-main.cjs:116-128`) só falha **depois** de o `appId` ter sido lido e aceito, e o
+  jogo reexportado tropeça no mesmo `mkdirSync`. Ali é permissão na máquina de quem joga, e o
+  `console.error` traz o `error.code`. O teste que cobriria a colisão
+  do caso (a) pré-grava ids diferentes à mão e não exercita a semeadura.
+- **A migração de save vira no-op calado quando o `productName` do jogo mudar**, e é pendência
+  ligada à **Rodada 3**. O `sharedUserFolder` de `electron/game-main.cjs` é `app.getPath('userData')`
+  lido **antes** do `setPath`, e essa pasta é a do `productName` com que o jogo foi empacotado.
+  Quando a Rodada 3 der `productName` próprio a cada jogo, a pasta compartilhada de antes muda de
+  lugar: a leitura de reserva não acha save nenhum, nada é registrado, e o progresso de quem já
+  jogava fica órfão. Este repositório já trocou o nome do produto uma vez (`40982b1`). Levantado na
+  auditoria do `PL-4-07` e deixado de propósito para o plano da Rodada 3.
+- **A trava de instância única não tem prova automática.** É a única entrega do `PL-4-03` nessa
+  situação: `electron/game-main.cjs` faz `require('electron')` no topo e não existe dublê de
+  `electron` em nenhum arquivo do repositório. A prova é leitura do diff e verificação manual na
+  casca, abrindo o jogo duas vezes. Criar o dublê é refactor de outro plano.
+- **O ramo da chave de `Save.set` continua lançando, e o quadro é perdido.** Chave vazia ou não
+  texto ainda joga uma exceção de dentro do `update`; a proteção de borda do `Game` (decisão 92)
+  segura o laço, mas o passo daquele quadro é perdido. Travado duas vezes por decisão do usuário, no
+  `PL-4-01` e no `PL-4-03`: nem `.trim()`, nem tirar o ramo morto de `typeof`, nem trocar o que
+  acontece ao recusar.
+- **O intervalo de marcas de acento do slug está escrito com caracteres combinantes literais.** Em
+  `tools/game-identity.mjs`, o `replace` que tira o acento depois do `normalize('NFD')` traz o
+  intervalo digitado com os próprios combinantes, em vez de escape. Funciona hoje, e é a mesma
+  fragilidade da nota do BOM: caractere invisível no fonte, que nenhum diff mostra e que uma
+  redigitação apaga calada, deixando o slug de acento errado sem ninguém ver.
+- **O campo `identity` do `jogo.json` não é declarado no tipo `GameManifest`** de
+  `app/project/format.ts`, e o `readGameManifest` de `app/project/validate.ts` o descarta. Nada
+  quebra hoje, porque quem usa a identidade é o processo de sistema da casca, que lê o campo direto
+  do arquivo (`readGameAppId`, em `electron/game-main.cjs`); mas o caminho tipado do projeto não
+  enxerga a identidade, e quem for validar o manifesto pelo editor não a vê.
+- **O `CLAUDE.md` tem dois pontos para o chefe levar ao usuário**, porque ele está fora da cerca de
+  todo especialista e fora do `allow` de escrita. A **§2** diz que o jogo instalado grava "na pasta
+  do usuário" e aponta para a decisão 77, que desde 2026-09-24 tem pasta própria por jogo, derivada
+  do `appId`, com migração, e que desde a 94 tira esse `appId` do `id` do projeto; a frase não virou
+  falsa, só ficou incompleta onde houve mudança de compatibilidade. E a **§7** descreve a liberação
+  de escrita por caminho citando entradas `Write(caminho)`, que **não fazem nada**: regra de caminho
+  usa `Edit(...)` para toda ferramenta que escreve, `Write` e `NotebookEdit` inclusive, e
+  `Write(path)` não é consultado — as entradas `Write(engine/**)` e companhia no `allow` são
+  inócuas, e o texto que as descreve está errado.
 - **O save pode perder o último meio segundo** se o processo do jogo morrer sem fechar a
   janela, como numa queda de energia. Fechar normalmente grava tudo, e desligar o Windows com o
   jogo aberto passa pelo `session-end`, que também grava; no Linux o desligamento não é ouvido.
 - **Reconhecer o jogo instalado pelo desinstalador depende do nome que o electron-builder dá a
   ele**, `Uninstall <nome>.exe`. Conferir na rodada 3, com o instalador de verdade.
-- **Dois jogos instalados podem dividir o mesmo save.** A pasta do usuário vem do `userData` do
-  Electron, que depende do nome do app, e hoje nenhum jogo exportado tem nome próprio. Na rodada
-  3, cada jogo sai com nome e `appId` únicos, tirados do projeto.
 - **A pasta travada não foi testada com pendrive de verdade.** O teste simula com uma pasta que
   não pode ser criada; a conferência real fica para o entregável da fase.
 - **Se nem a pasta do usuário puder ser criada, o save fica só na memória** até o jogo fechar. O
@@ -402,8 +599,12 @@ Não travam a rodada 3, mas ficam registradas porque são perda silenciosa se es
 
 ## Pendências
 
-Índice em [spec.md §8](spec.md#8-índice-de-pendências). Restam 8, todas de Fase 2 ou depois.
-Nenhuma trava a Fase 1.
+Índice em [spec.md §8](spec.md#8-índice-de-pendências): restam 2, as duas da Fase 4 — política de
+segurança de conteúdo para a rede que o jogo exportado alcança, e liberar tela cheia, captura do
+mouse e F11 no jogo exportado, se algum jogo precisar, as duas descritas na §7 de lá. Também
+aparecem em prosa acima, em [Pendências conhecidas do editor](#pendências-conhecidas-do-editor).
+O resto dessa lista em
+prosa são limites conhecidos que não entraram no índice do `spec.md`, e continuam valendo.
 
 ## Histórico
 

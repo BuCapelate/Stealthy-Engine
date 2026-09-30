@@ -117,18 +117,23 @@ export class Scene implements EntityScene {
   update(step: number): void {
     this.stepping = true
 
-    const count = this.entities.length
-    for (let i = 0; i < count; i++) {
-      const entity = this.entities[i]
-      if (!entity.alive) continue
-      if (entity.animation !== null) entity.animation.update(step)
-      entity.update(step)
+    // finally, e não uma linha no fim: quem captura o erro do passo é o Game, e a marca
+    // presa em true faria todo remove() de fora do passo só enfileirar, deixando a
+    // entidade na lista e marcando como morta quem só ia sair.
+    try {
+      const count = this.entities.length
+      for (let i = 0; i < count; i++) {
+        const entity = this.entities[i]
+        if (!entity.alive) continue
+        if (entity.animation !== null) entity.animation.update(step)
+        entity.update(step)
+      }
+
+      this.checkCollisions()
+      this.sweep()
+    } finally {
+      this.stepping = false
     }
-
-    this.checkCollisions()
-    this.sweep()
-
-    this.stepping = false
   }
 
   private checkCollisions(): void {

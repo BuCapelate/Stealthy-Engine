@@ -88,4 +88,5 @@ com `jogo.sound.play('moeda')`.
 
 ---
 
-Anterior: [02 — Entidades](02-entidades.md) · Índice: [../INDICE.md](../INDICE.md)
+Anterior: [02 — Entidades](02-entidades.md) · Próximo:
+[04 — Câmera](04-camera.md) · Índice: [../INDICE.md](../INDICE.md)
