@@ -25,6 +25,14 @@ aproveitado; a forma, não. O histórico disso está na §9.
 
 Duas entregas com donos diferentes, que só se tocam num ponto: **o `out/` estático**.
 
+**O posicionamento que ordena as duas, dito pelo usuário em 2026-10-01:** a engine vai ser usada
+**como aplicativo**, e a tecnologia web é só **como ela é construída**, não como é entregue. Isso
+não é detalhe de ênfase; muda o peso dos passos. O **E-01 deixa de ser detalhe de empacotamento e
+passa a ser o passo central do plano** — hoje a engine simplesmente **não abre** empacotada, e é
+isso que a separa de ser um aplicativo. E o caminho pelo navegador deixa de ser um produto para ser
+uma **ferramenta de desenvolvimento**: continua existindo, e nada aqui o quebra, mas quando as duas
+formas discordarem, **quem decide é a empacotada**.
+
 **Dentro.** A casca visual do editor — barra de menu e barra de ferramentas — e o caminho de
 produção que falta para a engine abrir empacotada.
 
@@ -88,7 +96,7 @@ trata o prefixo `dados/`.
 |---|---|---|
 | T1 | A HUD sai só com botões; nenhum atalho existente é removido | usuário, 2026-09-30 |
 | T2 | `engine/` não importa `react`, `next` nem `electron` | CLAUDE.md §3 |
-| T3 | O editor continua abrindo no navegador com `npm run dev`. O executável é um caminho **a mais** e não troca o `npm run desktop` | CLAUDE.md §3, `electron/start.cjs` |
+| T3 | **O aplicativo é a forma de usar a engine; o navegador é ferramenta de desenvolvimento.** O editor continua abrindo com `npm run dev`, e nada aqui o quebra — mas ele deixou de ser caminho de produto, e em discordância entre as duas formas quem decide é a empacotada. Web continua sendo só como a engine é **construída** | usuário, 2026-10-01; CLAUDE.md §3 e §9, `electron/start.cjs` |
 | T4 | **O bloco `build` do `package.json` continua sendo só do jogo, byte a byte.** Os testes que o leem ficam como estão | a Rodada 3 o escreveu |
 | T5 | A HUD não cria canal IPC e não toca `electron/**`. A Electron não toca `app/**` | canal novo é mudança significativa |
 | T6 | **A engine instala por usuário, sem administrador, e isso é declarado, não herdado** | decisão 24 do `memory.md`; e C1 prova que nada é herdado |
@@ -117,6 +125,28 @@ chega ao app em runtime.
 | 1 | **Painéis redimensionáveis (F-07) entram?** | **Não nesta rodada.** É o passo mais caro e o que menos aparece; a grade de hoje funciona. Cortar não afeta nenhum outro passo |
 | 2 | **Ícone da engine** | Fica **fora**. O ícone do *jogo* já é o P-06 da Rodada 3, e o da engine tem o mesmo problema de conversão de imagem. Juntar os dois num item só, depois |
 | 3 | **Fase 5 no `plan.md`?** | **Sim**, pelo motivo do cabeçalho. Se você preferir, isto vira continuação da Fase 4 e o D-01 muda de texto |
+| **4** | **O gerenciador de projetos entra aqui, ou é plano próprio?** Lacuna achada em 2026-10-01, depois de o usuário dizer que a engine abre por executável como a Godot | **Plano próprio, e logo depois deste.** Motivo abaixo |
+
+**A lacuna da pendente 4, conferida no código.** O que define a Godot como aplicativo é a primeira
+tela: a **lista de projetos**, com criar, importar e abrir. A Stealthy não tem nada disso.
+- `openProject` é chamado de **um** lugar (`app/editor/page.tsx:89`), por um botão que abre o
+  diálogo nativo (`electron/main.cjs:67`). Não há lista, nem recentes — busca por `recent` em
+  `app/` e `electron/`: **zero** ocorrências.
+- **Não existe criar projeto novo em lugar nenhum.** Busca por `criar projeto`, `novo projeto`,
+  `createProject` e `scaffold` em `app/`, `electron/` e `tools/`: nenhuma ocorrência (os resultados
+  são `ProjectGame` e `ProjectFormatError`, outra coisa). Para ter um projeto é preciso criar a
+  pasta e o `projeto.json` à mão.
+- `app/page.tsx`, a rota raiz, é a tela de Fase 1 — "o núcleo da engine já roda", com link para
+  `/exemplo`. É o mesmo texto que vazava para dentro dos jogos exportados.
+
+**Consequência, dita sem suavizar:** o aplicativo empacotado abriria um editor sem projeto e sem
+caminho para criar o primeiro. **Quem baixasse a engine não conseguiria começar.**
+
+**Por que eu recomendo plano próprio, e não somar aqui:** criar projeto é **escrita de disco em
+pasta nova**, fora de qualquer pasta de projeto já aberta — ou seja, mexe na cerca de disco
+(`electron/project-access.cjs`) e provavelmente em canal IPC, que é mudança significativa. Enfiar
+isso neste plano o faz crescer de duas entregas para três, com a mais arriscada entrando por último
+e sem levantamento próprio. É o mesmo erro que fez o `PL-4-10` carregar um P-01 de premissa falsa.
 
 ## 4. Designação de agentes
 

@@ -669,6 +669,272 @@ aparecem em prosa acima, em [Pendências conhecidas do editor](#pendências-conh
 O resto dessa lista em
 prosa são limites conhecidos que não entraram no índice do `spec.md`, e continuam valendo.
 
+## Lacunas para a engine ser completa (levantadas em 2026-10-01)
+
+**De onde vieram.** O usuário disse que a engine será usada **como aplicativo, aberto por
+executável, como a Godot**, e que quer **uma engine completa para programar**, sem 3D e mantendo a
+promessa de **TypeScript ou blocos**. Contra esse critério o chefe varreu o código e achou
+**dezesseis lacunas**, cada uma conferida no arquivo. São **roteiro, não lista de defeitos**: somadas
+valem mais trabalho do que a Fase 4 inteira.
+
+**Elas têm duas naturezas, e isso é o que organiza o resto:** *o editor edita o que existe e não
+cria nada*, e *a engine roda uma cena e não troca dela*.
+
+**A. A engine troca de cena e ordena o desenho — o bloqueador.**
+1. **Não dá para trocar de cena.** `readonly scene: Scene` (`engine/Game.ts:32`), criada uma vez na
+   linha 69. Um `Game` é uma cena para sempre, então menu → nível 1 → nível 2 exige destruir e
+   recriar o `Game`. É o que separa "roda um exemplo" de "faz um jogo".
+2. **Sem ordem de desenho nem camadas.** Zero `zIndex` na engine; o `Renderer` percorre a lista na
+   ordem de inserção (`engine/Renderer.ts:63`). Fundo, personagem e frente não têm como ser
+   ordenados.
+
+**B. Tempo e azar, e o determinismo que eles ameaçam.**
+3. **Sem temporizador ou atraso.** Zero ocorrências: nada de cooldown, spawn ou evento temporizado.
+4. **Sem aleatório com semente.** Zero ocorrências — **e isto briga com o determinismo que o
+   projeto declara como valor** (`CLAUDE.md` §6: mesma sequência de input leva ao mesmo estado).
+   Qualquer sorteio hoje quebra essa promessa.
+
+**C. Entrada além do teclado.**
+5. **Sem mouse nem ponteiro.** `Input` é só teclado. Clique no mundo, arrastar e apontar-e-clicar
+   não existem.
+6. **Sem gamepad.**
+
+**D. O editor cria, não só edita.** O store do editor (`app/editor/store.ts`) tem `select`, `edit`,
+`editScript`, `saved` — e nenhuma criação.
+7. **Criar cena:** ausente.
+8. **Criar ou apagar entidade:** ausente. Entidade se escreve à mão no JSON da cena.
+9. **Criar arquivo de script:** ausente; só abre e edita os que existem.
+10. **Importar asset:** ausente; copiar arquivo para a pasta é à mão.
+11. **Fechar projeto:** existe no store (`closed`, `store.ts:148`) e **sem nenhum chamador**.
+
+**E. O gerenciador de projetos.** É o que define a Godot como aplicativo, e **a razão de ser plano
+próprio** é técnica: `writeFile` só aceita caminho relativo **dentro do projeto aberto**
+(`app/project/store.ts:42`), e criar projeto escreve **fora** dele — logo, cerca de disco e canal
+IPC novos, que é mudança significativa.
+12. **Criar projeto:** ausente em `app/`, `electron/` e `tools/`. Para ter um projeto é preciso
+    montar a pasta e o `projeto.json` à mão.
+13. **Lista de projetos e recentes:** ausente; zero ocorrências de `recent`.
+
+**F. A casca de aplicativo.** Parte já está no `PL-5-01` (barra de menu, barra de ferramentas,
+executável, e a guarda de trabalho não salvo como F-06).
+14. **Preferências e tamanho da janela não persistem.**
+15. **Sem tela de sobre nem versão**, e sem atualização automática.
+16. **A rota `/` do aplicativo é a tela de Fase 1**, com link para `/exemplo` — rota que a
+    exportação remove. É o mesmo texto que vazava para dentro dos jogos exportados.
+
+**G. Os blocos alcançam a API — a promessa dupla, hoje cumprida pela metade.** `blocks/definitions.ts`
+tem ~12 peças: `update`, `set`, `get`, `change`, `move`, `axis_speed`, `collide`, `destroy`, `sound`,
+`save_get`, `save_set`, `variable`. **Não existe bloco para `Camera`, `Animation`, `Sprite`,
+`TileMap`, `Scene`, nem para consultar `Input`.** Dá para montar o pega-moedas; não dá para fazer um
+jogo. "TypeScript **ou** blocos" é hoje "TypeScript, ou o exemplo em blocos".
+
+**O que NÃO é lacuna, registrado para a lista não inflar:** desenhar texto no canvas. Não existe
+`fillText`, e é **decisão de projeto** — HUD, menus e diálogos são HTML/CSS por cima (`CLAUDE.md`
+§1), e o `Anchored` de `app/state/` já resolve elemento que segue entidade.
+
+### Reavaliação de 2026-10-01, e ela corrige o levantamento acima
+
+Feita pelo `stealthy-jogos-arquiteto` (criado nesse dia, `.claude/agents/`), com as seis afirmações
+que mudariam decisão **reconferidas no código pelo chefe**. O inventário das dezesseis fica — os
+fatos estão certos —, mas **o diagnóstico de G, os cortes e a ordem estavam errados**.
+
+**O erro maior, e era do chefe: G não é falta de peça, é falta de linguagem.** Busca por
+`controls_if`, `logic_compare`, `logic_boolean` e `math_arithmetic` em **todo** `blocks/*.ts`:
+**zero**. O `Value` de `blocks/model.ts` é número, variável, eixo, multiplicação e leitura de save.
+**Sem condicional, blocos não expressam regra nenhuma** — nada de "se a vida chegar a zero", "se
+estiver no chão, pule". O levantamento acima registrou isto como "não existe bloco para `Camera`,
+`Animation`, `Sprite`", que é o menor dos problemas.
+
+**Seis lacunas que o levantamento não viu, e três valem mais que doze das dezesseis:**
+
+1. **`moveAndCollide` devolve `void`** (`engine/Collision.ts:146`, conferido). Depois de mover, a
+   entidade **não sabe no que bateu** — logo não sabe que está no chão, e **não existe jogo de
+   plataforma**. O conserto custa **zero**: a informação é calculada dentro de `moveOnce` e jogada
+   fora.
+2. **`EntityScene` esconde a função que não aloca.** `engine/Entity.ts:32,34` expõe `find` e
+   `overlapping`, que alocam array, **e não expõe `first`**, que não aloca. De dentro do `update` a
+   única forma de achar entidade por tipo é a que produz lixo. Agrava o gargalo 2 acima.
+3. **`Sound.play()` clona nó do DOM por som** (`engine/Sound.ts:32`) — alocação de DOM no loop
+   quente, a mais caro que existe. Conserto: poço de 4 a 8 vozes por clipe.
+4. **`Animation.clone()` aloca** (`engine/Animation.ts:77`), então entidade com duas animações
+   gera lixo por quadro. Conserto: clipes nomeados num `Map` e `play('nome')` idempotente.
+5. **O código do jogo não tem alça no `Game`.** `EntityScene` não dá acesso a pausar, reiniciar,
+   trocar de cena nem **terminar o jogo**; `Game.pause()` existe em `Game.ts:132` e é inalcançável.
+   É a forma verdadeira da lacuna 1: tornar `Game.scene` mutável não basta sem abrir esse canal.
+6. **Não há `onStart`** — gancho que roda uma vez ao começar a cena. Hoje se vive sem, porque há uma
+   cena só; **no dia em que a troca de cena existir passa a ser obrigatório**, e sai de graça.
+
+Mais um, o mais barato da lista inteira: **a câmera não tem atraso nem zona morta**
+(`Camera.centerOn`, `Camera.ts:44`). Quatro multiplicações por quadro, ~10 linhas, e é o que mais
+muda a sensação. O levantamento listou "zoom e tremor" e não listou isto, que vale mais que os dois.
+
+**Cortes, com o motivo:** gamepad (nenhum jogo é impedido, e `navigator.getGamepads()` **aloca a
+cada chamada**, contra a regra de loop quente); temporizador como módulo da engine (são três linhas
+no script do usuário — mas o usuário de blocos não as escreve por falta de `if`, então o item
+verdadeiro é uma **peça** "espere N segundos", e pertence a G); **fechar projeto não é lacuna**, é
+botão não ligado; **atualização automática não é a mesma linha que "tela de sobre"** — a primeira é
+assinatura de código e servidor de releases, projeto maior que a Fase 4; **a rota `/` é defeito, não
+lacuna**, meia hora de trabalho. Importar asset e preferências: adiar, é conveniência de aplicativo.
+
+**A ordem corrigida, com os três ataques aceitos:**
+
+| | O quê | Por que aqui |
+|---|---|---|
+| **0** | **Pacote de sensação:** contato no `moveAndCollide`, animação nomeada, poço de vozes, câmera com atraso e tremor | quatro arquivos que já existem, nenhum formato novo, nenhum módulo novo — e **duas das quatro consertam violações da regra de loop quente do próprio projeto** |
+| **1** | **Trocar de cena + alça no `Game` + `onStart` + `layer` + semente** | mesma cirurgia de ciclo de vida, numa passada em vez de quatro |
+| **2** | **G1 — `if`, comparação e aritmética nos blocos** | **em paralelo com 0 e 1**, equipe diferente, **risco de retrabalho zero** |
+| **3** | editor cria e apaga entidade e script | dentro da cerca de disco que já existe |
+| **4** | o mínimo para "bonito" | agora o jogo existe; agora vale parecer jogo |
+| **5** | mouse | |
+| **6** | lote de lançamento: gerenciador de projetos, preferências, sobre, a rota `/` | tudo que é "a engine é um aplicativo", uma cerca de disco, uma auditoria |
+| **7** | **G2 — peças que espelham a API** | só aqui a API está estável |
+
+**O "G por último" estava meio errado**, e esta é a correção que mais muda o plano: G tem duas
+metades, e só **G2** espelha a API. **G1 não depende de nada** — é Blockly e gerador —, então
+atrasá-lo adiava sem motivo a única parte que torna blocos uma linguagem.
+
+**"E antes de D" estava invertido.** O gerenciador de projetos é o item **mais caro** (canal IPC e
+cerca de disco novos, auditoria) por **zero** capacidade nova de jogo, e hoje o usuário é um e já
+tem projeto.
+
+**Sobre o O(n²): a resposta é "ainda não".** Abaixo de ~200 entidades não há gargalo, e otimizar é
+inventar complexidade; o joelho fica entre 250 e 400 e **depende da máquina — ninguém mediu**. Antes
+de grade espacial, duas coisas de graça: **lista separada de colidíveis** (hoje o laço varre o
+`TileMap` e toda a decoração, checando `collidable` par por par — corta ~4× sem mudar API) e
+**máscara de bits** (uma linha por entidade; no pega-moedas elimina 19.701 dos 19.900 pares).
+**Grade espacial fica recusada** até existir jogo com 500+ entidades colidindo. Já o conserto da
+alocação **se paga a partir de zero entidades**, porque é API ensinando o hábito que a regra proíbe.
+
+**A inversão de custo que vale registrar: tileset com imagem é MAIS RÁPIDO que as cores sólidas de
+hoje.** O `drawTiles` troca `fillStyle` tile por tile (`Renderer.ts:89`) — até ~300 trocas de estado
+por quadro —, e trocar estado custa mais que desenhar; tileset é `drawImage` com zero troca. E duas
+restrições sem as quais um módulo de partículas nasce errado: o poço **não aloca**, e **partícula não
+pode ser `Entity`** — 5.000 partículas pelo laço de colisão seriam 12 milhões de testes por passo.
+
+**Se só três coisas:** o pacote de sensação; trocar de cena com a alça no `Game`; e tileset mais
+espelhar sprite mais transparência. **O que isso faz:** top-down de ação ou stealth com várias
+fases, com arte de tileset, personagem olhando para os dois lados, câmera com folga, tremor no
+impacto, fade entre fases, menu e fim de jogo em HTML, partida com semente que se repete igual —
+algumas centenas de entidades a 60 quadros, **sem nenhuma otimização que não esteja já no código**.
+**O que não faz:** plataforma com caixa que se empurra, porque **entidade não bloqueia entidade**
+(`Collision.ts:140` só recebe `isSolid` de tile) — e isso **não** foi chamado de lacuna, porque é
+pré-requisito de um gênero que o usuário não disse que quer; aponte-e-clique, por falta de mouse; e
+**jogo nenhum em blocos** até o `if` existir.
+
+### A resposta do usuário, 2026-10-01: **sem limite de gênero, só 2D**
+
+Nas palavras dele: *"o que eu quero é que seja possível programar diferentes tipos de jogos 2D, não
+se limitando a um gênero, mas eu quero apenas 2D"*. **É decisão de produto, e reordena a
+reavaliação acima**, que foi escrita supondo que certos gêneros talvez não viessem.
+
+**O que a decisão promove, e cada um por qual gênero:**
+
+| Item | Estava | Passa a ser | Por quê |
+|---|---|---|---|
+| **entidade bloquear entidade** | fora, "só se o usuário pedir" | **dentro, e é mudança de núcleo** | plataforma móvel, caixa que se empurra, corpo que barra passagem. `Collision.ts:140` só recebe `isSolid` de **tile**; nenhuma entidade bloqueia outra |
+| **gravidade e contato com o chão** | não estava na lista | **dentro** | sem isso não há plataforma. Zero `gravity`/`jump` na engine, conferido. Depende do contato que `moveAndCollide` hoje descarta |
+| **mouse e ponteiro** | #5, "destrava um gênero que talvez ele não faça" | **sobe muito** | aponte-e-clique, estratégia, quebra-cabeça, carta, torre de defesa — **quatro gêneros ou mais**, não um. O argumento que o rebaixava morreu com esta decisão |
+| **rotação de sprite** | #5 do "bonito" | **sobe** | corrida vista de cima, nave, tiro em duas alavancas: o que aponta para onde vai precisa girar |
+| **grade espacial para colisão** | **recusada** até aparecer jogo com 500+ entidades colidindo | **o jogo apareceu** | um jogo de tiro com centenas de projéteis é exatamente o caso recusado. Continua valendo fazer **depois** da lista de colidíveis e da máscara de bits, mas deixa de ser hipótese |
+| **interpolação e suavização** | não estava na lista | **dentro, barato** | quebra-cabeça, carta e menu: peça que desliza até a posição. É o que faz jogo sem física parecer bom |
+
+**O que a decisão NÃO muda:** 3D, física tipo Box2D, exportação web e shader seguem fora
+(`CLAUDE.md` §9) — "sem limite de gênero" é sobre **gênero**, não sobre dimensão nem sobre trocar o
+renderizador. E texto no canvas continua decisão de projeto: HUD, menu e diálogo em HTML por cima
+servem **qualquer** gênero 2D.
+
+**O que ela custa, dito sem suavizar:** entidade bloquear entidade é cirurgia no núcleo da colisão,
+não acréscimo — `moveAndCollide` passa a precisar de um conjunto de sólidos, não só do `isSolid` de
+tile, e isso mexe no caminho mais quente da engine. É o item mais caro que a decisão traz, e o mais
+difícil de acrescentar depois.
+
+### Segunda passada do arquiteto, sob a decisão de gênero livre — 2026-10-01
+
+Com as afirmações que decidem risco reconferidas pelo chefe. **Esta é a ordem válida**; a da
+reavaliação anterior está vencida em três pontos.
+
+**A reversão que vale mais que a matriz: o contato no `moveAndCollide` é o item mais valioso de toda
+a lista.** O motivo não é plataforma — é que hoje **um projétil que encosta na parede só para e fica
+lá**, sem ter como saber que deveria morrer. O mesmo conserto de custo zero destrava plataforma,
+metroidvania e runner **e conserta tiro, nave e twin-stick**: seis gêneros com informação que
+`moveOnce` já calcula (`Collision.ts:172-188`) e descarta.
+
+**Gravidade não precisa de nada na engine além do contato.** São três linhas no script do usuário:
+somar a aceleração, mover, e **zerar a queda quando o contato disser que bateu**. O que faltava
+nunca foi a aceleração. O passo fixo (`settings.ts`, `FIXED_STEP`) é o que torna Euler explícito
+aceitável. **Duas recusas, e elas valem como regra:** `velocityX`/`velocityY` na `Entity` **não** —
+entidade de carta não tem velocidade, e no instante em que a engine integra velocidade ela é dona da
+gravidade, depois do atrito, e aí é motor de física; e `GRAVITY` em `settings` **não** — gravidade é
+por jogo, e constante global errada é pior que constante ausente. No lugar: um **exemplo de
+plataforma em `examples/`** como resposta canônica, que para de compilar se a API mudar.
+
+**Entidade sólida, a forma concreta:** `moveAndCollide` ganha dois parâmetros **no fim** (nenhuma
+chamada existente quebra) — a lista de sólidos e um `Contact` de saída. O `Contact` é **um objeto por
+entidade, criado no construtor**, nunca por quadro. Quem mantém a lista é o `Scene`, em `add`,
+`detach` e `sweep` — **só quando a lista muda**, nunca por quadro. **A regra a adotar e documentar:
+sólido não se move por ter sido empurrado**; durante o `move()` de alguém os sólidos são imóveis, e a
+ordem é a do `update` da cena, que é determinística. **A consequência, dita sem suavizar:** dois
+movedores podem terminar o passo sobrepostos pela distância que o segundo andou. *"Para jogo 2D é
+invisível; para simulação é inaceitável. Essa é a linha."* Caixa que se empurra e plataforma móvel
+que carrega passageiro são **padrão de script**, com uma única afordância da engine: `contact`
+público. **Cadeia de caixas empurrando caixas a engine não faz** — é solver iterativo, Box2D (§9).
+
+**A armadilha de acrescentar rotação: rotação é visual, a hitbox NÃO gira.** As formas são `box` e
+`circle` e continuam alinhadas aos eixos, inclusive quando o sprite girar.
+
+**300 projéteis não precisam de grade espacial — precisam de máscara de bits.** Estimativa
+aritmética, não medição: 351 colidíveis são 61.425 pares, e a máscara mata os ~45.000 pares
+projétil×projétil num `and`, sobrando ~15.300, que cabem nos 6 ms. **O gatilho da grade** passou a
+ser numérico em vez de recusa: quando os pares que **sobrevivem à máscara** passarem de ~20.000 por
+passo (~200 inimigos contra 300 projéteis), ou "tudo colide com tudo" passar de ~600 entidades.
+**Medir é pré-requisito do item**, e ninguém mediu em máquina nenhuma.
+
+**Projétil pode e deve ser `Entity`** — a restrição de "não pode ser `Entity`" é da **partícula**, que
+é em milhares e **não colide**; projétil é em centenas e colide. O custo dele não é colisão, é
+**alocação por tiro**: a resposta é poço no script do usuário, que **funciona hoje sem mudar a
+engine**, com uma ressalva conferida — `Scene.update` só pula `!alive` (`Scene.ts:127`), então
+projétil guardado continua recebendo `update`, e um desvio no topo resolve.
+
+**A ordem válida:**
+
+| | O quê | Mudou |
+|---|---|---|
+| **0** | contato no `moveAndCollide`; máscara de bits e lista de colidíveis; `first` exposto no `EntityScene`; animação nomeada; poço de vozes; câmera com atraso, zona morta e tremor; `lerp`/`approach`/`clamp` | o contato passou a ser **o item mais valioso de todos**; máscara e lista de colidíveis **subiram** para cá |
+| **1** | troca de cena, alça no `Game`, `onStart`, `layer`, semente | igual |
+| **2** | **`if`, comparação e aritmética nos blocos**, e a peça "espere" | igual, e **vale mais**: mais gêneros são mais regras. Em paralelo, retrabalho zero |
+| **3** | **mouse e ponteiro**, em coordenada de mundo | **subiu de 5 para 3** — 4 a 5 gêneros hoje em 0% |
+| **4** | **entidade sólida** + o exemplo de plataforma | **entrou** (estava fora) |
+| **5** | tileset com imagem, flip, **rotação visual**, alpha, zoom | **vale mais**: corrida, nave e twin-stick dependem da rotação |
+| **6** | editor cria e apaga entidade e script | desceu uma casa |
+| **7** | G2 — peças que espelham a API | igual |
+| **8** | lote de aplicativo: gerenciador de projetos, preferências, sobre, rota `/` | **por último**: gênero livre não lhe deu capacidade de jogo nenhuma |
+| **9** | grade espacial | **de recusa para gatilho numérico** |
+
+**Interpolação não precisa de módulo:** três funções puras (`lerp`, `approach`, `clamp`) dentro do
+item 0. É o que blocos vão precisar e o que todo mundo escreve errado.
+
+**O que NÃO vai fechar nesta engine, para não descobrir tarde:** física de verdade (empilhar caixas,
+corda, veículo com suspensão); **plataforma com encostas** — o mapa é sólido/vazio por tile
+(`TileMap.ts:80-83`), e encosta exige forma por tile, trabalho novo e não ajuste; **jogo de ritmo** —
+`Sound` não expõe o tempo do áudio (conferido: zero `currentTime`) e o elemento de áudio tem jitter
+de dezenas de ms, precisaria de Web Audio; **bullet hell de 2.000+ balas** (estimativa de teto: 1.000
+a 1.500 sprites por quadro); **isométrico desenha mas a colisão não fecha** — grade ortogonal contra
+mundo em diamante, e é o caso mais fácil de descobrir tarde; **iluminação calculada por quadro** —
+fecha só com arte, e o stealth do protótipo é prova de que a versão barata serve. **Carta e tabuleiro
+fecham e a engine quase não participa** — são HTML/CSS mais `Save`, e dizer isso é melhor que
+fingir que o canvas é o lugar deles.
+
+**Consequência de processo:** tudo do item 0 e do 4 é **mudança na API pública** —
+`engine/index.ts:29` exporta `moveAndCollide` e `public/types/stealthy/` precisa de `npm run types`
+—, logo cadeia inteira, plano, aprovação do usuário e auditoria. **E nenhuma dependência nova em
+nada do que foi proposto**, o que é notável para o tamanho.
+
+**Como este levantamento foi feito, para a próxima vez:** o chefe varreu o código e achou as
+dezesseis; o arquiteto cortou sete, acrescentou seis e corrigiu a ordem em três pontos. **Nenhum dos
+dois sozinho teria chegado aqui** — e o que o arquiteto viu e o chefe não foram justamente as coisas
+invisíveis a uma comparação de "engine tem isso": retorno que falta, interface que esconde a função
+limpa, alocação em caminho quente. Ver [[conferir-antes-de-repassar]] no diretório de memória.
+
 ## Histórico
 
 O registro datado, de 2026-09-09 a 2026-09-22, e as pendências já fechadas estão em
