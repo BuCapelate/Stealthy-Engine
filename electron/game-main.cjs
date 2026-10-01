@@ -110,8 +110,7 @@ function readGameAppId() {
 /**
  * Dá a este jogo uma pasta do sistema só dele, e diz se conseguiu. É a chave de duas coisas:
  * a trava de instância única, que o Chromium guarda dentro dessa pasta, e o save do jogo
- * instalado, que sai dela. Tem de acontecer antes do primeiro `app.getPath('userData')`, que
- * é em `registerSaveChannels`.
+ * instalado, que sai dela. Tem de acontecer antes de qualquer `app.getPath('userData')`.
  */
 function useOwnUserFolder(appId) {
   const folder = path.join(app.getPath('appData'), appId)
@@ -142,14 +141,8 @@ function besideExecutable() {
 /**
  * Liga o save do jogo ao disco. Só a janela do jogo fala por estes canais. Devolve a
  * função que grava o que estiver pendente, para quem fecha o jogo por outro caminho.
- * `sharedUserFolder` é a pasta do sistema de antes de este jogo ter a própria: enquanto a
- * dele não tiver save, o `save.json` de lá é lido, e nunca gravado, renomeado nem apagado; a
- * migração deixa uma marca em arquivo próprio, ao lado, para o próximo jogo não herdar o mesmo.
- * A marca sai só depois da primeira gravação que dá certo na pasta deste jogo: quem abre, lê o
- * save de lá e fecha sem gravar não levou nada, e a pasta antiga segue sem marca, para o
- * próximo jogo ainda poder herdar.
  */
-function registerSaveChannels(isGameWindow, sharedUserFolder) {
+function registerSaveChannels(isGameWindow) {
   const beside = besideExecutable()
   const folder = chooseSaveFolder(beside, app.getPath('userData'))
   const writer = createSaveWriter(folder)
@@ -162,7 +155,7 @@ function registerSaveChannels(isGameWindow, sharedUserFolder) {
     // Uma gravação ainda na espera vai ao disco antes de ler: sem isso, recarregar a página
     // logo depois de guardar leria o save velho, e a próxima gravação apagaria o novo. Se o
     // disco recusar, ou não houver pasta, vale o que ficou pendente na memória.
-    event.returnValue = readLatestSave(writer, folder, beside, sharedUserFolder)
+    event.returnValue = readLatestSave(writer, folder, beside)
   })
 
   ipcMain.on('save:write', (event, text) => {
@@ -304,15 +297,13 @@ function showExistingWindow() {
 }
 
 const appId = readGameAppId()
-// A pasta que todos os jogos dividiam é lida antes do setPath, porque depois dele
-// `getPath('userData')` já responde a pasta própria deste jogo e a de antes não tem mais como
-// ser sabida. Quem já jogava tem o progresso lá, e é de lá que o save é lido na primeira vez.
-const sharedUserFolder = app.getPath('userData')
 const hasOwnUserFolder = appId !== null && useOwnUserFolder(appId)
 
 if (!hasOwnUserFolder) {
+  // Sem pasta própria o `setPath` não rodou, então este ainda é o caminho que todos os jogos
+  // dividem, e é o que o aviso precisa dizer.
   console.error(
-    `Este jogo não tem pasta do sistema só dele e vai usar ${sharedUserFolder}, que todos os jogos Stealthy dividem. Duas consequências: o save fica junto com o dos outros, e a trava de instância única não é pedida, porque ali ela valeria entre jogos diferentes e faria o segundo jogo aberto fechar sozinho — então duas cópias deste jogo podem ficar abertas ao mesmo tempo, gravando o mesmo save.`,
+    `Este jogo não tem pasta do sistema só dele e vai usar ${app.getPath('userData')}, que todos os jogos Stealthy dividem. Duas consequências: o save fica junto com o dos outros, e a trava de instância única não é pedida, porque ali ela valeria entre jogos diferentes e faria o segundo jogo aberto fechar sozinho — então duas cópias deste jogo podem ficar abertas ao mesmo tempo, gravando o mesmo save.`,
   )
 }
 
@@ -339,7 +330,6 @@ if (instance.canStart) {
 
     const flushSave = registerSaveChannels(
       (sender) => gameWindow !== null && sender === gameWindow.webContents,
-      sharedUserFolder,
     )
     gameWindow = createWindow(folders)
 

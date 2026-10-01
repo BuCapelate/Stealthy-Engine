@@ -2,6 +2,8 @@
   "projectFile": "projeto.json",
   "gameManifest": "jogo.json",
   "gameDataFolder": "dados",
+  "gameSiteFolder": "site",
+  "gamePage": "jogo",
   "exportMarker": ".stealthy-exportacao",
   "folders": {
     "scenes": "cenas",

@@ -54,6 +54,30 @@
   },
   "build": {
     "appId": "com.stealthy.jogo",
-    "productName": "Jogo Stealthy"
+    "productName": "Jogo Stealthy",
+    "files": [
+      "electron/game-*.cjs",
+      "app/project/layout.json",
+      "!node_modules/**/*"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "dir"
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "uninstallDisplayName": "${productName}",
+      "artifactName": "${productName} Instalador.${ext}"
+    },
+    "linux": {
+      "target": [
+        "tar.gz"
+      ],
+      "category": "Game",
+      "artifactName": "${productName}.${ext}"
+    }
   }
 }

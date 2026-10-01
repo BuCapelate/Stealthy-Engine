@@ -362,7 +362,11 @@ describe('o que vem do projeto e não é exportado', () => {
     } catch {
       return false
     } finally {
-      rmSync(probe, { recursive: true, force: true })
+      // A sonda roda fora de qualquer teste, então erro aqui derruba o arquivo inteiro sem falhar
+      // teste nenhum. Apagar pasta com junção dentro dá EPERM no Windows, e `force` só cobre ENOENT.
+      try {
+        rmSync(probe, { recursive: true, force: true })
+      } catch { /* sobra em tmp é inofensiva */ }
     }
   })()
 

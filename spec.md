@@ -454,23 +454,28 @@ Blocos não ganham execução própria.
   Na casca, o jogo em pasta grava o `save.json` ao lado do executável; o jogo instalado grava
   na pasta do usuário, porque desinstalar e atualizar apagam a pasta de instalação (decidido em
   2026-09-14). Essa pasta do usuário é **própria de cada jogo**, derivada do `appId` (decisão
-  revista em 2026-09-24, ver §7 acima): na primeira abertura, se a pasta nova não tiver save, o
-  jogo herda o da pasta compartilhada antiga e deixa ali um `save.migrado.json`, dizendo que
-  aquele save foi migrado; outro jogo que abra depois encontra a marca e começa do zero, em vez
-  de herdar o mesmo progresso. A marca **só é gravada depois da primeira gravação bem-sucedida na
-  pasta própria do jogo** (ajustado em 2026-09-26): antes disso ninguém levou nada, e reivindicar
-  trancaria os outros jogos fora de um save que nenhum deles tem — enquanto essa gravação não
-  acontece, a leitura continua caindo na pasta compartilhada. A marca guarda **só o basename** da
-  pasta própria, nunca caminho absoluto, porque outros jogos leem essa pasta e um caminho contaria a
-  eles o nome de usuário do sistema. Marca que não deu para ler, ou que não diz para quem o save
-  foi, conta como de outro jogo. O `save.json` antigo nunca é gravado, renomeado nem apagado. A
-  casca reconhece o instalado pelo desinstalador que o instalador deixa ao lado do executável.
-  Pasta onde não dá para gravar também cai para a do usuário. Save estragado é
-  posto de lado sem cobrir um anterior, e o jogo começa do zero. Save que não deu para ler, preso
+  revista em 2026-09-24, ver §7 acima). **Um jogo nunca lê o save de outro jogo: sem save na
+  pasta dele, começa do zero.** A única leitura fora da pasta própria é do save **deste mesmo
+  jogo**, o que ele gravou ao lado do executável: quando a gravação caiu para a pasta do usuário e
+  essa pasta ainda não tem save, vale o `save.json` que está ao lado do executável — é o pendrive
+  travado achando o progresso que este jogo deixou ali de quando dava para gravar (`readSave`, em
+  `electron/game-save.cjs`). É reserva do próprio save, nunca herança de outro jogo. Jogo em
+  pasta não tem essa reserva: a única pasta dele é a que já foi lida. Dois jogos acabam no mesmo
+  `save.json` por um caminho diferente, que também não é herança: quando a pasta é a mesma para os
+  dois — mesmo `id`, ou nenhum dos dois com pasta própria e ambos na compartilhada, como diz o
+  limite conhecido acima. **Não existe migração de save**: a leitura da pasta que todos os jogos
+  dividiam e a marca `save.migrado.json` saíram do
+  código em 2026-09-30, porque nenhum jogo foi distribuído antes de a identidade por jogo existir
+  e não havia save nenhum a herdar (ver memory.md). A casca reconhece o instalado pelo
+  desinstalador que o instalador deixa ao lado do executável. Pasta onde não dá para gravar
+  também cai para a do usuário. Save estragado é posto de lado sem cobrir um anterior, e o jogo
+  começa do zero. Save que não deu para ler, preso
   por outro programa, fica onde está, e o jogo também começa do zero; antes da primeira gravação
   por cima, o original é copiado com o nome de save estragado, mesmo que estivesse bom, e se a
   cópia falhar o jogo não grava por cima e tenta de novo na gravação seguinte. O BOM no começo do
-  arquivo é aceito na leitura. Dentro do editor o save dura só a partida. Nos blocos, só números.
+  arquivo é aceito na leitura. Save aceito é JSON de objeto de até 1 MB, e o temporário da
+  gravação leva o pid, para duas cópias do mesmo jogo não trocarem o save pela metade uma da
+  outra. Dentro do editor o save dura só a partida. Nos blocos, só números.
 
 ## 8. Índice de pendências
 
@@ -484,7 +489,7 @@ Fechadas, e onde cada uma virou decisão escrita:
 | 2026-09-10 | Como o `stealthy` é resolvido | §5 |
 | 2026-09-10 | Alternância entre blocos e TS, e o conjunto inicial | §6 |
 | 2026-09-13 | Export estático do Next e assinatura do executável | §7 |
-| 2026-09-24 | Identidade por jogo (`appId`/`productName`) e pasta de save própria com migração e marca, revisando a decisão 77 | §7 |
+| 2026-09-24 | Identidade por jogo (`appId`/`productName`) e pasta de save própria de cada jogo, revisando a decisão 77 | §7 |
 | 2026-09-26 | Identidade do jogo por `id` estável no `projeto.json`, e o canal de erro do laço por `onError` | §3.3, §4 e §7 |
 
 Abertas, esperando decisão do dono do projeto:

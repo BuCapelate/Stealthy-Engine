@@ -67,7 +67,7 @@ esperando.
 |---|---|
 | Jogo em pasta, no Windows ou no Linux | `save.json`, ao lado do executável |
 | Jogo instalado pelo instalador do Windows | Na pasta do usuário, no sistema, própria deste jogo |
-| Jogo em pasta onde não dá para gravar | Na pasta do usuário, no sistema, própria deste jogo |
+| Jogo em pasta onde não dá para gravar | Na pasta do usuário, no sistema, própria deste jogo; o que este jogo já tinha gravado ao lado do executável continua sendo lido |
 | Jogar, no editor | Só na memória: cada partida começa do zero |
 
 A pasta é própria do jogo enquanto ele tem identidade utilizável; sem ela, é a pasta que todos os
@@ -76,6 +76,18 @@ jogos Stealthy dividem, como diz o terceiro caso mais abaixo.
 Ao lado do executável, o progresso acompanha a pasta do jogo copiada para um pendrive. O jogo
 instalado guarda na pasta do usuário porque desinstalar, ou atualizar, apaga a pasta onde ele
 foi instalado, e o save iria junto.
+
+**Um jogo nunca herda o save de outro jogo: sem save na pasta dele, ele começa do zero.** A única
+vez em que ele olha fora da pasta dele é para achar o save **dele mesmo**, aquele que ele próprio
+gravou ao lado do executável: quando a gravação teve de cair para a pasta do usuário e essa pasta
+ainda não tem save, vale o `save.json` que está ao lado do executável. É o caso do pendrive que
+ficou travado — o jogo continua achando o progresso que deixou ali de quando dava para gravar. É
+reserva do próprio save, nunca herança de outro jogo. Jogo em pasta que grava normalmente não
+precisa dessa reserva: a única pasta dele é a que ele já leu.
+
+Dois jogos param no mesmo `save.json` por outro caminho, que também não é herança: quando a pasta
+é a mesma para os dois — porque têm o mesmo `id`, ou porque nenhum dos dois conseguiu pasta só
+dele e os dois caem na dividida. São os três casos logo abaixo, e todos têm saída.
 
 Cada jogo instalado tem a própria pasta na pasta do usuário: dois jogos com `id` diferente não
 dividem mais o mesmo save. Qual pasta é a dele não sai do nome do jogo, e sim do `id` do
@@ -106,13 +118,6 @@ se conhecem hoje:
 
 Fora dos dois primeiros casos acima, o `id` está no `projeto.json` para ser lido, não trocado:
 mexer nele à mão manda o jogo para outra pasta, e o progresso de quem já joga fica atrás.
-
-Enquanto a pasta própria do jogo não tiver save, ele lê o progresso de quem jogava antes disso
-existir, na pasta que os jogos instalados costumavam dividir. A marca que diz "este progresso já
-foi levado" só fica na pasta antiga **depois de o jogo ter gravado de verdade na pasta dele**:
-abrir o jogo e fechar sem nada para guardar não deixa marca nenhuma, e o progresso antigo
-continua lá, para ser herdado na próxima abertura. Depois que a marca existe, outro jogo,
-diferente, que abra encontra ela e começa do zero, em vez de herdar o mesmo save.
 
 Enquanto o jogo tiver a pasta do sistema só dele, abrir o mesmo jogo uma segunda vez, com a
 primeira cópia ainda de pé, não abre outra janela: a janela que já está aberta vem para a frente.
