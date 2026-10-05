@@ -170,9 +170,44 @@ Omiti-la faz cada agente cair no padrão por papel, em silêncio.
 | `electron-gerente` | sonnet | medium | uma onda, um especialista, dois achados já diagnosticados: é conferência, não distribuição |
 | `electron-revisor` | sonnet | high | revisão de correção pós-auditoria, onde o risco é o conserto parecer feito sem estar |
 
-**Onda B — P-04, canal e botão.** **A onda A fechou, então ela pode ser designada:**
-`buildExportFolder` entrega `site/` e `dados/` com a marca na raiz, e é essa a assinatura que o
-canal vai chamar. A designação sai quando a onda for despachada.
+**Onda B — P-04, canal e botão.** Designada em 2026-10-01. **Vai em três sub-ondas**, porque P-04 e
+P-06 cruzam duas áreas e o formato do projeto tem de existir antes de o empacotador poder lê-lo.
+
+**B1 — Electron, o canal `project:export`.**
+
+| Agente | Modelo | Esforço | Por quê |
+|---|---|---|---|
+| `electron-gerente` | sonnet | medium | um passo, um especialista; é ordenação |
+| `electron-casca-editor` | **opus** | **high** | canal IPC **novo** na casca do editor, passando pela cerca de disco, e com uma decisão de forma em aberto: se o canal só monta a pasta ou também roda o empacotador. Errar aqui abre a casca ou deixa pasta pela metade no disco do usuário |
+| `electron-revisor` | sonnet | high | canal novo é superfície de segurança; a revisão leve aqui vale mais que em passo de lógica |
+
+**B1c — Electron, correção da B1.** Três importantes da auditoria, os três no que a B1 escreveu.
+
+| Agente | Modelo | Esforço | Por quê |
+|---|---|---|---|
+| `electron-gerente` | sonnet | medium | três consertos já diagnosticados, um especialista: é conferência |
+| `electron-casca-editor` | **opus** | **high** | dois dos três são **texto que o usuário da engine vai ler**, e o terceiro é concorrência no processo principal. E um deles precisa decidir sobre cerca alheia sem invadi-la |
+| `electron-revisor` | sonnet | high | correção pós-auditoria, onde o risco é o conserto parecer feito sem estar |
+
+**B1d — Electron, última correção da B1.** Quatro achados da auditoria da B1c, três de texto e um
+de risco futuro. **É a última volta neste pedaço, por decisão do usuário em 2026-10-05:** três
+rodadas de correção, três auditorias, nenhum bloqueio, e os achados estreitando até redação de
+comentário. A cadeia existe para pegar defeito que chega em quem usa; uma quarta volta custa mais
+do que devolve. **Não haverá auditoria depois desta onda** — a revisão do revisor base é a última
+conferência antes do commit.
+
+| Agente | Modelo | Esforço | Por quê |
+|---|---|---|---|
+| `electron-gerente` | sonnet | medium | quatro consertos já diagnosticados, um especialista |
+| `electron-casca-editor` | sonnet | high | três são texto e um é tirar um spread; o diagnóstico está completo, então não paga Opus — mas é a última conferência antes do commit, e por isso esforço alto |
+| `electron-revisor` | sonnet | high | **sem auditoria depois**: esta revisão é a última linha de defesa |
+
+**B2 — Front, o botão e o campo do ícone.** Designada quando B1c fechar: o tamanho do botão depende
+da assinatura que o canal deixar, e o campo do ícone é mudança no formato do projeto. **Ela é dona
+do `app/project/bridge.d.ts`**, que a auditoria da B1 apontou sem o canal novo — o contrato é
+`export(): Promise<{ exportDir: string; problems: string[] } | null>`.
+
+**B3 — Electron, o lado do empacotamento do ícone.** Depois de B2, porque lê o campo que ela cria.
 
 **Onda C — P-06, ícone.** O gatilho de saída da §3 decide se ela existe.
 

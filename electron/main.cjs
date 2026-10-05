@@ -2,6 +2,7 @@ const path = require('node:path')
 const { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } = require('electron')
 
 const projectAccess = require('./project-access.cjs')
+const projectExport = require('./project-export.cjs')
 
 const isDev = !app.isPackaged
 const DEV_URL_FALLBACK = 'http://127.0.0.1:3000'
@@ -62,6 +63,25 @@ function handleProject(channel, run) {
   })
 }
 
+/** O destino da exportacao sai do seletor de pasta do sistema, nunca de um caminho do renderer. */
+async function pickExportFolder() {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: 'Exportar o jogo para',
+    properties: ['openDirectory'],
+  })
+  if (result.canceled || result.filePaths.length === 0) return null
+  return result.filePaths[0]
+}
+
+// Um pedido de exportacao em voo por vez, ligado aqui e uma vez so: a trava e do processo
+// principal porque o renderer nao e de confiar, e duplo clique no botao manda dois pedidos.
+const runExport = projectExport.oneExportAtATime(() =>
+  projectExport.exportProject({
+    projectRoot: projectAccess.currentRoot,
+    chooseFolder: pickExportFolder,
+  }),
+)
+
 function registerProjectChannels() {
   handleProject('project:pick', async () => {
     const result = await dialog.showOpenDialog(mainWindow, {
@@ -79,6 +99,13 @@ function registerProjectChannels() {
     projectAccess.writeFile(relative, contents),
   )
   handleProject('project:list', (relative) => projectAccess.list(relative))
+
+  // A ligacao nao repassa argumento, de proposito: a origem e a raiz da cerca e o destino vem do
+  // seletor. Chamar runExport() em vez de registrar a funcao crua larga o que o invoke trouxe aqui
+  // e faz isso valer por construcao, e nao pela sorte de o corpo de hoje ignorar o que recebe: no
+  // dia em que a exportacao aceitar um destino por parametro, ele nao passa a sair do renderer
+  // sozinho.
+  handleProject('project:export', () => runExport())
 }
 
 /** Serve assets do projeto ao navegador, passando pelo mesmo guarda da raiz. */

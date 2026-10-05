@@ -22,6 +22,12 @@ contextBridge.exposeInMainWorld('stealthy', {
     /** Lista os arquivos de uma pasta do projeto. */
     list: (relativePath) => ipcRenderer.invoke('project:list', relativePath),
     /**
+     * Monta a pasta do jogo numa pasta escolhida na hora. Devolve `null` se o usuario cancelar,
+     * ou `{ exportDir, problems }`; e o jogo so saiu se `problems` estiver vazio, porque problema
+     * achado na montagem volta nessa lista, e nao como erro.
+     */
+    export: () => ipcRenderer.invoke('project:export'),
+    /**
      * URL que o navegador consegue carregar para um asset do projeto.
      * Codifica segmento a segmento: encodeURI deixaria # e ? passarem e virarem
      * fragmento e query, e o protocolo receberia so o pedaco antes deles.
