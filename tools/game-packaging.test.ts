@@ -1,5 +1,5 @@
-import { describe, expect, test } from 'vitest'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { afterEach, beforeEach, describe, expect, test } from 'vitest'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -9,7 +9,7 @@ import layout from '../app/project/layout.json'
 import packaging from '../package.json'
 
 import { gameIdentity } from './game-identity.mjs'
-import { gameBuilderConfig } from './game-packaging.mjs'
+import { gameBuilderConfig, resolveGameIcon } from './game-packaging.mjs'
 
 /**
  * O empacotamento de um jogo, dos dois lados: o bloco `build` do `package.json`, que vale
@@ -189,5 +189,214 @@ describe('a configuração deste jogo, que vai por cima do bloco build', () => {
     expect(config).not.toHaveProperty('files')
     expect(config).not.toHaveProperty('win')
     expect(config.linux).not.toHaveProperty('target')
+  })
+
+  test('jogo sem ícone próprio sai sem a chave icon, que é o que leva ao ícone padrão', () => {
+    // A chave **ausente** é o padrão: com ela presente e vazia o empacotador trataria o valor
+    // como caminho. É `platformPackager.js:655` que cai no ícone padrão do Electron.
+    expect(config).not.toHaveProperty('icon')
+  })
+})
+
+/**
+ * O ícone do jogo, do `projeto.json` até o empacotador.
+ *
+ * O campo é **nome de arquivo**, nunca caminho: quem resolve é esta função, para
+ * `<projeto>/assets/<icon>`. O que está em jogo quando algo aqui afrouxa: um `projeto.json`
+ * vindo de outra pessoa levando o empacotamento a ler arquivo de fora da pasta do projeto, e
+ * um ícone pequeno derrubando o build minutos adentro com `ERR_ICON_TOO_SMALL` em inglês.
+ */
+describe('o ícone do jogo', () => {
+  let workspace: string
+  let project: string
+
+  beforeEach(() => {
+    workspace = mkdtempSync(path.join(os.tmpdir(), 'stealthy-icone-'))
+    project = path.join(workspace, 'meu-jogo')
+    mkdirSync(path.join(project, layout.folders.assets), { recursive: true })
+  })
+
+  afterEach(() => {
+    try {
+      rmSync(workspace, { recursive: true, force: true })
+    } catch {
+      /* junção dentro da pasta dá EPERM no Windows, e sobra em tmp é inofensiva */
+    }
+  })
+
+  /** Um PNG de verdade até o IHDR, que é de onde o tamanho é lido. */
+  function pngOf(size: number) {
+    const head = Buffer.alloc(24)
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(head, 0)
+    head.writeUInt32BE(13, 8)
+    head.write('IHDR', 12, 'ascii')
+    head.writeUInt32BE(size, 16)
+    head.writeUInt32BE(size, 20)
+    return head
+  }
+
+  /** Um `.ico` com uma imagem só: o cabeçalho e uma entrada do diretório. */
+  function icoOf(size: number) {
+    const buffer = Buffer.alloc(6 + 16)
+    buffer.writeUInt16LE(1, 2)
+    buffer.writeUInt16LE(1, 4)
+    // 256 é gravado como 0: é o maior lado que cabe num byte do formato.
+    buffer[6] = size % 256
+    buffer[7] = size % 256
+    return buffer
+  }
+
+  const writeAsset = (name: string, content: Buffer | string) => {
+    const file = path.join(project, layout.folders.assets, name)
+    writeFileSync(file, content)
+    return file
+  }
+
+  test('projeto sem ícone não vira problema nenhum, e segue exportando', () => {
+    for (const nothing of [undefined, null, '']) {
+      expect(resolveGameIcon(project, nothing)).toEqual({ iconFile: null, problem: null })
+    }
+  })
+
+  test('um PNG grande o bastante resolve para assets/, e chega ao empacotador', () => {
+    const file = writeAsset('heroi.png', pngOf(512))
+
+    const { iconFile, problem } = resolveGameIcon(project, 'heroi.png')
+
+    expect(problem).toBeNull()
+    expect(iconFile).toBe(file)
+    // Absoluto, e não relativo: é assim que `resolveSourceFile` o usa direto, em vez de
+    // juntá-lo às raízes do empacotador e procurar o arquivo em outro lugar.
+    expect(path.isAbsolute(iconFile as string)).toBe(true)
+
+    const config = gameBuilderConfig({
+      identity: gameIdentity({ name: 'Pega Moedas' }),
+      siteDir: 'dist/jogo/site',
+      dataDir: 'dist/jogo/dados',
+      outDir: 'dist/jogo/pacote',
+      iconFile,
+    })
+    expect(config.icon).toBe(file)
+  })
+
+  test('ícone pequeno é recusado antes do build, com o tamanho e o que fazer', () => {
+    // Este é o caso comum, e não a borda: ícone de jogo 2D costuma ser pequeno. Sem a
+    // conferência aqui, o empacotador morria minutos adentro com `ERR_ICON_TOO_SMALL`, em
+    // inglês, e sem dizer qual arquivo.
+    const file = writeAsset('heroi.png', pngOf(64))
+
+    const { iconFile, problem } = resolveGameIcon(project, 'heroi.png')
+
+    expect(iconFile).toBeNull()
+    expect(problem).toContain(file)
+    expect(problem).toContain('64x64')
+    expect(problem).toContain('256x256')
+    expect(problem).toContain('ícone padrão')
+  })
+
+  test('um .ico de 256 serve, e um de 32 não', () => {
+    writeAsset('jogo.ico', icoOf(256))
+    expect(resolveGameIcon(project, 'jogo.ico').problem).toBeNull()
+
+    writeAsset('pequeno.ico', icoOf(32))
+    expect(resolveGameIcon(project, 'pequeno.ico').problem).toContain('32x32')
+  })
+
+  test('ícone que não está na pasta é aviso com o caminho, e não erro do empacotador', () => {
+    // O formato garante que o **nome** é seguro, não que o arquivo está lá.
+    const { iconFile, problem } = resolveGameIcon(project, 'nao-existe.png')
+
+    expect(iconFile).toBeNull()
+    expect(problem).toContain(path.join(project, layout.folders.assets, 'nao-existe.png'))
+    expect(problem).toContain('não está lá')
+  })
+
+  test('arquivo com extensão de imagem que não é imagem é recusado pelo conteúdo', () => {
+    writeAsset('falso.png', 'isto é texto, não um PNG')
+
+    expect(resolveGameIcon(project, 'falso.png').problem).toContain('não é uma imagem PNG')
+  })
+
+  test('extensão que o conversor não lê é recusada dizendo quais valem', () => {
+    writeAsset('heroi.bmp', pngOf(512))
+
+    const { iconFile, problem } = resolveGameIcon(project, 'heroi.bmp')
+
+    expect(iconFile).toBeNull()
+    expect(problem).toContain('.png')
+    expect(problem).toContain('.ico')
+  })
+
+  test('nome que é caminho é recusado pela regra de nome, e não por sorte', () => {
+    // O `asSafeName` do leitor de projeto já recusa isso, mas o `projeto.json` pode ter sido
+    // editado à mão depois, e esta é a borda de disco. Um ícone de fora viajaria para dentro
+    // do jogo distribuído — e o caminho absoluto é usado pelo empacotador sem mais perguntas.
+    //
+    // A frase conferida é a **da regra de nome**, e não um `iconFile` nulo qualquer: quase
+    // todo caminho destes também daria "não está lá", então um teste que só olhasse o nulo
+    // passaria com a regra de nome desligada. O alvo existente abaixo é a outra metade da
+    // prova — sem a regra, aquele caminho resolveria de verdade.
+    const outside = path.join(workspace, 'fora')
+    mkdirSync(outside)
+    writeFileSync(path.join(outside, 'segredo.png'), pngOf(512))
+
+    // De `<projeto>/assets`, dois níveis acima levam ao arquivo que acabou de ser criado.
+    const reaches = path.join('..', '..', 'fora', 'segredo.png')
+    expect(path.join(project, layout.folders.assets, reaches)).toBe(path.join(outside, 'segredo.png'))
+
+    for (const name of [
+      reaches,
+      '../fora/segredo.png',
+      '..\\fora\\segredo.png',
+      path.join(outside, 'segredo.png'),
+      'C:\\Windows\\icone.png',
+      '/etc/icone.png',
+      '..',
+    ]) {
+      const { iconFile, problem } = resolveGameIcon(project, name)
+      expect([name, iconFile]).toEqual([name, null])
+      expect([name, problem]).toEqual([name, expect.stringContaining('não serve como nome de arquivo')])
+    }
+  })
+
+  test('campo que não é texto é recusado, em vez de virar caminho estranho', () => {
+    for (const wrong of [7, true, { name: 'heroi.png' }, ['heroi.png']]) {
+      const { iconFile, problem } = resolveGameIcon(project, wrong)
+      expect(iconFile).toBeNull()
+      expect(problem).toContain(layout.folders.assets)
+    }
+  })
+
+  /** Criar link no Windows pode exigir permissão; junção de pasta costuma passar. */
+  const canLink = ((): boolean => {
+    const probe = mkdtempSync(path.join(os.tmpdir(), 'stealthy-icone-link-'))
+    try {
+      mkdirSync(path.join(probe, 'alvo'))
+      symlinkSync(path.join(probe, 'alvo'), path.join(probe, 'atalho'), 'junction')
+      return true
+    } catch {
+      return false
+    } finally {
+      // A sonda roda fora de qualquer teste: erro aqui derrubaria o arquivo inteiro sem
+      // falhar teste nenhum. Apagar pasta com junção dentro dá EPERM no Windows.
+      try {
+        rmSync(probe, { recursive: true, force: true })
+      } catch {
+        /* sobra em tmp é inofensiva */
+      }
+    }
+  })()
+
+  test.skipIf(!canLink)('ícone que é atalho para fora do projeto é recusado', () => {
+    // O nome passa pela regra — não tem separador nenhum —, e o atalho é que leva para fora.
+    // Seguir o atalho poria no executável distribuído uma imagem de outro lugar do disco.
+    const outside = path.join(workspace, 'fora')
+    mkdirSync(outside)
+    symlinkSync(outside, path.join(project, layout.folders.assets, 'heroi.png'), 'junction')
+
+    const { iconFile, problem } = resolveGameIcon(project, 'heroi.png')
+
+    expect(iconFile).toBeNull()
+    expect(problem).toContain('atalho')
   })
 })

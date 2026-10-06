@@ -32,6 +32,14 @@ describe('o manifesto do jogo exportado', () => {
     )
   })
 
+  test('script em subpasta de scripts/ não é mandado para um nome que a leitura seguinte recusaria', () => {
+    const read = () =>
+      readGameManifest({ scripts: [{ file: 'scripts/pasta/Heroi.ts', code: '' }], assets: [] })
+
+    expect(read).toThrow('jogo.json.scripts[0].file')
+    expect(read).not.toThrow('escreva "Heroi.ts"')
+  })
+
   test('faltar a lista diz o que falta', () => {
     expect(() => readGameManifest({ assets: [] })).toThrow('jogo.json.scripts: está faltando')
   })

@@ -235,6 +235,41 @@ achados deixam de ser defeito que chega em quem usa. **Não haverá auditoria de
 | `front-paineis` | sonnet | **high** | um esconde escrita no arquivo do usuário, um deixa estado visivelmente errado, e um degrada **todas** as mensagens de erro do canal em silêncio |
 | `front-revisor` | sonnet | high | **sem auditoria depois**: é a última conferência antes do commit |
 
+**C1 — Front, o campo do ícone no formato do projeto.** Despachada em 2026-10-06. **Mudança no
+formato do projeto**, logo significativa pela §7. E o contexto mudou desde que este plano foi
+escrito: pela §1 do `CLAUDE.md` o formato passou a ser **contrato público**, porque a engine vai
+abrir projeto de outra pessoa — então o caminho do ícone é **entrada não confiável**, e o
+`validate.ts` é borda de segurança, não só de formato.
+
+| Agente | Modelo | Esforço | Por quê |
+|---|---|---|---|
+| `front-gerente` | sonnet | medium | um passo, um especialista |
+| `front-projeto` | sonnet | **high** | formato de projeto **e** borda de segurança: caminho vindo de arquivo de estranho que aponte para fora do projeto é leitura fora da cerca |
+| `front-revisor` | sonnet | high | o risco é o caminho, não o campo |
+
+**C1b — Front, a mensagem do ícone.** Achado do revisor na C1, e é a §1 aplicada: `"icon":
+"assets/heroi.png"` é o palpite natural do autor, e hoje **o projeto para de abrir** com uma frase
+que descreve o sintoma e nunca a correção. Corre **em paralelo com a C2**, porque não dividem
+arquivo. `front-projeto`: sonnet, high — é texto que decide se o projeto abre. `front-revisor`:
+sonnet, medium.
+
+**C2 — Electron, o ícone no empacotamento e na janela.** Depois da C1, porque lê o campo que ela
+cria. **Tem o gatilho de saída da §3:** se fechar exigir converter imagem — dependência nova —,
+para e vira item próprio.
+
+**C1c — Front, a sugestão em campo com regra cruzada.** Um importante da auditoria do ícone.
+**Sem auditoria depois:** é mudança de duas chamadas e um JSDoc, dentro de área já auditada.
+`front-projeto`: sonnet, medium — já diagnosticado. `front-revisor`: sonnet, medium.
+`front-gerente`: sonnet, low.
+
+**Dos três importantes da auditoria do ícone, um foi derrubado pelo chefe.** O achado de que o
+electron-builder cairia num `icon.*` da raiz **não se sustenta**: `buildSourceCandidates` expande
+variantes *de cada fonte dada* e não inventa nenhuma, e o chamador do Windows passa
+`asArray(win.icon || config.icon)` com `[]` de reserva — sem ícone configurado não há candidato, e
+sai o aviso `application icon is not set`. No Linux a reserva é o ícone padrão do Electron, e o
+`buildResources` só entra se `directories.buildResources` existir, o que o nosso `build` não define.
+O comentário de `tools/game-packaging.mjs` está correto, e não "verdadeiro por acidente".
+
 **B3 — Electron, o lado do empacotamento do ícone.** Depois de B2, porque lê o campo que ela cria.
 
 **Onda C — P-06, ícone.** O gatilho de saída da §3 decide se ela existe.

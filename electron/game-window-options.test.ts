@@ -106,3 +106,60 @@ describe('projeto que não serve só custa o nome e o tamanho', () => {
     expect({ width: options.width, height: options.height }).toEqual(windowOptions.FALLBACK_SIZE)
   })
 })
+
+describe('o ícone da janela é o nome que o projeto pede, e só se o nome for seguro', () => {
+  const sizeOnly = { title: 'Fuga do Castelo', width: 800, height: 480 }
+
+  test('nome seguro sai como iconName, sem mexer no resto', () => {
+    const text = projectText({ ...PROJECT, icon: 'icone.png' })
+    expect(windowOptions.windowOptionsFromText(text, APP_NAME)).toEqual({
+      ...sizeOnly,
+      iconName: 'icone.png',
+    })
+  })
+
+  test('projeto sem icon não traz iconName nem aviso', () => {
+    const options = windowOptions.windowOptionsFromText(projectText(PROJECT), APP_NAME)
+    expect(options).not.toHaveProperty('iconName')
+    expect(options).not.toHaveProperty('iconWarning')
+  })
+
+  test('com BOM o ícone também é lido', () => {
+    const text = projectText({ ...PROJECT, icon: 'icone.ico' }, true)
+    expect(windowOptions.windowOptionsFromText(text, APP_NAME)).toHaveProperty(
+      'iconName',
+      'icone.ico',
+    )
+  })
+
+  test.each([
+    ['caminho com barra', '../segredo.png'],
+    ['pasta dentro de assets', 'sub/icone.png'],
+    ['barra invertida', String.raw`sub\icone.png`],
+    ['caminho absoluto', '/etc/passwd'],
+    ['unidade de disco', String.raw`C:\Windows\icone.png`],
+    ['só ponto', '..'],
+    ['nome reservado do Windows', 'NUL.png'],
+    ['vazio', ''],
+    ['número', 42],
+  ])('%s é recusado com frase, e a janela fica sem iconName', (_, icon) => {
+    const text = projectText({ ...PROJECT, icon })
+    const options = windowOptions.windowOptionsFromText(text, APP_NAME)
+
+    expect(options).not.toHaveProperty('iconName')
+    expect(options.iconWarning).toContain('ícone padrão')
+    expect(options.iconWarning).toContain('pasta assets')
+    expect({ title: options.title, width: options.width, height: options.height }).toEqual(
+      sizeOnly,
+    )
+  })
+
+  test('icon null no JSON conta como ausente', () => {
+    const text = projectText({ ...PROJECT, icon: null })
+    expect(windowOptions.windowOptionsFromText(text, APP_NAME)).toEqual(sizeOnly)
+  })
+
+  test('projeto ilegível não pede ícone', () => {
+    expect(windowOptions.windowOptionsFromText('{ nada', APP_NAME)).not.toHaveProperty('iconName')
+  })
+})

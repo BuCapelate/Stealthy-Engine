@@ -76,6 +76,7 @@ describe('projeto.json', () => {
   test('recusa nome de cena que escapa da pasta', () => {
     const broken = { ...manifest(), scenes: ['../../senhas'], startScene: '../../senhas' }
     const message = errorFrom(() => readProjectFile(broken))
+    expect(message).toContain('projeto.scenes[0]')
     expect(message).toContain('não serve como nome de arquivo')
   })
 
@@ -126,6 +127,78 @@ describe('projeto.json', () => {
 
     expect(id).toHaveLength(MAX_ID)
     expect(readProjectFile({ ...manifest(), id }).id).toBe(id)
+  })
+
+  test('projeto sem ícone abre sem erro, e nenhum é inventado', () => {
+    expect(readProjectFile(manifest()).icon).toBeUndefined()
+  })
+
+  test('aceita o ícone como nome de arquivo', () => {
+    expect(readProjectFile({ ...manifest(), icon: 'icone.png' }).icon).toBe('icone.png')
+  })
+
+  test('recusa ícone que escapa da pasta, dizendo o campo', () => {
+    for (const icon of ['../../senhas.png', '..\\..\\senhas.png', 'C:\\Windows\\icone.ico', '/etc/icone.png']) {
+      const message = errorFrom(() => readProjectFile({ ...manifest(), icon }))
+      expect(message).toContain('projeto.icon')
+      expect(message).toMatch(/escreva "(senhas\.png|icone\.ico|icone\.png)"/)
+    }
+  })
+
+  test('ícone com pasta é recusado, e a frase mostra o nome sem a pasta', () => {
+    const backslash = String.fromCharCode(92)
+
+    for (const icon of ['assets/heroi.png', ['assets', 'heroi.png'].join(backslash)]) {
+      const message = errorFrom(() => readProjectFile({ ...manifest(), icon }))
+      expect(message).toContain('projeto.icon')
+      expect(message).toContain('escreva "heroi.png"')
+      expect(message).not.toContain('escreva "assets')
+    }
+  })
+
+  test('cena com pasta é recusada no campo certo, sem sugerir um nome que outra regra recusaria', () => {
+    const broken = { ...manifest(), scenes: ['cenas/fase1'], startScene: 'cenas/fase1' }
+    const message = errorFrom(() => readProjectFile(broken))
+    expect(message).toContain('projeto.scenes[0]')
+    expect(message).toContain('não serve como nome de arquivo')
+    expect(message).not.toContain('escreva')
+  })
+
+  test('cena inicial com pasta não sugere um nome que a lista de cenas não tem', () => {
+    const message = errorFrom(() =>
+      readProjectFile({ ...manifest(), scenes: ['fase1'], startScene: 'pasta/fase2' }),
+    )
+    expect(message).toContain('projeto.startScene')
+    expect(message).not.toContain('escreva')
+  })
+
+  test('cena com pasta não sugere um nome que repetiria outra cena da lista', () => {
+    const message = errorFrom(() =>
+      readProjectFile({ ...manifest(), scenes: ['a/fase1', 'fase1'], startScene: 'fase1' }),
+    )
+    expect(message).toContain('projeto.scenes[0]')
+    expect(message).not.toContain('escreva')
+  })
+
+  test('sem separador, ou sem sugestão que sirva, a frase de sempre fica', () => {
+    // O último segmento de cada caminho abaixo também é recusado: sugeri-lo trocaria um erro por outro.
+    for (const icon of ['a:b.png', 'CON', 'icone.png.', '../../.env', 'assets/NUL', '/', '..']) {
+      const message = errorFrom(() => readProjectFile({ ...manifest(), icon }))
+      expect(message).toContain('projeto.icon')
+      expect(message).toContain('não serve como nome de arquivo')
+      expect(message).not.toContain('escreva')
+    }
+  })
+
+  test('recusa ícone que não é texto, ou é texto vazio', () => {
+    expect(errorFrom(() => readProjectFile({ ...manifest(), icon: 7 }))).toContain('projeto.icon')
+    expect(errorFrom(() => readProjectFile({ ...manifest(), icon: '' }))).toContain('projeto.icon')
+  })
+
+  test('o ícone sobrevive a ler, gravar e reler', () => {
+    const written = JSON.stringify(readProjectFile({ ...manifest(), icon: 'icone.png' }))
+
+    expect(readProjectFile(JSON.parse(written)).icon).toBe('icone.png')
   })
 
   test('a identidade sobrevive a ler, gravar e reler', () => {

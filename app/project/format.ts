@@ -46,6 +46,8 @@ export interface ProjectFile {
   name: string
   /** Identidade do jogo exportado, que vira o `appId` e a pasta de save; o `name` é só o que aparece na tela. */
   id?: string
+  /** Nome de um arquivo em `assets/` que vira o ícone do jogo exportado; sem ele, vale o ícone padrão. */
+  icon?: string
   /** Resolução interna, em pixels de mundo. */
   width: number
   height: number

@@ -85,13 +85,31 @@ function asPositiveInt(value: unknown, path: string): number {
  * A regra é a mesma que a cerca do Electron aplica, e mora em electron/safe-name.cjs:
  * duas cópias divergiam, e um nome recusado lá passava aqui sem uma palavra.
  */
-function asSafeName(value: unknown, path: string): string {
+function asSafeName(value: unknown, path: string, canSuggest = true): string {
   const name = asString(value, path)
   const reason = unsafeReason(name)
   if (reason !== null) {
+    const suggestion = canSuggest ? lastSegment(name) : null
+    if (suggestion !== null) {
+      fail(path, `"${name}" é um caminho, e aqui só vale o nome do arquivo: escreva "${suggestion}"`)
+    }
     fail(path, `"${name}" não serve como nome de arquivo: ${reason}`)
   }
   return name
+}
+
+/**
+ * O que o autor provavelmente quis dizer quando escreveu um caminho no lugar de um nome:
+ * o último segmento. Só devolve o que a mesma regra aceitaria, porque sugerir um nome que
+ * a próxima leitura recusa mandaria o autor de um erro para outro; e null quando o valor
+ * não tem separador, que é o caso em que a frase de `unsafeReason` já diz tudo.
+ */
+function lastSegment(name: string): string | null {
+  if (!/[\\/]/.test(name)) return null
+
+  const segments = name.split(/[\\/]/).filter((segment) => segment !== '')
+  const last = segments[segments.length - 1]
+  return last !== undefined && unsafeReason(last) === null ? last : null
 }
 
 function asGameId(value: unknown, path: string): string {
@@ -160,7 +178,9 @@ export function readGameManifest(value: unknown, prefix = GAME_MANIFEST): GameMa
     const file = asString(script.file, `${path}.file`)
     const folder = `${FOLDERS.scripts}/`
     if (!file.startsWith(folder)) fail(`${path}.file`, `deveria estar em ${folder}, e é "${file}"`)
-    asSafeName(file.slice(folder.length), `${path}.file`)
+    // Sem sugestão: o valor fatiado não é o que está escrito no arquivo, e o nome que
+    // `lastSegment` devolveria seria recusado pelo prefixo acima na leitura seguinte.
+    asSafeName(file.slice(folder.length), `${path}.file`, false)
 
     return { file, code: asString(script.code, `${path}.code`) }
   })
@@ -176,8 +196,10 @@ export function readGameManifest(value: unknown, prefix = GAME_MANIFEST): GameMa
 export function readProjectFile(value: unknown, prefix = 'projeto'): ProjectFile {
   const raw = asRecord(value, prefix)
 
+  // Sem sugestão em `scenes` e `startScene`: esses campos têm regra cruzada (nome repetido,
+  // início fora da lista) que `unsafeReason` não conhece, e o último segmento podia cair nela.
   const scenes = asArray(raw.scenes, `${prefix}.scenes`).map((name, i) =>
-    asSafeName(name, `${prefix}.scenes[${i}]`),
+    asSafeName(name, `${prefix}.scenes[${i}]`, false),
   )
   if (scenes.length === 0) fail(`${prefix}.scenes`, 'o jogo precisa de pelo menos uma cena')
 
@@ -187,7 +209,7 @@ export function readProjectFile(value: unknown, prefix = 'projeto'): ProjectFile
     seen.add(name)
   }
 
-  const startScene = asSafeName(raw.startScene, `${prefix}.startScene`)
+  const startScene = asSafeName(raw.startScene, `${prefix}.startScene`, false)
   if (!seen.has(startScene)) {
     fail(`${prefix}.startScene`, `"${startScene}" não está na lista de cenas`)
   }
@@ -198,6 +220,9 @@ export function readProjectFile(value: unknown, prefix = 'projeto'): ProjectFile
     // Sem o id no retorno, salvar o projeto apagaria a identidade dele, e quem joga o
     // jogo exportado perderia o save na atualização seguinte.
     id: optional(raw.id, `${prefix}.id`, asGameId),
+    // Nome de asset e não caminho: `asSafeName` recusa `..` e separador, então o ícone não
+    // aponta para fora da pasta `assets/` mesmo vindo de um projeto de outra pessoa.
+    icon: optional(raw.icon, `${prefix}.icon`, asSafeName),
     width: asPositiveInt(raw.width, `${prefix}.width`),
     height: asPositiveInt(raw.height, `${prefix}.height`),
     scale: asPositiveInt(raw.scale, `${prefix}.scale`),

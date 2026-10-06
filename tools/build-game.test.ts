@@ -224,6 +224,35 @@ describe('a identidade do jogo', () => {
     expect(readProject().id).toMatch(/^pega-moedas-[0-9a-f]{8}$/)
   })
 
+  test('semear o id não come o icon, nem na inserção nem na reserialização', () => {
+    // O `icon` é campo que o `writeProjectId` não conhece, e ele reescreve o `projeto.json`
+    // **do usuário**. Comendo a chave, o ícone do jogo desapareceria do projeto na primeira
+    // exportação, calado — e o autor só descobriria na exportação seguinte, sem ícone.
+    //
+    // Os dois caminhos são provados aqui porque só um deles é o fácil: a inserção por linha
+    // nem olha o conteúdo, mas a reserialização reescreve o arquivo inteiro a partir de um
+    // objeto, e é ali que uma chave fora de uma lista conhecida se perderia.
+    const inserted = '{\n  "name": "Pega Moedas",\n  "icon": "heroi.png"\n}\n'
+    writeFileSync(projectFile(), inserted)
+
+    exportedIdentity('saida-1')
+
+    expect(readProject().icon).toBe('heroi.png')
+    expect(readProject().id).toMatch(/^pega-moedas-[0-9a-f]{8}$/)
+    // Pela inserção: a linha do `icon` continua escrita como o usuário a escreveu.
+    expect(readFileSync(projectFile(), 'utf8')).toContain('"icon": "heroi.png"')
+
+    // `id` malformado já no arquivo faz `inserivel` ser falso e cai na reserialização, que é
+    // o caminho que reescreve tudo.
+    writeFileSync(projectFile(), '{\n  "name": "Pega Moedas",\n  "icon": "heroi.png",\n  "id": "MEU-JOGO"\n}\n')
+
+    exportedIdentity('saida-2')
+
+    expect(readProject().icon).toBe('heroi.png')
+    expect(readProject().id).toMatch(/^pega-moedas-[0-9a-f]{8}$/)
+    expect(readFileSync(projectFile(), 'utf8').match(/"id"/g)).toHaveLength(1)
+  })
+
   test('projeto.json que a inserção não entende cai na reserialização, sem perder dado', () => {
     // Formatação imprevista não pode custar o campo: melhor um arquivo reformatado que um
     // projeto sem identidade, que é o que faria o save de quem já joga sumir na atualização.

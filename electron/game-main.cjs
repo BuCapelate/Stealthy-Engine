@@ -1,7 +1,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
-const { app, BrowserWindow, Menu, ipcMain, net, protocol } = require('electron')
+const { app, BrowserWindow, Menu, ipcMain, nativeImage, net, protocol } = require('electron')
 
 const layout = require('../app/project/layout.json')
 const { appIdForLog, isSafeAppId } = require('./game-app-id.cjs')
@@ -216,11 +216,32 @@ function windowOptionsFromProject(folders) {
   return windowOptionsFromText(text, app.getName())
 }
 
+/**
+ * O ícone da janela, ou `undefined` para ficar com o padrão do Electron. Ícone é enfeite: nome
+ * recusado, arquivo ausente ou que não é imagem só pedem um aviso no console, e a janela abre.
+ */
+function windowIcon(folders, { iconName, iconWarning }) {
+  if (iconWarning !== undefined) console.error(iconWarning)
+  if (iconName === undefined) return undefined
+
+  const iconFile = path.join(folders.data, layout.folders.assets, iconName)
+  const icon = fs.existsSync(iconFile) ? nativeImage.createFromPath(iconFile) : null
+  if (icon === null || icon.isEmpty()) {
+    console.error(
+      `O ícone ${iconFile} ${icon === null ? 'não existe' : 'não é uma imagem que o jogo consiga abrir'}. A janela abre com o ícone padrão. Confira o "icon" do projeto.json e o arquivo na pasta assets; PNG ou ICO servem.`,
+    )
+    return undefined
+  }
+  return icon
+}
+
 function createWindow(folders) {
-  const windowOptions = windowOptionsFromProject(folders)
+  const { iconName, iconWarning, ...windowOptions } = windowOptionsFromProject(folders)
+  const icon = windowIcon(folders, { iconName, iconWarning })
 
   const window = new BrowserWindow({
     ...windowOptions,
+    ...(icon === undefined ? {} : { icon }),
     useContentSize: true,
     backgroundColor: '#000000',
     show: false,

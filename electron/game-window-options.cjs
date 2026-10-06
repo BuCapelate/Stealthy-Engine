@@ -1,11 +1,13 @@
 /**
- * Nome e tamanho da janela do jogo exportado, tirados do `projeto.json`. Fica fora do
+ * Nome, tamanho e ícone da janela do jogo exportado, tirados do `projeto.json`. Fica fora do
  * game-main.cjs para ser testado sem Electron: ler o projeto do disco é borda, e o que se
  * decide aqui é a primeira coisa que quem joga vê.
  *
- * Arquivo estranho aqui só custa o nome e o tamanho: quem diz o que está errado é a página,
- * que valida o projeto e mostra a frase.
+ * Arquivo estranho aqui só custa o nome, o tamanho e o ícone: quem diz o que está errado é a
+ * página, que valida o projeto e mostra a frase.
  */
+
+const { unsafeReason } = require('./safe-name.cjs')
 
 /** A marca de ordem de bytes que o Bloco de Notas deixa no começo do arquivo que salva. */
 const BOM = String.fromCharCode(0xfeff)
@@ -40,8 +42,27 @@ function parseProject(text) {
 }
 
 /**
- * Nome e tamanho da janela, a partir do texto do `projeto.json`. `text` é `null` quando o
+ * O nome do ícone que o projeto pede, ou o motivo de não servir. A regra é a mesma de
+ * `safe-name.cjs`, e é refeita aqui porque o jogo exportado abre o `projeto.json` que estiver
+ * na pasta, tenha ele passado pelo editor ou não: o nome vira caminho no disco.
+ */
+function iconRequest(value) {
+  if (value === undefined || value === null) return {}
+
+  const reason = unsafeReason(value)
+  if (reason === null) return { iconName: value }
+
+  const shown = typeof value === 'string' ? `"${value}"` : 'um valor que não é texto'
+  return {
+    iconWarning: `O ícone ${shown} do projeto foi recusado porque ${reason === 'está vazio' ? 'o nome está vazio ou não é texto' : `o nome ${reason}`}. Em "icon" vai só o nome de um arquivo da pasta assets, como "icone.png". A janela abre com o ícone padrão.`,
+  }
+}
+
+/**
+ * Nome, tamanho e ícone da janela, a partir do texto do `projeto.json`. `text` é `null` quando o
  * arquivo não deu para ler, e `fallbackTitle` é o nome que vale quando o projeto não diz o dele.
+ * O ícone sai como `iconName` quando o nome serve e como `iconWarning` quando é recusado; sem
+ * `icon` no projeto nenhum dos dois aparece.
  */
 function windowOptionsFromText(text, fallbackTitle) {
   const project = parseProject(text)
@@ -55,6 +76,7 @@ function windowOptionsFromText(text, fallbackTitle) {
     title: typeof project.name === 'string' ? project.name : fallbackTitle,
     width: width === null ? FALLBACK_SIZE.width : width * scale,
     height: height === null ? FALLBACK_SIZE.height : height * scale,
+    ...iconRequest(project.icon),
   }
 }
 

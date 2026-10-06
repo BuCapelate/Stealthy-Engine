@@ -57,6 +57,7 @@
     "productName": "Jogo Stealthy",
     "files": [
       "electron/game-*.cjs",
+      "electron/safe-name.cjs",
       "app/project/layout.json",
       "!node_modules/**/*"
     ],
