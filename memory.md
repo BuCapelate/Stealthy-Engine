@@ -929,6 +929,55 @@ fingir que o canvas é o lugar deles.
 —, logo cadeia inteira, plano, aprovação do usuário e auditoria. **E nenhuma dependência nova em
 nada do que foi proposto**, o que é notável para o tamanho.
 
+### O projeto, redito pelo usuário em 2026-10-05 — e a régua que ele fixa
+
+O usuário descreveu o projeto inteiro de novo, porque o chefe estava medindo a engine pela régua
+errada. **Esta é a descrição válida**, e ela substitui as leituras anteriores:
+
+1. **Engine completa como a Godot, só para jogos 2D**, com quase as mesmas funcionalidades.
+2. **Muito intuitiva** — e é este o diferencial, não o tamanho. "Mais fácil que a Godot" significa
+   **mais intuitiva**, nunca "faz menos".
+3. **Blocos e código à mão, os dois caminhos de verdade até o fim.** Blocos não são porta de
+   entrada que se abandona.
+4. **Abre de fato como aplicativo**, como a Godot.
+5. **Jogos independentes da engine** para rodar.
+6. **Recebe arquivo de jogo feito nela por outro usuário, e edita.**
+7. **Extremamente leve**, jogos extremamente leves, **com gráficos bonitos**, sem limitar no 2D.
+8. **3D: descartado pelo usuário em 2026-10-05.** Ele chegou a pedir mapas 3D ativáveis nas
+   configurações, o chefe mostrou que o Canvas 2D não desenha 3D por construção — 3D exigiria
+   trocar o renderizador por WebGL, o que é reescrever o núcleo e brigar com "extremamente leve" —
+   e o usuário **desistiu do pedido**. A §9 do `CLAUDE.md` fica como está. **Não reabrir.**
+
+**O que "intuitiva" quer dizer, em testes e não em adjetivo:** toda ação tem jeito visível de fazer
+(nada que exista só por código ou atalho decorado — é por isso que `closed()` sem chamador é defeito
+de verdade); poucos conceitos antes do primeiro resultado (a Godot exige nó, cena, sinal e recurso
+antes de um sprite andar; aqui é uma classe com `update`); o erro diz **o que fazer**, não o código
+do sistema; os nomes significam o que dizem; e os blocos chegam ao fim.
+
+**Correção de rumo do chefe, registrada porque ela explica duas semanas de trabalho:** ele vinha
+medindo a engine por "o que uma engine completa tem", que é a régua da Godot, quando a régua daqui
+é intuitividade no mesmo escopo. **Consequência direta:** as quatro ondas de correção em mensagem de
+erro, que o chefe chegou a chamar de processo consumindo o projeto, estavam **na linha certa** —
+frase que manda o usuário consertar a coisa errada é defeito no diferencial do produto, não
+acabamento. O que estava fora de foco era a lista, não o cuidado.
+
+### Entrega nova, do item 6: importar e editar jogo de outro usuário
+
+**Não existe e nunca foi planejada.** Hoje o editor abre uma **pasta**, pelo seletor de diretório
+(`electron/main.cjs`, `properties: ['openDirectory']`); não há projeto em arquivo único, não há
+importar, não há exportar projeto — o que a Fase 4 exporta é o **jogo para jogar**, não o projeto
+para editar. São duas coisas diferentes e é fácil confundi-las.
+
+**A consequência vale mais que a funcionalidade: o formato do projeto passa a ser contrato
+público.** Hoje ele é privado e só os projetos do próprio usuário o leem. Ao abrir o arquivo de um
+estranho, o formato precisa de **versão**, de **validação contra arquivo malformado ou malicioso**
+(`app/project/validate.ts` passa a ser borda de segurança, não só de formato) e de
+**compatibilidade** — projeto feito numa versão antiga tem de continuar abrindo.
+
+**E acende uma pendência que estava dormindo:** dois projetos de mesmo nome e sem `id` recebem o
+mesmo `id` (`CLAUDE.md` §2). Inofensivo enquanto todos os projetos são do mesmo usuário. **Ao
+importar o jogo de outra pessoa, o save dela pode colidir com o do usuário.**
+
 **Como este levantamento foi feito, para a próxima vez:** o chefe varreu o código e achou as
 dezesseis; o arquiteto cortou sete, acrescentou seis e corrigiu a ordem em três pontos. **Nenhum dos
 dois sozinho teria chegado aqui** — e o que o arquiteto viu e o chefe não foram justamente as coisas

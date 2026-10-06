@@ -1,5 +1,7 @@
 import { create } from 'zustand'
 
+import { blocksPathFor } from '@/app/project/format'
+
 import type { EntityData, ProjectFile, SceneFile } from '@/app/project/format'
 import type { ScriptSource } from '@/app/project/ModuleRegistry'
 import type { BlockSource } from '@/app/project/scripts'
@@ -249,6 +251,26 @@ export function unsavedBlocks(state: {
   blocksOnDisk: Record<string, string>
 }): string[] {
   return changed(state.blocks, state.blocksOnDisk)
+}
+
+/**
+ * O que está só na memória, na ordem em que o aviso as lista: a cena, os scripts e os arquivos de
+ * blocos. Quem decide quando trocar de projeto ou exportar é o usuário, e olhar só a cena deixava
+ * o texto digitado sumir sem pergunta. Os blocos saem pelo `.blocos.json`, que é o arquivo que o
+ * usuário reconhece, e não pelo caminho do script, que é como o store os indexa.
+ */
+export function unsavedParts(state: {
+  dirty: boolean
+  scripts: Record<string, string>
+  scriptsOnDisk: Record<string, string>
+  blocks: Record<string, string>
+  blocksOnDisk: Record<string, string>
+}): string[] {
+  return [
+    ...(state.dirty ? ['a cena'] : []),
+    ...unsavedScripts(state),
+    ...unsavedBlocks(state).map(blocksPathFor),
+  ]
 }
 
 /** A entidade selecionada agora, ou null. */

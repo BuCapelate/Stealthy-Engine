@@ -8,6 +8,8 @@ interface StealthyBridge {
     readFile(relativePath: string): Promise<string>
     writeFile(relativePath: string, contents: string): Promise<void>
     list(relativePath: string): Promise<string[]>
+    /** Monta a pasta do jogo numa pasta escolhida na hora: `null` se cancelar; senão `{ exportDir, problems }`, e o jogo só saiu se `problems` estiver vazio. */
+    export(): Promise<{ exportDir: string; problems: string[] } | null>
     assetUrl(relativePath: string): string
   }
 }

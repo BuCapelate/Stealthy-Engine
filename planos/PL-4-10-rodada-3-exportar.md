@@ -202,10 +202,38 @@ conferência antes do commit.
 | `electron-casca-editor` | sonnet | high | três são texto e um é tirar um spread; o diagnóstico está completo, então não paga Opus — mas é a última conferência antes do commit, e por isso esforço alto |
 | `electron-revisor` | sonnet | high | **sem auditoria depois**: esta revisão é a última linha de defesa |
 
-**B2 — Front, o botão e o campo do ícone.** Designada quando B1c fechar: o tamanho do botão depende
-da assinatura que o canal deixar, e o campo do ícone é mudança no formato do projeto. **Ela é dona
-do `app/project/bridge.d.ts`**, que a auditoria da B1 apontou sem o canal novo — o contrato é
-`export(): Promise<{ exportDir: string; problems: string[] } | null>`.
+**B2 — Front, o botão Exportar.** Designada em 2026-10-05. **O campo do ícone saiu desta onda** e
+vira onda própria: é mudança no formato do projeto, e misturá-la com o botão faria uma onda carregar
+duas naturezas de risco.
+
+| Agente | Modelo | Esforço | Por quê |
+|---|---|---|---|
+| `front-gerente` | sonnet | medium | dois arquivos, duas cercas, uma dependência de ordem |
+| `front-projeto` | sonnet | medium | uma declaração de tipo em `bridge.d.ts`, mais a conferência do duplo falso da ponte no teste |
+| `front-paineis` | sonnet | **high** | o botão, e **a mensagem que o usuário lê** — que não pode afirmar que nada ficou no destino. Texto que mente é o defeito que três auditorias desta rodada perseguiram |
+| `front-revisor` | sonnet | high | o risco desta onda é a mensagem, não o botão |
+
+**B2c — Front, correção da B2.** A B2 voltou em **impasse**: a revisão reprovou depois de duas
+voltas, e com razão. **Duas das quatro causas foram instruções do chefe** — ele afirmou como
+verdadeira uma frase que o código recusa, e pediu "mostre o estado antes de chamar", o que virou
+dependência de quadro num app que não entrega quadro sem foco (`CLAUDE.md` §10). O gate estava
+verde: o problema era texto que mente e um travamento, que teste nenhum pega.
+
+| Agente | Modelo | Esforço | Por quê |
+|---|---|---|---|
+| `front-gerente` | sonnet | medium | quatro consertos diagnosticados, um especialista |
+| `front-paineis` | sonnet | **high** | o risco é de novo **o texto que o usuário lê**, e a moldura anterior estava errada |
+| `front-revisor` | sonnet | high | foi ele que pegou os quatro; esta revisão fecha o que ele abriu |
+
+**B2d — Front, última correção do botão.** Quatro importantes da auditoria da B2c. **Última volta
+neste pedaço, por decisão do usuário em 2026-10-06, pelo mesmo critério da B1d:** parar quando os
+achados deixam de ser defeito que chega em quem usa. **Não haverá auditoria depois desta onda.**
+
+| Agente | Modelo | Esforço | Por quê |
+|---|---|---|---|
+| `front-gerente` | sonnet | medium | quatro consertos diagnosticados, um especialista |
+| `front-paineis` | sonnet | **high** | um esconde escrita no arquivo do usuário, um deixa estado visivelmente errado, e um degrada **todas** as mensagens de erro do canal em silêncio |
+| `front-revisor` | sonnet | high | **sem auditoria depois**: é a última conferência antes do commit |
 
 **B3 — Electron, o lado do empacotamento do ícone.** Depois de B2, porque lê o campo que ela cria.
 

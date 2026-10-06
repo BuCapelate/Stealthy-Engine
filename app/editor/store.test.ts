@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from 'vitest'
 
-import { unsavedBlocks, unsavedScripts, useEditor } from './store'
+import { unsavedBlocks, unsavedParts, unsavedScripts, useEditor } from './store'
 
 import type { ProjectFile, SceneFile } from '@/app/project/format'
 import type { OpenProject } from '@/app/project/open'
@@ -302,5 +302,63 @@ describe('blocos', () => {
     useEditor.getState().blocksOpened('scripts/Heroi.ts', 'mexida')
 
     expect(unsavedBlocks(useEditor.getState())).toEqual(['scripts/Heroi.ts'])
+  })
+})
+
+/**
+ * `unsavedParts` é a única guarda de abrir outro projeto e o aviso de exportar: se uma das três
+ * origens sair da conta, o texto digitado some sem pergunta e nenhum outro teste percebe.
+ */
+describe('o que está só na memória', () => {
+  const withEverything = () => {
+    useEditor.getState().closed()
+    useEditor
+      .getState()
+      .opened(
+        opened(),
+        [],
+        [{ file: 'scripts/Heroi.ts', source: 'export default 1' }],
+        [{ file: 'scripts/Heroi.ts', json: 'montagem' }],
+      )
+  }
+
+  test('com tudo gravado, não há o que avisar', () => {
+    withEverything()
+
+    expect(unsavedParts(useEditor.getState())).toEqual([])
+  })
+
+  test('só a cena suja devolve a cena', () => {
+    withEverything()
+    useEditor.getState().edit('p1', { x: 99 })
+
+    expect(unsavedParts(useEditor.getState())).toEqual(['a cena'])
+  })
+
+  test('script sujo devolve o caminho do script', () => {
+    withEverything()
+    useEditor.getState().editScript('scripts/Heroi.ts', 'export default 2')
+
+    expect(unsavedParts(useEditor.getState())).toEqual(['scripts/Heroi.ts'])
+  })
+
+  test('blocos sujos devolvem o arquivo de blocos, e não o caminho do script', () => {
+    withEverything()
+    useEditor.getState().editBlocks('scripts/Heroi.ts', 'outra montagem')
+
+    expect(unsavedParts(useEditor.getState())).toEqual(['scripts/Heroi.blocos.json'])
+  })
+
+  test('com tudo sujo, a ordem é cena, scripts e blocos', () => {
+    withEverything()
+    useEditor.getState().editBlocks('scripts/Heroi.ts', 'outra montagem')
+    useEditor.getState().editScript('scripts/Heroi.ts', 'export default 2')
+    useEditor.getState().edit('p1', { x: 99 })
+
+    expect(unsavedParts(useEditor.getState())).toEqual([
+      'a cena',
+      'scripts/Heroi.ts',
+      'scripts/Heroi.blocos.json',
+    ])
   })
 })

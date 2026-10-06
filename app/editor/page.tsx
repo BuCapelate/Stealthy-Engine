@@ -12,11 +12,12 @@ import { AssetPanel } from './AssetPanel'
 import { BlocksView } from './BlocksView'
 import { CodeEditor } from './CodeEditor'
 import { Console } from './Console'
+import { exportFailure, exportMessages } from './exportResult'
 import { Inspector } from './Inspector'
 import { Play } from './Play'
 import { SceneTree } from './SceneTree'
 import { SceneView } from './SceneView'
-import { unsavedBlocks, unsavedScripts, useEditor } from './store'
+import { unsavedBlocks, unsavedParts, unsavedScripts, useEditor } from './store'
 
 type Tab = 'scene' | 'code' | 'blocks'
 
@@ -56,6 +57,7 @@ export default function EditorPage() {
   const [tab, setTab] = useState<Tab>('scene')
   const [playing, setPlaying] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [exporting, setExporting] = useState(false)
 
   const project = useEditor((state) => state.project)
   const root = useEditor((state) => state.root)
@@ -71,14 +73,10 @@ export default function EditorPage() {
     const editor = useEditor.getState()
 
     // Trocar de projeto joga fora o que não foi gravado, então quem decide é o usuário.
-    // Cena, script e blocos: olhar só a cena deixava o texto digitado sumir sem pergunta.
-    const pending = [...unsavedScripts(editor), ...unsavedBlocks(editor).map(blocksPathFor)]
-    const unsaved = editor.dirty || pending.length > 0
-
-    const parts = [...(editor.dirty ? ['a cena'] : []), ...pending]
+    const parts = unsavedParts(editor)
     const warning = `Há mudanças não salvas em ${parts.join(', ')}. Abrir outro projeto mesmo assim?`
 
-    if (unsaved && !window.confirm(warning)) return
+    if (parts.length > 0 && !window.confirm(warning)) return
 
     setBusy(true)
     try {
@@ -157,6 +155,41 @@ export default function EditorPage() {
     }
   }
 
+  const exportGame = async () => {
+    const editor = useEditor.getState()
+    const bridge = window.stealthy
+    if (bridge === undefined) {
+      editor.log('info', 'Exportar o jogo é no aplicativo: o navegador não tem o que fazer aqui.')
+      return
+    }
+
+    // A pasta é montada do que está em disco: a pergunta vem antes de gastar os segundos da montagem.
+    const parts = unsavedParts(editor)
+    const warning = `Há mudanças não salvas em ${parts.join(', ')}. A pasta exportada terá o que está gravado em disco, sem elas. Exportar mesmo assim?`
+
+    if (parts.length > 0 && !window.confirm(warning)) return
+
+    // O rótulo muda antes da chamada, e sem esperar quadro de propósito: sem foco o navegador
+    // não entrega nenhum, e o fluxo que esperasse por pintura deixaria `busy` preso com
+    // trabalho só na memória. O seletor de pasta abre depois do `invoke` e espera o usuário,
+    // então o rótulo já está pintado muito antes de a montagem ocupar o processo principal.
+    setBusy(true)
+    setExporting(true)
+    try {
+      const outcome = await bridge.project.export()
+      for (const message of exportMessages(outcome)) {
+        editor.log(message.kind, message.text)
+      }
+    } catch (problem) {
+      // O canal levanta, em vez de devolver `problems`, quando não há projeto, quando a
+      // montagem não carrega ou para, e quando já há um pedido em voo.
+      editor.log('erro', exportFailure(problem))
+    } finally {
+      setBusy(false)
+      setExporting(false)
+    }
+  }
+
   return (
     <main className="flex min-h-screen flex-col gap-4 bg-neutral-950 p-6 text-neutral-100">
       <header className="flex items-center justify-between gap-4">
@@ -194,6 +227,7 @@ export default function EditorPage() {
               <button
                 type="button"
                 onClick={() => setPlaying(!playing)}
+                disabled={exporting}
                 className={`${BUTTON} bg-neutral-800 text-neutral-100 hover:bg-neutral-700`}
               >
                 {playing ? 'Parar' : 'Jogar'}
@@ -208,6 +242,16 @@ export default function EditorPage() {
             className={`${BUTTON} bg-neutral-800 text-neutral-100 hover:bg-neutral-700`}
           >
             Salvar
+          </button>
+
+          <button
+            type="button"
+            onClick={exportGame}
+            disabled={busy || playing || project === null || projectStore().kind !== 'electron'}
+            title={playing ? 'Pare o jogo para exportar.' : undefined}
+            className={`${BUTTON} bg-neutral-800 text-neutral-100 hover:bg-neutral-700`}
+          >
+            {exporting ? 'Exportando…' : 'Exportar'}
           </button>
 
           <button
