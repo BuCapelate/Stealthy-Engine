@@ -40,7 +40,7 @@ segue o personagem e o botão de pausa congela o jogo. `npm run check` verde.
 **Glossário PT para EN:** continua vazio. Os termos que surgiram na Fase 1 já nasceram em inglês
 no código e não aparecem na interface, que é o gatilho para entrar na tabela.
 
-## Fase 2 — Editor (em andamento)
+## Fase 2 — Editor ✅ (2026-09-10)
 
 **Decisões:** fechadas em 2026-09-09, em [spec.md §3.4, §3.5, §4, §5 e §5.1](spec.md). Câmera
 que segue e trava nas bordas; projeto como pasta em texto legível; disco limitado à raiz do
@@ -173,17 +173,32 @@ editor, e desenha herói, moedas e mapa. A página não referencia o pedaço do 
 **Entregável, verificado na casca:** um projeto que conta as aberturas grava `{"aberturas":1}`
 na primeira vez e `{"aberturas":2}` na segunda, com a janela fechada entre as duas.
 
-### Rodada 3 — Botão Exportar
+### Rodada 3 — Botão Exportar (itens commitados; a Fase 4 segue aberta)
 
 - [x] Identidade por jogo: `productName` sai do nome, e o `appId` sai do `id` que o
       `projeto.json` guarda — no lugar da identidade fixa da engine —, e dela sai a pasta de save
       própria de cada jogo instalado. Renomear o jogo deixa de mexer no save de quem já joga
       (PL-4-03, 2026-09-24; o `id` veio no PL-4-07, 2026-09-26, decisão 94)
-- [ ] Botão no editor e canal `project:export`; instalador e pasta do Windows, `.tar.gz` do Linux
-- [ ] Filtro do `out/` para o jogo exportado levar só a tela `/jogo`, sem o editor
-- [ ] Permissão de execução no `.tar.gz` do Linux
-- [ ] Nome do desinstalador
-- [ ] Ícone do jogo no `projeto.json`
+- [x] Botão no editor e canal `project:export` (`37c47d2` o canal, `d719d08` o botão). Exportar
+      exige o aplicativo; o botão fica cinza no navegador
+- [x] Instalador e pasta do Windows, `.tar.gz` do Linux — **na configuração** (`4b99e99`, e o
+      ícone em `3cde27f`). A configuração existe e é testada; **ninguém a executou**, ver abaixo
+- [x] Filtro do `out/` para o jogo exportado levar só a tela `/jogo`, sem o editor (`4b99e99`)
+- [x] Permissão de execução no `.tar.gz` do Linux (`4b99e99`)
+- [x] Nome do desinstalador (`4b99e99`)
+- [x] Ícone do jogo no `projeto.json` (`3cde27f`): nome de arquivo dentro de `assets/`, e vira o
+      ícone do executável e da janela
+
+**A Fase 4 NÃO está fechada, e "Rodada 3 pronta" não quer dizer "Fase 4 fechada".** Dois motivos,
+e qualquer um basta:
+
+1. **Nada no repositório invoca o electron-builder.** Ele é só uma `devDependency` no
+   `package.json`; nenhum script do `package.json` e nenhum arquivo de `tools/` o executa. A
+   configuração do empacotamento existe e é testada, mas **nenhum instalador, nenhuma pasta
+   empacotada e nenhum `.tar.gz` foi gerado a partir dela**. O botão Exportar monta a pasta com
+   `site` e `dados`; gerar o executável ou o instalador é um passo que ainda não existe.
+2. **Falta a prova humana**, que é o entregável da fase, logo abaixo (PL-4-10, §8). Nenhum teste
+   automático alcança isso.
 
 **Entregável da fase:** exportar o jogo mínimo em pasta, copiar essa pasta para um pendrive,
 rodar em outro PC sem a engine e confirmar que o save acompanhou.

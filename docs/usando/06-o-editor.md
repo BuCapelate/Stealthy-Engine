@@ -40,6 +40,38 @@ memória. **Salvar** grava a cena e os scripts alterados.
 O editor só escreve o que ele sabe editar: qualquer campo que você tenha escrito à mão nos
 arquivos e que o editor ainda não conheça passa intacto.
 
+## Exportar
+
+**Exportar** monta a pasta do jogo, pronta para ser empacotada. Ele só funciona **no aplicativo**:
+no navegador o botão fica cinza, porque o navegador não tem como gravar uma pasta no seu disco.
+
+O botão também fica cinza **com o jogo rodando** (a dica diz "Pare o jogo para exportar") e sem
+projeto aberto. Enquanto a exportação corre, o **Jogar** fica cinza no lugar dele: a montagem
+ocupa o processo principal do aplicativo, o mesmo que serve à prévia os arquivos do jogo, então
+as duas coisas não cabem juntas. Pare a partida, exporte, e jogue de novo depois.
+
+O que acontece ao clicar:
+
+1. Se houver trabalho **não salvo**, o editor avisa antes, dizendo onde: a pasta exportada leva o
+   que está **gravado em disco**, sem as mudanças que só estão na tela. Salve primeiro, ou
+   confirme que quer exportar mesmo assim.
+2. O editor **pede uma pasta** para onde exportar. Escolha uma pasta vazia, ou uma que sobrou de
+   uma exportação anterior sua (essa é substituída). Pasta que já tem **coisa de outra coisa**
+   dentro é **recusada**, e nada é apagado. O mesmo vale para a pasta do próprio projeto, ou
+   uma que fique dentro dele.
+3. O console diz o resultado. Se não saiu, ele diz o que fazer: por exemplo, se o site do jogo
+   ainda não foi gerado, ele manda rodar o build antes de exportar. Cancelar o seletor também
+   aparece lá, como "Exportação cancelada".
+
+A pasta que sai tem **`site`** (a página do jogo) e **`dados`** (o seu projeto, já preparado). **Ela
+não tem executável nem instalador.** Gerar o instalador é outro passo, que o botão não faz e que
+ainda não existe.
+
+A **primeira** exportação de um projeto grava no `projeto.json` a identidade permanente do jogo,
+o `id`. Por isso o arquivo pode aparecer alterado, no controle de versão ou num editor de texto,
+mesmo que você não tenha mexido nele. Esse `id` é o que separa o save deste jogo do de outro, e
+ele não muda mais: veja [Save](07-save.md#onde-fica).
+
 ## Quando algo dá errado
 
 O console é o primeiro lugar para olhar. Ele recebe:
@@ -54,6 +86,9 @@ O console é o primeiro lugar para olhar. Ele recebe:
 
 Criar projeto, criar cena, criar arquivo de script e desenhar o mapa de tiles. Por enquanto isso
 se faz criando os arquivos na mão, no formato descrito em [Seu primeiro jogo](01-primeiro-jogo.md).
+
+Gerar o executável e o instalador do jogo também não: o botão Exportar para na pasta com `site` e
+`dados`, como diz a seção acima.
 
 ---
 

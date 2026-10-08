@@ -3,7 +3,7 @@
 > Lido em toda sessão via [CLAUDE.md](CLAUDE.md). Guarda o que não é derivável do código:
 > decisões com data, progresso, pendências. Manter curto; o que virou código sai daqui.
 
-## Estado atual (2026-10-01)
+## Estado atual (2026-10-07)
 
 > Para continuar no mesmo esquema de trabalho, ler também
 > [.claude/como-trabalhamos.md](.claude/como-trabalhamos.md), com o passo a passo da empresa, as
@@ -11,30 +11,60 @@
 > GitHub, então um clone novo não o tem.
 
 - **Commits:** Fase 3 (`2cd7af6`), a troca de nome (`40982b1`), a rodada 1 da Fase 4 (`e7bf424`),
-  a rodada 2, o save (`a85f78c`, de 2026-09-22), e o esquema da empresa do `PL-4-04` (`e910434`,
-  de 2026-09-24) estão no GitHub. O `PL-4-03` (linha abaixo) foi executado, e o que ele mudou
-  aguarda o fechamento e a autorização do usuário para entrar no git.
+  a rodada 2, o save (`a85f78c`, de 2026-09-22), o esquema da empresa do `PL-4-04` (`e910434`,
+  de 2026-09-24), o `PL-4-03` e o `PL-4-07` fechados juntos (`ce458b8`, de 2026-09-30) e a
+  montagem da pasta do jogo (`4b99e99`, de 2026-10-01) estão no GitHub. Da rodada 3, o `37c47d2`
+  e o `d719d08` também estão; o `3cde27f`, o do ícone, está **só no git local** — em 2026-10-07 a
+  `main` estava um commit à frente do `origin/main`.
 - **Fases 0 a 3 concluídas.** O núcleo da engine roda, com o Pega-moedas verificado no navegador
   em `/exemplo`; o editor abre o `projeto-exemplo` com cena, inspetor, assets, console e Monaco; e
   a aba Blocos monta a moeda do exemplo. As datas estão em [memory-historico.md](memory-historico.md).
 - **Agora:** Fase 4, a exportação, em três rodadas. A **rodada 1** (o jogo roda sozinho, numa casca
   Electron própria, sem servidor e sem compilador) e a **rodada 2** (o save sobrevive a fechar e
   reabrir o jogo) estão concluídas e commitadas.
-- **`PL-4-10`, a rodada 3, em execução parcial desde 2026-09-30, não commitada.** Fecharam
-  **P-02** (`tools/build-export.mjs` monta a pasta do jogo: `site/` filtrado, `dados/` delegado ao
-  `buildGameData`, marca na raiz), **P-03** (bloco `build` com alvos, instalador, desinstalador e
-  `files`; `tools/game-packaging.mjs` com o que varia por jogo) e **P-05**
-  (`tools/linux-executable-bit.mjs`). Uma **onda de correção** fechou dois importantes da
-  auditoria, que saiu **APROVADO COM ATENÇÕES**: 0 bloqueios, 5 importantes, e os dois corrigidos
-  viraram as decisões 96 e 97. **Faltam o P-04** (canal `project:export` e o botão no editor) **e o
-  P-06** (ícone). O **P-01 foi dissolvido**: a premissa dele era falsa, e virou a decisão 95.
+- **`PL-4-10`, a rodada 3, executada e commitada em três partes.** O **P-02**
+  (`tools/build-export.mjs` monta a pasta do jogo: `site/` filtrado, `dados/` delegado ao
+  `buildGameData`, marca na raiz), o **P-03** (bloco `build` com alvos, instalador, desinstalador e
+  `files`; `tools/game-packaging.mjs` com o que varia por jogo) e o **P-05**
+  (`tools/linux-executable-bit.mjs`) entraram no `4b99e99`, depois de uma **onda de correção** sobre
+  dois importantes da auditoria, que saiu **APROVADO COM ATENÇÕES** — 0 bloqueios, 5 importantes, e
+  os dois corrigidos viraram as decisões 96 e 97. O **P-01 foi dissolvido**: a premissa dele era
+  falsa, e virou a decisão 95. Três commits, de 2026-10-05 e 2026-10-06, fecharam o resto:
+  - **`37c47d2`, o canal `project:export`** (P-04, lado Electron). O canal **monta a pasta e não
+    roda o empacotador**, por três razões escritas na mensagem do commit: montar é pedido e
+    resposta, que é o que `ipcMain.handle` é; o electron-builder são minutos de processo filho, que
+    num canal de pedido-resposta apareceriam como editor congelado; e ele está em
+    `devDependencies`, então o canal quebraria justamente no editor empacotado. A origem é a raiz da
+    cerca de disco e o destino vem do seletor do sistema, **no processo principal** — o renderer não
+    tem onde enfiar um caminho —, com **um pedido em voo por vez**. O que a montagem prevê volta
+    como **lista de problemas em pt-BR**, não como exceção. Ele **não toca `tools/`**: o filtro do
+    `out/` é do `4b99e99` (ver a decisão 96).
+  - **`d719d08`, o botão Exportar** (P-04, lado Front). O botão no cabeçalho, desabilitado sem
+    projeto, fora do aplicativo e com a prévia rodando, **com o motivo na dica**; o `Jogar`
+    desabilitado durante a exportação, porque a montagem ocupa o processo principal que serve os
+    assets da prévia; e as três mensagens do resultado, que não mentem sobre o disco — a de sucesso
+    diz que saiu **pasta com `site` e `dados`, sem executável nem instalador**, e que a primeira
+    exportação grava a identidade permanente no `projeto.json`. O `unsavedParts` saiu do componente
+    para o store e ganhou teste nos quatro casos e na ordem.
+  - **`3cde27f`, o ícone** (P-06). `icon` no `projeto.json`, **nome de asset e não caminho**
+    (decisão 99), `FORMAT_VERSION` em 1 (decisão 100), o ícone na janela do jogo exportado e na
+    configuração do empacotador, `electron/safe-name.cjs` em `build.files` (decisão 101) e a
+    mensagem de campo de nome que passou a sugerir a forma certa (decisão 102).
+- **O limite da rodada 3 é o que falta para a fase: nada no repositório invoca o electron-builder.**
+  A configuração dos alvos, do instalador, do desinstalador e do ícone **existe e é provada por
+  teste**, mas **nenhum instalador e nenhum executável foram gerados por este repositório** — o
+  canal monta a pasta e para ali. Falta também a **prova humana** da §8 do `PL-4-10`: exportar o
+  jogo mínimo em pasta, copiar para um pendrive, rodar em outro PC sem a engine e confirmar que o
+  save acompanhou. Nenhum teste automático alcança isso. **A Fase 4 não está fechada**, e "rodada 3
+  pronta" não se lê como "fase 4 fechada".
 - **`PL-5-01`, a HUD e o executável da engine: plano escrito, não aprovado.** Duas entregas, Front
   e Electron. O choque de um `package.json` para dois produtos está resolvido com prova no código
   do empacotador — `--config <arquivo>` faz o electron-builder ler só esse arquivo e **nem
   consultar** o bloco `build` (`app-builder-lib/out/util/config/load.js:82-88`), então a engine
   ganha configuração própria e **nada é herdado**. Três pendências esperam o usuário: painéis
-  redimensionáveis, ícone da engine, e se isto vira **Fase 5**. **O E-01 e o P-04 disputam
-  `electron/main.cjs`**, e a resolução é por ordem: a rodada 3 fecha antes de o E-01 começar.
+  redimensionáveis, ícone da engine, e se isto vira **Fase 5**. **O E-01 e o P-04 disputavam
+  `electron/main.cjs`**, e a resolução era por ordem: o P-04 fechou em `37c47d2`, então a disputa
+  acabou e o E-01 está liberado.
 - **Planos do save.** O `PL-4-01`, o `PL-4-02` e o `PL-4-03`, com os achados das revisões e da
   auditoria da rodada 2, estão **executados**. A auditoria do `PL-4-02` saiu **APROVADO COM
   ATENÇÕES**: 0 bloqueios, 6 importantes e 18 menores, e os 6 importantes viraram o `PL-4-03`. Os
@@ -283,7 +313,7 @@ Decisão da Rodada 3 da Fase 4, o botão Exportar, **2026-09-30**:
 |---|---|
 | 98 | **O `productName` por jogo vai por `extraMetadata`, não pelo bloco `build`.** O electron-builder **apaga** o `build` do `package.json` empacotado (`"build"` está em `ignoredPackageMetadataProperties`, `app-builder-lib/out/fileTransformer.js:59`), e o `deepAssign(mainPackageData, extraMetadata)` acontece **antes** do `cleanupPackageJson` — é por isso que o `extraMetadata` sobrevive e o `build` não. Como `app.getName()` é `productName ?? name` do package.json empacotado, `build.productName` **nunca chega ao app em runtime**. Vale igual para o executável da engine, que por isso precisa de arquivo de configuração próprio |
 | 97 | **A marca da exportação autoriza entrar, não apagar.** A marca na raiz da pasta de saída diz só "esta pasta é de uma exportação nossa, inclusive de uma que parou no meio", o que permite **continuar** nela; quem autoriza **apagar** é a conferência de cada subpasta, a mesma para `site` e `dados` (`outputProblem`), e por isso cada uma leva a marca dentro dela. Antes, a `site` era apagada só com a guarda de atalho enquanto a `dados` passava pela conferência, e **a assimetria apagava pasta do usuário em silêncio**: exportação que falhava no meio deixava a marca, o usuário concluía que nada foi criado, criava um `site` ali, e a exportação seguinte o apagava. Escolhida em cima de adiar a marca, que **regrediria** o caso que ela protege — montagem interrompida sairia sem marca e a exportação seguinte recusaria uma pasta que nós mesmos enchemos |
-| 96 | **O que é do editor não viaja dentro do jogo.** A exportação monta a pasta copiando o `out/` sem `monaco`, `blockly`, `types`, `editor`, `exemplo`, `_not-found`, `index` e `404` — **29 MB viram 5 MB**, medido. O filtro é por nome base e **só na raiz**, porque cada tela sai do Next em três formas (pasta, `.html`, `.txt`) e filtrar só a pasta deixaria a tela inteira. O `index` e o `404` entraram depois, por achado de auditoria: a tela inicial da engine viajava dentro do jogo distribuído, com botão para uma rota que a própria exportação remove. **A lição é sobre o teste, não sobre a lista:** o teste percorria a lista de exclusões para conferir a lista de exclusões, então só provava o que a lista já dizia. Agora ele afirma uma **lista literal do que deve sobrar**, escrita fora da lista de exclusões. **Correção de 2026-10-01, por achado de auditoria:** este parágrafo afirmava que "arquivo novo no `out/` quebra o teste em vez de viajar calado", e isso é **falso** — o teste monta o site de mentira a partir das duas listas e **nunca lê o `out/` de verdade** (`SITE_SOURCE` não aparece em `tools/build-export.test.ts`), então ele compara duas listas escritas à mão e uma entrada nova no `out/` real passa pelo mesmo caminho por onde o `index.html` passou. **E o vazamento só foi fechado pela metade:** `out/__next._full.txt` ainda contém `Stealthy Engine`, `núcleo da engine` e o link para `/exemplo`, e os três `__next.*.txt` estão em `SITE_KEEPS` sob o comentário de que ficam — ou seja, o teste **congela o vazamento como contrato desejado**. O `_next` fica, com 5,2 MB divididos com as telas do jogo |
+| 96 | **O que é do editor não viaja dentro do jogo.** A exportação monta a pasta copiando o `out/` sem `monaco`, `blockly`, `types`, `editor`, `exemplo`, `_not-found`, `index` e `404` — **29 MB viram 5 MB**, medido. O filtro é por nome base e **só na raiz**, porque cada tela sai do Next em três formas (pasta, `.html`, `.txt`) e filtrar só a pasta deixaria a tela inteira. O `index` e o `404` entraram depois, por achado de auditoria: a tela inicial da engine viajava dentro do jogo distribuído, com botão para uma rota que a própria exportação remove. **A lição é sobre o teste, não sobre a lista:** o teste percorria a lista de exclusões para conferir a lista de exclusões, então só provava o que a lista já dizia. Agora ele afirma uma **lista literal do que deve sobrar**, escrita fora da lista de exclusões. **Correção de 2026-10-01, por achado de auditoria:** este parágrafo afirmava que "arquivo novo no `out/` quebra o teste em vez de viajar calado", e isso é **falso** — o teste monta o site de mentira a partir das duas listas e **nunca lê o `out/` de verdade** (`SITE_SOURCE` não aparece em `tools/build-export.test.ts`), então ele compara duas listas escritas à mão e uma entrada nova no `out/` real passa pelo mesmo caminho por onde o `index.html` passou. **E o vazamento só foi fechado pela metade:** `out/__next._full.txt` ainda contém `Stealthy Engine`, `núcleo da engine` e o link para `/exemplo`, e os três `__next.*.txt` estão em `SITE_KEEPS` sob o comentário de que ficam — ou seja, o teste **congela o vazamento como contrato desejado**. O `_next` fica, com 5,2 MB divididos com as telas do jogo. **Os dois defeitos descritos nessa correção foram fechados no próprio `4b99e99`, de 2026-10-01** — o achado foi feito no working tree e a onda de correção o fechou **antes** do commit, por isso `tools/build-export.mjs` e `tools/build-export.test.ts` têm **um commit só** no log e nascem já com o filtro `entry.startsWith('__next.')` e com o `describe` da raiz real. **Não foi o `37c47d2`**, que não toca `tools/` (`git show --stat`), ainda que a mensagem dele reivindique os dois consertos; é o `plan.md` que atribui certo. O que a onda fechou: os três `__next.*.txt` saíram de `SITE_KEEPS` e entraram na lista do que **não** pode viajar — eram o payload da rota `/`, com o texto da tela de desenvolvimento da engine e o link para `/exemplo`, e a casca os servia em `stealthy-game://jogo/__next._full.txt` —, junto com `index.html`, `index.txt` e `404.html`; e o teste ganhou um `describe` que lê a **raiz real do `out/`** (`SITE_SOURCE`, em `tools/build-export.test.ts`), que **reprova entrada nova que ninguém decidiu** se fica ou sai, com `skipIf` para a máquina que ainda não rodou o `next build`. O `_next` continua indo |
 | 95 | **Não existe migração de save.** A leitura da pasta que todos os jogos dividiam e a marca `save.migrado.json` saem do código: nenhum jogo deste repositório foi distribuído antes de a identidade por jogo existir, então a população que o mecanismo protegia é **zero** e não havia save nenhum a herdar. **Substitui a parte da 77 revista que falava em migração da primeira abertura**, e apaga o conserto da marca que o `PL-4-07` fez junto com a 94; o resto da 77 revista e a 94 inteira ficam de pé, inclusive a **pasta do usuário própria de cada jogo, derivada do `appId`**. Continua existindo a **reserva do lado do executável**, que é outra coisa: **um jogo nunca lê o save de outro jogo — sem save na pasta dele, começa do zero**; a única leitura fora da pasta própria é do save **deste mesmo jogo**, o que ele gravou ao lado do executável, para o pendrive travado achar o progresso que ele mesmo deixou ali (`readSave`, em `electron/game-save.cjs`). É reserva do próprio save, nunca herança de outro jogo |
 
 **A prova que derrubou a premissa da migração, em 2026-09-30.** Não foi capricho, e cada elo foi
@@ -305,6 +335,16 @@ conferiu elo por elo:
 `electron/game-save.cjs` e `electron/game-main.cjs`. **21 testes saíram**, e os restantes passaram
 **sem uma linha de mudança** — essa foi a prova pedida, porque **remoção não se prova por
 reversão**: reverter uma remoção só traz de volta o código removido.
+
+Decisões do ícone e do empacotamento da rodada 3, **2026-10-06**, commitadas no `3cde27f` e até
+agora existindo só na mensagem dele:
+
+| # | Decisão |
+|---|---|
+| 99 | **O `icon` do `projeto.json` é nome de arquivo dentro de `assets/`, nunca caminho.** É decisão de **segurança**, não de gosto: pela §1 do `CLAUDE.md` a engine vai abrir projeto feito por **outra pessoa**, então o `projeto.json` é entrada não confiável e o `app/project/validate.ts` é borda de segurança. O campo passa por `asSafeName` (`validate.ts:225`), a mesma regra de `electron/safe-name.cjs` que vale para cena e script, e isso **mata o `../..` por construção** em vez de guardá-lo com uma checagem nova. O campo é **opcional na leitura** e preservado na gravação, como o `id` da decisão 94. A casca do jogo **confere de novo** (`electron/game-window-options.cjs`), porque ela abre o `projeto.json` que estiver na pasta, tenha ele passado pelo editor ou não. E a severidade segue a natureza do campo: **ícone é enfeite**, então o editor recusa o projeto com nome inválido, onde a frase é acionável, enquanto a casca do jogo e o empacotador **avisam e seguem com o ícone padrão** — matar o jogo de quem joga por um enfeite seria desproporcional |
+| 100 | **O `FORMAT_VERSION` fica em 1** (`app/project/format.ts:12`). Campo **opcional** não quebra leitura antiga: projeto sem `icon` abre igual, e o `checkFormat` só recusa versão **maior** que a dele. Subir para 2 faria toda engine já distribuída recusar, com "Atualize a Stealthy Engine", um projeto cuja única novidade é ter ícone. A versão sobe quando a mudança **quebra** a leitura do que já existe, e esta não quebra |
+| 101 | **O que a casca do jogo carrega é cobrado por teste contra o `build.files`.** A linha `electron/safe-name.cjs` entrou em `build.files` porque a casca passou a carregá-la, e **sem ela todo jogo exportado morreria na abertura com `Cannot find module`** — defeito que só apareceria na máquina de quem joga. Quem pegou foi o **teste-guarda** que a onda anterior escreveu para esta classe exata, "tudo o que a casca do jogo carrega entra no pacote" (`tools/game-packaging.test.ts`): ele segue os `require` a partir de `electron/game-main.cjs` e do `game-preload.cjs`, e cobra cada arquivo achado contra os padrões positivos de `files`. **Pegou antes de qualquer jogo sair.** A regra que fica: arquivo novo que a casca do jogo passe a requerer entra no `files` na mesma mudança, e é o teste que avisa quem esquecer |
+| 102 | **A mensagem de erro de campo de nome diz a forma certa, menos em campo com regra cruzada.** `"icon": "assets/heroi.png"` é o palpite natural do autor, porque o arquivo está mesmo em `assets/`, e antes disso o projeto parava de abrir com uma frase que descrevia a barra e nunca o conserto; agora ela diz `escreva "heroi.png"`. **A sugestão nunca é um nome que a leitura seguinte recusaria**, e por isso `scenes` e `startScene` **não sugerem nada**: ali a regra é cruzada — pertencer à lista, não repetir outra cena —, e sugerir mandaria o autor de um erro para outro. Sem separador, ou sem sugestão que sirva, fica a frase de sempre, "não serve como nome de arquivo". Os casos estão travados em `app/project/validate.test.ts:133-201` |
 
 ## Notas técnicas a não esquecer
 
@@ -357,6 +397,31 @@ reversão**: reverter uma remoção só traz de volta o código removido.
   voltaria a depender do nome.
 - **Tamanho do jogo exportado.** Entre 150 MB e 250 MB, porque cada jogo carrega o runtime do
   Electron. Aceito na decisão 24; inviabiliza mandar jogo por e-mail.
+- **O electron-builder não inventa ícone: sem ícone configurado não há candidato nenhum.** Em
+  2026-10-06 um importante da auditoria do ícone afirmou que o empacotador cairia num `icon.*` da
+  **raiz do repositório**, e que por isso todo jogo sem ícone próprio sairia com o ícone da engine.
+  **O chefe derrubou o achado no mesmo dia, conferindo o código do empacotador instalado, e fica
+  registrado para ninguém refazer a investigação:**
+  - `buildSourceCandidates` (`node_modules/app-builder-lib/out/util/iconConverter.js:95`) percorre
+    as **fontes dadas** e expande variantes **de cada uma**; ele não inventa fonte nenhuma;
+  - o `getOrConvertIcon` que o Windows alcança por `winPackager.js:31`
+    (`new Lazy(() => this.getOrConvertIcon('ico'))`) passa, em `platformPackager.js:652`,
+    `asArray(this.platformSpecificBuildOptions.icon || this.config.icon)` e `[]` como fontes de
+    reserva. **Sem ícone configurado, as duas listas são vazias**, `result.length === 0`, e sai o
+    aviso `application icon is not set` com o ícone padrão do framework;
+  - os `roots` de `resolveIcon` (`platformPackager.js:673`) incluem a pasta do projeto, mas só
+    servem para **resolver as fontes dadas** — com zero fontes não há o que resolver, e raiz
+    nenhuma é varrida. O `buildResources` entra pelo mesmo caminho, e o nosso bloco `build` não
+    define `directories.buildResources`;
+  - no Linux a reserva é `getDefaultIcon` do `ElectronFramework` (`ElectronFramework.js:119`), o
+    ícone padrão do Electron, e não um arquivo nosso.
+  Logo **o comentário de `tools/game-packaging.mjs` está correto, e não "verdadeiro por acidente"**:
+  a chave `icon` **ausente** é o que faz o empacotador cair no padrão, e por isso ela é omitida em
+  vez de escrita como `null`. O nosso bloco `build` não tem `icon` nenhum, conferido no
+  `package.json`. **Fica só uma divergência de número**, sem efeito em comportamento: esse
+  comentário (`tools/game-packaging.mjs:240`) cita `platformPackager.js:655`, mas a chamada é na
+  **652** e o ramo do ícone padrão vai da 653 à 658. Corrigir é um número em comentário, está fora
+  da cerca da Documentação e cabe em cadeia curta de quem tiver `tools/`.
 
 - **O painel de preview não roda `requestAnimationFrame` sem foco.** Com a aba em segundo plano,
   `visibilityState` diz "visible" mas o navegador entrega zero quadros, e o jogo parece travado.
@@ -493,8 +558,10 @@ reversão**: reverter uma remoção só traz de volta o código removido.
   nome `moeda`, e o último da lista vence calado.
 - **O `.tar.gz` do Linux gerado no Windows perde a permissão de execução.** O executável sai
   `-rw-r--r--`, porque o Windows não tem esse bit, e quem descompacta no Linux teria que dar
-  `chmod +x`. Resolver na rodada 3, gravando o `.tar.gz` com os modos certos. O `chrome-sandbox`
-  do Electron no Linux ainda não foi testado numa máquina de verdade.
+  `chmod +x`. O conserto existe desde o `4b99e99` (`tools/linux-executable-bit.mjs`, o P-05), mas
+  **continua sem prova de verdade**: nada no repositório invoca o empacotador, então nenhum
+  `.tar.gz` foi gerado, e o `chrome-sandbox` do Electron no Linux segue sem teste em máquina de
+  verdade.
 - **A janela do jogo pode ser maior que a tela.** Ela nasce do tamanho do projeto vezes a
   ampliação; numa tela baixa aparece barra de rolagem.
 - **O jogo exportado não tem política de segurança de conteúdo.** O registro de módulos roda o
@@ -503,11 +570,26 @@ reversão**: reverter uma remoção só traz de volta o código removido.
 - **Montagem pela metade.** Se a cópia dos dados falhar depois de a saída ser apagada, ela fica
   incompleta. A marca `.stealthy-exportacao` é gravada antes da cópia, e é ela que deixa a
   próxima montagem apagar a pasta; se nem a marca chegou, a mensagem diz qual pasta apagar.
+- **O que a rodada 3 deixou declarado para o `PL-4-11`**, dito nas mensagens do `37c47d2` e do
+  `d719d08` e registrado aqui para não se perder nelas: a montagem roda **síncrona no processo
+  principal** e congela a janela por segundos; a raiz do projeto é capturada **antes** do seletor de
+  pasta e não é reconferida depois; uma exportação que **falha** também pode já ter escrito o `id`
+  no `projeto.json`, porque a identidade é gravada antes da cópia do site, e distinguir isso exige o
+  canal devolver em qual classe parou; a frase de "projeto fechado" está duplicada em dois arquivos;
+  o console do editor não rola sozinho; e **`electron/` passou a depender de `tools/`**.
+- **O ícone do jogo tem três limites declarados no `3cde27f`.** A janela com ícone **não foi vista
+  em Electron**, porque depende de `nativeImage` e nada no repositório abre um jogo empacotado; as
+  extensões aceitas pelo empacotador e pela janela **divergem em `.svg` e `.icns`**; e, como nada
+  invoca o empacotador, o ícone configurado **não chega a executável nenhum** — a configuração está
+  provada por teste e nunca por arquivo gerado.
 - **O jogo exportado não tem tela cheia nem captura do mouse**, porque a casca nega toda
   permissão. O F11 também não funciona: sumiu junto com o menu (decisão 78). Liberar essas duas
   é decisão a tomar quando um jogo precisar.
-- **O `out/` do Next leva o editor inteiro**, com Monaco, Blockly e `/exemplo`, e a casca serve
-  tudo. A rodada 3 filtra o jogo para levar só a tela `/jogo`.
+- ~~**O `out/` do Next leva o editor inteiro**, com Monaco, Blockly e `/exemplo`, e a casca serve
+  tudo.~~ **Fechada.** O filtro da montagem entrou no `4b99e99` (decisão 96), e no mesmo commit
+  saiu o que faltava — `index`, `404` e os três `__next.*.txt` —, com o teste lendo a raiz real do
+  `out/`. **O que sobra, medido e aceito:** o `_next`, 5,2 MB divididos entre as telas do jogo e as
+  do editor, que só se separam pedaço por pedaço e mexendo na configuração do Next.
 - **Quatro avisos do Dependabot no DOMPurify 3.4.8**, que entra embutido no `monaco-editor` 0.56.0
   (`package.json:32`, `package-lock.json` pinando `dompurify` em `3.4.8`): GHSA-55q2-fjhq-7xh7
   (moderado, ≤ 3.4.12, XSS por subárvore solta depois da remoção do gancho `IN_PLACE`),
@@ -523,8 +605,9 @@ reversão**: reverter uma remoção só traz de volta o código removido.
   (`package.json:32`, `package-lock.json:7960-7969` e `:4911-4916`); e **só um Monaco com DOMPurify
   acima de 3.4.12 corrige**. A exposição real, sem exagero: no editor, o markdown renderizado vem
   do JSDoc da engine e do código do próprio usuário, e abrir projeto de terceiros já é perigoso
-  hoje por falta de isolamento; no jogo exportado, o Monaco viaja no `out/` como peso morto — o que
-  liga esta pendência ao item do `out/`, acima, e o certo é revisitar as duas juntas na rodada 3.
+  hoje por falta de isolamento; no jogo exportado, **o Monaco deixou de viajar** em 2026-10-01 — o
+  filtro da montagem tira `monaco`, `blockly` e `types` da pasta do jogo (decisão 96) —, então esta
+  pendência passou a ser **só do editor**, e não mais do jogo distribuído.
   Subir o Monaco é **decisão pendente do usuário, não tarefa pendente da equipe**: em 2026-09-24 o
   usuário decidiu que isso vira **plano de dependência próprio, depois do `PL-4-03`**, que confere
   a versão corrigida, recopia `public/monaco` e revalida o editor e as declarações. Nada de
@@ -601,7 +684,10 @@ reversão**: reverter uma remoção só traz de volta o código removido.
   janela, como numa queda de energia. Fechar normalmente grava tudo, e desligar o Windows com o
   jogo aberto passa pelo `session-end`, que também grava; no Linux o desligamento não é ouvido.
 - **Reconhecer o jogo instalado pelo desinstalador depende do nome que o electron-builder dá a
-  ele**, `Uninstall <nome>.exe`. Conferir na rodada 3, com o instalador de verdade.
+  ele**, `Uninstall <nome>.exe`. **Continua aberta**, e a rodada 3 não a fechou: o
+  `nsis.uninstallDisplayName` está configurado e travado por teste (`tools/game-packaging.test.ts`),
+  mas **nenhum instalador foi gerado**, então o nome que o NSIS escreve no disco segue sem
+  conferência. Fecha com o instalador de verdade, junto da prova humana da fase.
 - **A pasta travada não foi testada com pendrive de verdade.** O teste simula com uma pasta que
   não pode ser criada; a conferência real fica para o entregável da fase.
 - **Se nem a pasta do usuário puder ser criada, o save fica só na memória** até o jogo fechar. O

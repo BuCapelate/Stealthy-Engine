@@ -92,8 +92,8 @@ dele e os dois caem na dividida. São os três casos logo abaixo, e todos têm s
 Cada jogo instalado tem a própria pasta na pasta do usuário: dois jogos com `id` diferente não
 dividem mais o mesmo save. Qual pasta é a dele não sai do nome do jogo, e sim do `id` do
 `projeto.json`, a identidade que a primeira exportação grava lá e que não muda depois. Na prática:
-**renomear o jogo e exportar de novo continua achando o mesmo progresso** de quem já jogava — o
-nome novo aparece na tela, e é só isso que muda.
+**renomear o jogo e [exportar de novo](06-o-editor.md#exportar) continua achando o mesmo
+progresso** de quem já jogava — o nome novo aparece na tela, e é só isso que muda.
 
 O que separa um jogo do outro é o `id`, e não o nome. Dois projetos ficam com saves separados
 quando têm `id` diferente, e há mais de um jeito de dois jogos acabarem no mesmo lugar. Os que

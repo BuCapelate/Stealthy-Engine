@@ -269,7 +269,8 @@ explorador de arquivos e abrir os scripts em qualquer editor.
 
 ```
 MeuJogo/
-  projeto.json      nome, tamanho da tela, teclas, lista de cenas
+  projeto.json      versão do formato, nome, id, ícone, tamanho da tela, ampliação,
+                    teclas, lista de cenas e cena inicial
   cenas/
     fase1.json      entidades, posições, mapa de tiles
   scripts/
@@ -290,6 +291,31 @@ para os projetos que existem hoje continuarem abrindo, e **preservado na gravaç
 não o apaga ao salvar, e projeto que não tem `id` continua sem ele no arquivo. A forma é validada
 na borda de leitura, como qualquer campo do manifesto, e o `id` fora dela é recusado com uma frase
 que nomeia `projeto.id`. Quem semeia o campo é a exportação, uma vez, e grava o valor de volta.
+
+**O ícone do jogo (mudança de formato, 2026-10-06).** O `projeto.json` ganhou o campo `icon`: o
+**nome de um arquivo dentro de `assets/`, e não um caminho**. `assets/heroi.png`, `../senhas.png` e
+`C:\Windows\icone.ico` são recusados na leitura, e o campo passa pelo mesmo `asSafeName` dos outros
+nomes de arquivo do manifesto. O motivo não é de estilo: pela §1 do CLAUDE.md a engine abre o
+projeto de **outra pessoa**, então o `projeto.json` é **contrato público** e entrada não
+confiável, e `app/project/validate.ts` é borda de **segurança**, não só de formato — sem essa
+regra o campo apontaria para fora da pasta do projeto. O campo é **opcional na leitura**: projeto
+sem ícone abre sem erro e nenhum ícone é inventado; e **preservado na gravação**, como o `id`.
+
+**O `FORMAT_VERSION` fica em 1.** Campo opcional não quebra a leitura do que já existe, e subir a
+versão faria o estrago ao contrário: a borda recusa formato maior do que ela lê, logo toda engine
+já distribuída passaria a recusar projeto cuja única novidade é ter ícone.
+
+**A compatibilidade, e o que o código garante hoje.** Nada no editor reescreve o `projeto.json`:
+**Salvar** grava a cena e os scripts, e só. O **único** escritor do manifesto é a semente do `id`,
+na exportação, e ela parte do JSON **cru** do arquivo: acrescenta a linha do `id` e, quando a
+inserção não confere, reserializa o objeto que acabou de ler. Nos dois caminhos **a chave que ela
+não conhece passa intacta**, então um `icon` escrito à mão não se perde ao salvar nem ao exportar.
+
+**O risco que sobra, num formato que viaja entre usuários**, é o de um escritor futuro que remonte
+o manifesto a partir dos campos que conhece: ele apagaria o `icon` do arquivo **calado**, sem erro
+e sem aviso, e quem recebeu o projeto de outra pessoa o devolveria sem o ícone. Daí a regra para
+quem escrever o próximo: **gravar a partir do texto lido**, e não de um objeto montado com os
+campos conhecidos. Hoje nenhum caminho do repositório grava o manifesto do segundo jeito.
 
 ## 5. Execução do código do usuário (Fase 2) — Decidido em 2026-09-09
 
@@ -491,6 +517,7 @@ Fechadas, e onde cada uma virou decisão escrita:
 | 2026-09-13 | Export estático do Next e assinatura do executável | §7 |
 | 2026-09-24 | Identidade por jogo (`appId`/`productName`) e pasta de save própria de cada jogo, revisando a decisão 77 | §7 |
 | 2026-09-26 | Identidade do jogo por `id` estável no `projeto.json`, e o canal de erro do laço por `onError` | §3.3, §4 e §7 |
+| 2026-10-06 | Ícone do jogo por `icon` no `projeto.json`, como nome de asset e com o formato em 1 | §4 |
 
 Abertas, esperando decisão do dono do projeto:
 

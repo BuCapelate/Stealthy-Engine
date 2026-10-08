@@ -1,13 +1,16 @@
 # PL-4-10 — Rodada 3: o botão Exportar
 
-- **Estado:** **em execução, parcial.** Forma e detalhe escritos; **P-02, P-03 e P-05 executados**
-  em 2026-09-30, com uma onda de correção sobre dois importantes da auditoria. **Faltam o P-04**
-  (canal `project:export` e o botão) **e o P-06** (ícone). O P-01 foi dissolvido pela §0.
+- **Estado:** **executado e commitado; a Fase 4 que ele serve NÃO está fechada.** Todos os passos
+  (P-02 a P-06) estão no repositório: `4b99e99` (2026-10-01, P-02, P-03 e P-05), `37c47d2`
+  (2026-10-05, o canal `project:export`), `d719d08` (2026-10-06, o botão Exportar) e `3cde27f`
+  (2026-10-06, o ícone). O P-01 foi dissolvido pela §0. **O limite:** nada no repositório invoca o
+  electron-builder, então a configuração de empacotamento existe e é testada, mas nenhum
+  instalador foi gerado; e a prova humana da §8 não foi feita. Detalhe no Histórico, §9.
 - **Pedido:** fechar a Fase 4. O que falta da Rodada 3, em `plan.md`: botão no editor e canal
   `project:export`; instalador e pasta do Windows e `.tar.gz` do Linux; filtro do `out/`;
   permissão de execução no `.tar.gz`; nome do desinstalador; ícone do jogo.
-- **Criado em:** 2026-09-30 · **Aprovado em:** 2026-09-30 · **Executado em:** 2026-09-30, parcial
-  (P-02, P-03, P-05); não commitado ainda.
+- **Criado em:** 2026-09-30 · **Aprovado em:** 2026-09-30 · **Executado em:** 2026-09-30 a
+  2026-10-06, em quatro commits (o primeiro com P-02, P-03 e P-05; depois os três da rodada).
 - **Mudança significativa (CLAUDE.md §7):** **Sim** — canal IPC novo, tela nova no editor,
   mudança no formato de projeto (ícone) e no empacotamento.
 - **Escrito em etapas**, pela regra do usuário de 2026-09-29: forma primeiro, curta, e o detalhe
@@ -266,8 +269,9 @@ para e vira item próprio.
 electron-builder cairia num `icon.*` da raiz **não se sustenta**: `buildSourceCandidates` expande
 variantes *de cada fonte dada* e não inventa nenhuma, e o chamador do Windows passa
 `asArray(win.icon || config.icon)` com `[]` de reserva — sem ícone configurado não há candidato, e
-sai o aviso `application icon is not set`. No Linux a reserva é o ícone padrão do Electron, e o
-`buildResources` só entra se `directories.buildResources` existir, o que o nosso `build` não define.
+sai o aviso `application icon is not set`. No Linux a reserva é o ícone padrão do Electron. Os `roots`
+de `resolveIcon` incluem a pasta do projeto (e o `buildResources`, se existir), mas só servem para
+**resolver as fontes dadas**: com zero fontes não há o que resolver, e raiz nenhuma é varrida.
 O comentário de `tools/game-packaging.mjs` está correto, e não "verdadeiro por acidente".
 
 **B3 — Electron, o lado do empacotamento do ícone.** Depois de B2, porque lê o campo que ela cria.
@@ -333,3 +337,22 @@ alcança isso — é prova humana, e é assim que ela será registrada.
   se exigir dependência nova; e o filtro do `out/` foi **medido** em vez de estimado — 24 dos 30 MB
   saem sem tocar na configuração do Next, e os 5,2 MB do `_next` ficam registrados com o número.
   **A etapa 1 custou duas leituras de disco e nenhuma chamada de agente.**
+- 2026-10-01 — **`4b99e99`: P-02, P-03 e P-05.** A exportação monta a pasta do jogo (o `out/` sem
+  o editor, mais os dados), a configuração do electron-builder diz o que incluir, o `.tar.gz` do
+  Linux sai com permissão de execução, e o desinstalador leva o nome do jogo.
+- 2026-10-05 — **`37c47d2`: P-04, o canal.** `project:export` na casca do editor, passando pela
+  cerca de disco, em `electron/project-export.cjs`. Ele **monta a pasta** (`site` e `dados`); não
+  roda o empacotador. Passou por três voltas de correção (B1, B1c, B1d), a última por decisão do
+  usuário para parar quando os achados deixaram de ser defeito que chega a quem usa.
+- 2026-10-06 — **`d719d08`: P-04, o botão.** O botão Exportar no editor, e mensagens que não
+  afirmam o que o disco não garante (B2, B2c, B2d, nas mesmas condições da B1d).
+- 2026-10-06 — **`3cde27f`: P-06, o ícone.** Campo `icon` no `projeto.json`, como nome de arquivo
+  dentro de `assets/` e não caminho, validado na borda; vira o ícone da janela e a fonte do ícone
+  do executável. Sem conversão de imagem, então o gatilho de saída da §3 não disparou. Dos três
+  importantes da auditoria, um foi derrubado pelo chefe (§4, depois da C1c).
+- 2026-10-07 — **O que a rodada NÃO entrega, escrito para ninguém ler "pronta" como "fase
+  fechada".** (1) **Nada no repositório invoca o electron-builder**: ele é `devDependency`, nenhum
+  script do `package.json` nem arquivo de `tools/` o executa, e a configuração existe e é testada
+  sem que nenhum instalador tenha sido gerado. A pasta exportada tem `site` e `dados`, não tem
+  executável nem instalador. (2) **A prova humana da §8 não foi feita.** O `plan.md` mantém a
+  Fase 4 aberta por esses dois motivos.
