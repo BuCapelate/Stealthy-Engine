@@ -1,10 +1,10 @@
 # PL-5-03 — A engine troca de cena, e o que vai de carona
 
-- **Estado:** rascunho, aguardando aprovação
+- **Estado:** **aprovado pelo usuário**, executado em 2026-10-19 com pendências abertas (§9)
 - **Pedido:** fechar o bloqueador que o arquiteto de jogos apontou — `engine/Game.ts:32` declara
   `readonly scene: Scene`, criada uma vez na 69. **Um `Game` é uma cena para sempre**, logo não
   existe menu, segundo nível nem fim de jogo.
-- **Criado em:** 2026-10-07 · **Aprovado em:** — · **Executado em:** —
+- **Criado em:** 2026-10-07 · **Aprovado em:** 2026-10-08 · **Executado em:** 2026-10-19
 - **Fase:** item novo da **Fase 4**, com a nota de que destrava menu, segundo nível e fim de jogo.
 - **Mudança significativa (CLAUDE.md §7):** **Sim** — muda a **API pública** da engine (`Game`,
   `Scene`, `EntityScene`, ganchos da entidade), toca o save (a semente) e o refactor passa de um
@@ -148,3 +148,4 @@ sequência de entrada, duas vezes, mesmo estado final.
   lugares do `defineEntity`, que ninguém teria visto sem abrir o código. O que não funciona é a
   última etapa. **Está registrado no `memory.md` como defeito do workflow**, com a recomendação de
   cortar a etapa de consolidação e deixar o chefe montar o documento a partir das seções.
+- 2026-10-19 — executado, e a correção dos 3 bloqueios da auditoria de 2026-10-08 entrou na mesma rodada. Entregue: `goToScene`, `restartScene`, `sceneName`, `setSceneLoader`, `quit`, `onStart`, `layer` e o sorteio reprodutível, em TypeScript, com cena inexistente dando erro em pt-BR que lista as existentes. A afirmação marcada na §5 como "a conferir pela execução" — que `loop.stop()` não serviria porque `GameLoop.start()` ignoraria chamada com o laço rodando — **não se confirmou**. **Aberto:** a família `game` (`pause`, `goToScene`, `restartScene`, `quit`) **não existe nos blocos** — zero ocorrências em `blocks/` —, então a troca de cena só vale para quem programa. Detalhe no [memory.md](../memory.md).

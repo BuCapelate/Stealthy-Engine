@@ -1,9 +1,9 @@
 # PL-5-02 — Os blocos ganham condicional, comparação e aritmética
 
-- **Estado:** rascunho, aguardando aprovação
+- **Estado:** **aprovado pelo usuário**, executado em 2026-10-19 com pendências abertas (§9)
 - **Pedido:** fechar o defeito que o `CLAUDE.md` §1 descreve como **promessa falsa** — sem
   condicional, blocos não expressam regra nenhuma.
-- **Criado em:** 2026-10-07 · **Aprovado em:** — · **Executado em:** —
+- **Criado em:** 2026-10-07 · **Aprovado em:** 2026-10-08 · **Executado em:** 2026-10-19
 - **Fase:** complemento da **Fase 3**, que ficou marcada ✅ com a linguagem incompleta. **Não toca
   a Fase 4.**
 - **Mudança significativa (CLAUDE.md §7):** **Sim** — muda `blocks/generate.ts` e `blocks/model.ts`,
@@ -158,3 +158,4 @@ código de hoje.
   enquanto a §7 afirmava que estava preenchida, e a §4 descrevendo passos diferentes dos da §5. O
   chefe aproveitou a substância e reescreveu a forma — **segunda vez seguida**, depois do `PL-5-01`.
   Isso é defeito do workflow de planejamento, não das pessoas dele, e está registrado no `memory.md`.
+- 2026-10-19 — executado, e a correção dos 3 bloqueios da auditoria de 2026-10-08 entrou na mesma rodada. Entregue: as peças de Lógica e Contas nos blocos, e a recusa, na montagem, de `conta` com divisor zero. **Aberto:** o parágrafo da §1 do `CLAUDE.md` que chama a promessa dos blocos de falsa continua como estava, porque reescrevê-lo é proposta ao usuário; e a família `game` ainda falta nos blocos (ver o `PL-5-03`). Detalhe no [memory.md](../memory.md).

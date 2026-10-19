@@ -1,9 +1,9 @@
 # PL-5-01 — A HUD da engine e o executável da engine
 
-- **Estado:** rascunho, aguardando aprovação
+- **Estado:** **aprovado pelo usuário**, executado em 2026-10-19 com pendências abertas (§9)
 - **Pedido:** dar ao editor uma casca de aplicativo (barra de menu, barra de ferramentas) e fazer
   a engine instalar e abrir sem terminal, como se abre o Godot.
-- **Criado em:** 2026-09-30 · **Aprovado em:** — · **Executado em:** —
+- **Criado em:** 2026-09-30 · **Aprovado em:** 2026-10-08 · **Executado em:** 2026-10-19
 - **Fase:** recomendo **Fase 5, "a engine como aplicativo"**. A Fase 4 é exportação **do jogo** e
   ainda não fechou; misturar a engine nela confunde os dois produtos. **A decisão é do usuário**
   (pendente 3), e quem registra no `plan.md` depois de decidida é o D-01.
@@ -299,3 +299,4 @@ com uma chamada só.
 - 2026-09-30 — **a premissa dos atalhos era falsa, e era do chefe.** Terceira premissa falsa do dia
   a ser derrubada pelo código, e a segunda que o chefe passou adiante sem conferir. Fica registrada
   na §1 em vez de apagada, porque foi ela que gerou o achado mais caro da rodada.
+- 2026-10-19 — executado, e a correção dos 3 bloqueios da auditoria de 2026-10-08 entrou na mesma rodada. Entregue: barra de menu e barra de ferramentas no editor, e os scripts `engine:empacotar` e `engine:pasta` para empacotar a engine. **Aberto:** o jogo exportado não tem slot de HUD — `app/jogo/page.tsx` monta o `GameCanvas` sem `children`, e [`app/state/GameCanvas.tsx:21`](../app/state/GameCanvas.tsx) documenta `children` como "HUD, menus e elementos ancorados". Detalhe no [memory.md](../memory.md).
