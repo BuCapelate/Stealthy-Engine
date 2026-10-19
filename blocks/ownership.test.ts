@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import { codeFromBlocks, ownershipOf } from './ownership'
 
-import type { SavedWorkspace } from './fromWorkspace'
+import type { SavedBlock, SavedWorkspace } from './fromWorkspace'
 
 /**
  * A regra que decide se as peças podem reescrever um script. É o lugar onde a mão
@@ -108,5 +108,122 @@ describe('quem manda no script', () => {
     expect(ownershipOf(unfinished, 'Coisa', 'editado à mão', 'o que as peças escreveram')).toBe(
       'unknown',
     )
+  })
+})
+
+/**
+ * O `se` entra na regra pelos buracos dele: condição vazia e corpo vazio são o estado
+ * normal de quem está montando. Nenhum dos dois pode virar `blocks`, que reescreveria o
+ * `.ts` por cima de uma edição à mão assim que a montagem ficasse completa.
+ */
+describe('o se e a montagem pela metade', () => {
+  const always: SavedBlock = { type: 'stealthy_boolean', fields: { BOOL: 'TRUE' } }
+  const destroy: SavedBlock = { type: 'stealthy_destroy' }
+
+  const withCollide = (body: SavedBlock) =>
+    text({
+      blocks: {
+        blocks: [{ type: 'stealthy_collide', fields: { TARGET: '' }, inputs: { DO: { block: body } } }],
+      },
+    })
+
+  const ifWith = (inputs: Record<string, { block: SavedBlock }>): SavedBlock => ({
+    type: 'stealthy_if',
+    inputs,
+  })
+
+  const noCondition = withCollide(ifWith({ DO: { block: destroy } }))
+  const noBody = withCollide(ifWith({ IF: { block: always } }))
+  const complete = withCollide(ifWith({ IF: { block: always }, DO: { block: destroy } }))
+
+  const handEdited = 'código que alguém escreveu à mão'
+
+  test('se sem condição não gera nada: a frase aponta o buraco', () => {
+    const result = codeFromBlocks(noCondition, 'Coisa')
+
+    expect('problem' in result && result.problem).toMatch(/buraco vazio/)
+  })
+
+  test('se sem condição não manda no .ts: a dúvida protege a edição à mão', () => {
+    expect(ownershipOf(noCondition, 'Coisa', handEdited)).toBe('unknown')
+  })
+
+  test('se com a condição e sem corpo não toma o .ts para si', () => {
+    // Pode até gerar código (o se vazio é podado), mas nunca pode declarar `blocks`
+    // sobre um texto que as peças não escreveram.
+    expect(ownershipOf(noBody, 'Coisa', handEdited)).not.toBe('blocks')
+  })
+
+  test('se completo gera, e o .ts igual ao gerado continua com as peças', () => {
+    const result = codeFromBlocks(complete, 'Moeda')
+    if (!('code' in result)) throw new Error('o se completo deveria gerar código')
+
+    expect(result.code).toContain('if (true)')
+    expect(ownershipOf(complete, 'Moeda', result.code)).toBe('blocks')
+  })
+
+  test('se completo sobre um .ts editado à mão: as peças ficam de fora', () => {
+    // A cena do prejuízo: o .ts foi editado, a montagem fecha, e nada pode reescrevê-lo.
+    expect(ownershipOf(complete, 'Moeda', handEdited)).toBe('hand')
+  })
+
+  test('se pela metade, com o .ts que as peças escreveram por último: continuam mandando', () => {
+    expect(ownershipOf(noCondition, 'Coisa', 'escrito pelas peças', 'escrito pelas peças')).toBe('blocks')
+  })
+
+  test('se pela metade, com o .ts editado depois do último escrito: continua desconhecido', () => {
+    expect(ownershipOf(noCondition, 'Coisa', handEdited, 'escrito pelas peças')).toBe('unknown')
+  })
+})
+
+/**
+ * Arquivo de projeto vem de outra pessoa. Encaixe sem fim estoura a pilha com um
+ * `RangeError`, e esta camada relança tudo o que não é `BlockError`, o que derrubaria o
+ * editor. O limite tem de chegar aqui como frase.
+ */
+describe('encaixe fundo demais', () => {
+  const always: SavedBlock = { type: 'stealthy_boolean', fields: { BOOL: 'TRUE' } }
+  const destroy: SavedBlock = { type: 'stealthy_destroy' }
+
+  const wrap = (body: SavedBlock) =>
+    text({
+      blocks: {
+        blocks: [{ type: 'stealthy_collide', fields: { TARGET: '' }, inputs: { DO: { block: body } } }],
+      },
+    })
+
+  /** Um `se` cuja condição é `não`, `não`, `não`... por `levels` vezes. */
+  const nots = (levels: number): SavedBlock => {
+    let condition = always
+    for (let i = 0; i < levels; i += 1) {
+      condition = { type: 'stealthy_not', inputs: { BOOL: { block: condition } } }
+    }
+    return { type: 'stealthy_if', inputs: { IF: { block: condition }, DO: { block: destroy } } }
+  }
+
+  /** Um `se` dentro de um `se`, por `levels` vezes. */
+  const ifs = (levels: number): SavedBlock => {
+    let body = destroy
+    for (let i = 0; i < levels; i += 1) {
+      body = { type: 'stealthy_if', inputs: { IF: { block: always }, DO: { block: body } } }
+    }
+    return body
+  }
+
+  test.each([
+    ['condições encaixadas em não', wrap(nots(200))],
+    ['se dentro de se', wrap(ifs(200))],
+  ])('%s: vira frase em pt-BR, e não RangeError', (_, json) => {
+    const result = codeFromBlocks(json, 'Coisa')
+
+    expect('problem' in result && result.problem).toMatch(/peças demais/)
+  })
+
+  test('o limite chega em ownershipOf como dúvida, sem derrubar quem chama', () => {
+    expect(ownershipOf(wrap(ifs(200)), 'Coisa', 'código editado à mão')).toBe('unknown')
+  })
+
+  test('encaixe razoável continua passando', () => {
+    expect('code' in codeFromBlocks(wrap(ifs(5)), 'Coisa')).toBe(true)
   })
 })

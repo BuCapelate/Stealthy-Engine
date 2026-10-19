@@ -356,6 +356,149 @@ describe('ProjectGame', () => {
   })
 })
 
+const twoScenes = (): ProjectFile => ({
+  ...projectData(),
+  scenes: ['fase1', 'fase2'],
+  startScene: 'fase1',
+})
+
+const secondScene = (): SceneFile => ({
+  format: 1,
+  name: 'Fase 2',
+  tileMap: null,
+  entities: [{ id: 'chefe', name: 'Chefe', x: 10, y: 20 }],
+})
+
+describe('ProjectGame troca de cena', () => {
+  afterEach(() => {
+    restoreFrames()
+  })
+
+  /**
+   * Um jogo de duas cenas, em que a entidade da cena inicial faz `act` no **primeiro**
+   * passo e só nele: depois de uma troca nasce outra instância do script, e um pedido por
+   * passo trocaria de cena para sempre.
+   */
+  function playing(act: (entity: Entity) => void, extra: Partial<LoadOptions> = {}) {
+    let steps = 0
+
+    class Script extends Entity {
+      update(): void {
+        steps++
+        if (steps === 1) act(this)
+      }
+    }
+
+    const places: string[] = []
+    const messages: string[] = []
+    const frame = fakeFrame()
+
+    const game = new ProjectGame(fakeCanvas(), twoScenes(), sceneData(), {
+      ...options,
+      scenes: { fase2: secondScene() },
+      // Só a entidade da cena inicial roda o script; a da fase 2 é entidade comum.
+      entityClass: (data) => (data.id === 'p1' ? Script : null),
+      onError: (place, error) => {
+        places.push(place)
+        messages.push(error instanceof Error ? error.message : String(error))
+      },
+      ...extra,
+    })
+
+    return { game, frame, places, messages }
+  }
+
+  test('goToScene troca para outra cena do projeto, povoada do arquivo dela', () => {
+    const { game, frame, places } = playing((entity) => entity.game.goToScene('fase2'))
+
+    game.start()
+    frame()
+
+    expect(places).toEqual([])
+    expect(game.sceneName).toBe('fase2')
+    expect(game.entities.map((placed) => placed.id)).toEqual(['chefe'])
+    expect(game.entities[0].entity.x).toBe(10)
+    expect(game.entities[0].entity.y).toBe(20)
+
+    game.stop()
+  })
+
+  test('a câmera da cena nova segue quem o arquivo dela manda seguir', () => {
+    const { game, frame } = playing((entity) => entity.game.goToScene('fase2'), {
+      scenes: { fase2: { ...secondScene(), cameraFollows: 'chefe' } },
+    })
+
+    game.start()
+    frame()
+
+    expect(game.camera.following).toBe(game.entities[0].entity)
+
+    game.stop()
+  })
+
+  test('cena que não está no projeto erra dizendo o nome pedido, sem cena vazia calada', () => {
+    const { game, frame, places, messages } = playing((entity) => entity.game.goToScene('fase9'))
+
+    game.start()
+    frame()
+
+    expect(places).toEqual(['ao trocar para a cena "fase9"'])
+    expect(messages[0]).toContain('"fase9"')
+    expect(messages[0]).toContain('projeto.json')
+    // E diz quais existem: o conserto é escrever um desses nomes no goToScene.
+    expect(messages[0]).toContain('"fase1"')
+    expect(messages[0]).toContain('"fase2"')
+
+    game.stop()
+  })
+
+  test('nome que é campo de objeto, como __proto__, é cena que não existe', () => {
+    const { game, frame, places, messages } = playing((entity) =>
+      entity.game.goToScene('__proto__'),
+    )
+
+    game.start()
+    frame()
+
+    expect(places).toEqual(['ao trocar para a cena "__proto__"'])
+    expect(messages[0]).toContain('não está na lista de cenas do projeto.json')
+
+    game.stop()
+  })
+
+  test('restartScene recomeça a cena inicial, porque o jogo sabe o nome dela', () => {
+    const { game, frame, places } = playing((entity) => entity.game.restartScene())
+
+    game.start()
+    const before = game.entities[0].entity
+    frame()
+
+    expect(places).toEqual([])
+    expect(game.sceneName).toBe('fase1')
+    expect(game.entities.map((placed) => placed.id)).toEqual(['p1'])
+    expect(game.entities[0].entity).not.toBe(before)
+
+    game.stop()
+  })
+
+  test('o quit do script chega a quem hospeda o jogo', () => {
+    let quits = 0
+    const { game, frame, places } = playing((entity) => entity.game.quit(), {
+      onQuit: () => {
+        quits++
+      },
+    })
+
+    game.start()
+    frame()
+
+    expect(quits).toBe(1)
+    expect(places).toEqual([])
+
+    game.stop()
+  })
+})
+
 describe('soundsFrom', () => {
   const url = (path: string) => `url:${path}`
 

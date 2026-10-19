@@ -6,6 +6,10 @@ export interface EntityConfig {
     color?: string;
     visible?: boolean;
     collidable?: boolean;
+    /** Camada de desenho: a maior fica por cima. */
+    layer?: number;
+    /** Roda uma vez, antes do primeiro update, com a cena já povoada. */
+    onStart?(): void;
     update?(step: number): void;
     onCollide?(other: Entity): void;
     onDestroy?(): void;

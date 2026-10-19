@@ -18,6 +18,7 @@ export { Animation } from './Animation'
 export { Sound } from './Sound'
 export { Save } from './Save'
 export { Camera } from './Camera'
+export { createRandom } from './random'
 export { box, circle } from './shapes'
 
 export {
@@ -35,7 +36,9 @@ export {
   DEFAULT_BACKGROUND,
   DEFAULT_ENTITY_COLOR,
   DEFAULT_HEIGHT,
+  DEFAULT_LAYER,
   DEFAULT_HITBOX_SIZE,
+  DEFAULT_SEED,
   DEFAULT_TILE_COLOR,
   DEFAULT_TILE_SIZE,
   DEFAULT_WIDTH,
@@ -44,12 +47,13 @@ export {
 } from './settings'
 
 export type { AnimationOptions } from './Animation'
-export type { EntityClass, EntityScene } from './Entity'
+export type { EntityClass, EntityGame, EntityScene } from './Entity'
 export type { EntityConfig } from './defineEntity'
 export type { SpriteOptions } from './Sprite'
-export type { GameOptions } from './Game'
+export type { GameOptions, SceneLoader } from './Game'
 export type { GameLoopOptions } from './GameLoop'
 export type { KeyMap } from './Input'
+export type { Random } from './random'
 export type { RendererOptions } from './Renderer'
 export type { SaveStorage, SaveValue } from './Save'
 export type { TileMapOptions } from './TileMap'

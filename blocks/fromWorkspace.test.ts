@@ -3,7 +3,7 @@ import * as Blockly from 'blockly'
 
 import { BLOCK_DEFINITIONS } from './definitions'
 import { fromWorkspace } from './fromWorkspace'
-import { generate } from './generate'
+import { BlockError, generate } from './generate'
 
 import type { SavedWorkspace } from './fromWorkspace'
 
@@ -375,5 +375,380 @@ describe('o que está pela metade vira frase clara', () => {
     }
 
     expect(() => fromWorkspace(saved, 'Coisa')).toThrow('"foo" não é uma ação')
+  })
+})
+
+type SavedBlockLike = NonNullable<NonNullable<SavedWorkspace['blocks']>['blocks']>[number]
+
+/** Um bloco montado à mão, como o arquivo de um terceiro poderia trazê-lo. */
+function raw(
+  type: string,
+  fields: Record<string, unknown> = {},
+  inputs: Record<string, SavedBlockLike> = {},
+): SavedBlockLike {
+  const wrapped: Record<string, { block: SavedBlockLike }> = {}
+  for (const [name, block] of Object.entries(inputs)) wrapped[name] = { block }
+  return { type, fields, inputs: wrapped }
+}
+
+/** Um "quando atualizar" com uma ação dentro, para os testes montados à mão. */
+function updateWith(action: SavedBlockLike): SavedWorkspace {
+  return { blocks: { blocks: [raw('stealthy_update', {}, { DO: action })] } }
+}
+
+const num = (value: number) => raw('math_number', { NUM: value })
+const yes = () => raw('stealthy_boolean', { BOOL: 'TRUE' })
+
+/** Um `se` com a peça no buraco da condição. */
+const ifOn = (condition: SavedBlockLike) => updateWith(raw('stealthy_if', {}, { IF: condition }))
+
+/** Um `guardar` com a peça no buraco do valor. */
+const setTo = (value: SavedBlockLike) => updateWith(raw('stealthy_set', { NAME: 'a' }, { VALUE: value }))
+
+describe('se, comparação e conta, montados no Blockly', () => {
+  const saved = () =>
+    build((workspace) => {
+      const counter = workspace.newBlock('stealthy_variable')
+      counter.setFieldValue('vida', 'NAME')
+      counter.setFieldValue(3, 'VALUE')
+
+      const update = workspace.newBlock('stealthy_update')
+      const branch = workspace.newBlock('stealthy_if_else')
+
+      const compare = workspace.newBlock('stealthy_compare')
+      compare.setFieldValue('LTE', 'OP')
+      const life = workspace.newBlock('stealthy_get')
+      life.setFieldValue('vida', 'NAME')
+      const sum = workspace.newBlock('stealthy_arithmetic')
+      sum.setFieldValue('ADD', 'OP')
+      const two = workspace.newBlock('math_number')
+      two.setFieldValue(2, 'NUM')
+      const five = workspace.newBlock('math_number')
+      five.setFieldValue(5, 'NUM')
+      plug(sum, 'A', two)
+      plug(sum, 'B', five)
+      plug(compare, 'A', life)
+      plug(compare, 'B', sum)
+      plug(branch, 'IF', compare)
+
+      const destroy = workspace.newBlock('stealthy_destroy')
+      branch.getInput('DO')?.connection?.connect(destroy.previousConnection!)
+      const sound = workspace.newBlock('stealthy_sound')
+      sound.setFieldValue('ai', 'NAME')
+      branch.getInput('ELSE')?.connection?.connect(sound.previousConnection!)
+
+      stack(update, branch)
+    })
+
+  test('vira o modelo, com o símbolo de TypeScript em cada operador', () => {
+    expect(fromWorkspace(saved(), 'Heroi').handlers).toEqual([
+      {
+        kind: 'update',
+        body: [
+          {
+            kind: 'if',
+            condition: {
+              kind: 'compare',
+              operator: '<=',
+              left: { kind: 'variable', name: 'vida' },
+              right: {
+                kind: 'arithmetic',
+                operator: '+',
+                left: { kind: 'number', value: 2 },
+                right: { kind: 'number', value: 5 },
+              },
+            },
+            body: [{ kind: 'destroy' }],
+            otherwise: [{ kind: 'playSound', name: 'ai' }],
+          },
+        ],
+      },
+    ])
+  })
+
+  test('o se sem senão fica com o senão vazio', () => {
+    const only = build((workspace) => {
+      const update = workspace.newBlock('stealthy_update')
+      const branch = workspace.newBlock('stealthy_if')
+      const flag = workspace.newBlock('stealthy_boolean')
+      flag.setFieldValue('FALSE', 'BOOL')
+      plug(branch, 'IF', flag)
+      branch.getInput('DO')?.connection?.connect(workspace.newBlock('stealthy_destroy').previousConnection!)
+      stack(update, branch)
+    })
+
+    expect(fromWorkspace(only, 'Coisa').handlers[0].body).toEqual([
+      {
+        kind: 'if',
+        condition: { kind: 'boolean', value: false },
+        body: [{ kind: 'destroy' }],
+        otherwise: [],
+      },
+    ])
+  })
+
+  test('e, ou e não encaixam uns nos outros', () => {
+    const logic = build((workspace) => {
+      const update = workspace.newBlock('stealthy_update')
+      const branch = workspace.newBlock('stealthy_if')
+      const either = workspace.newBlock('stealthy_logic')
+      either.setFieldValue('OR', 'OP')
+      const negated = workspace.newBlock('stealthy_not')
+      plug(negated, 'BOOL', workspace.newBlock('stealthy_boolean'))
+      plug(either, 'A', negated)
+      plug(either, 'B', workspace.newBlock('stealthy_boolean'))
+      plug(branch, 'IF', either)
+      stack(update, branch)
+    })
+
+    expect(fromWorkspace(logic, 'Coisa').handlers[0].body).toEqual([
+      {
+        kind: 'if',
+        condition: {
+          kind: 'logic',
+          operator: '||',
+          left: { kind: 'not', operand: { kind: 'boolean', value: true } },
+          right: { kind: 'boolean', value: true },
+        },
+        body: [],
+        otherwise: [],
+      },
+    ])
+  })
+
+  test('e o modelo vira um se com senão dentro do update', () => {
+    const code = generate(fromWorkspace(saved(), 'Heroi'))
+
+    expect(code).toContain('if (this.vida <= 2 + 5) {')
+    expect(code).toContain('} else {')
+  })
+})
+
+describe('os dropdowns do arquivo são contrato', () => {
+  const arithmetic: Array<[string, string]> = [
+    ['ADD', '+'],
+    ['MINUS', '-'],
+    ['MULTIPLY', '*'],
+    ['DIVIDE', '/'],
+  ]
+  const comparison: Array<[string, string]> = [
+    ['EQ', '==='],
+    ['NEQ', '!=='],
+    ['LT', '<'],
+    ['LTE', '<='],
+    ['GT', '>'],
+    ['GTE', '>='],
+  ]
+  const logic: Array<[string, string]> = [
+    ['AND', '&&'],
+    ['OR', '||'],
+  ]
+
+  /** A condição que a conversão tirou do buraco do `se`. */
+  const conditionOf = (saved: SavedWorkspace) => {
+    const statement = fromWorkspace(saved, 'Coisa').handlers[0].body[0]
+    if (statement.kind !== 'if') throw new Error('era para ser um se')
+    return statement.condition
+  }
+
+  test.each(arithmetic)('conta %s vira %s', (option, symbol) => {
+    const block = raw('stealthy_arithmetic', { OP: option }, { A: num(1), B: num(2) })
+    const statement = fromWorkspace(setTo(block), 'Coisa').handlers[0].body[0]
+
+    expect(statement).toMatchObject({ kind: 'setVariable', to: { kind: 'arithmetic', operator: symbol } })
+  })
+
+  test.each(comparison)('comparação %s vira %s', (option, symbol) => {
+    const block = raw('stealthy_compare', { OP: option }, { A: num(1), B: num(2) })
+
+    expect(conditionOf(ifOn(block))).toMatchObject({ kind: 'compare', operator: symbol })
+  })
+
+  test.each(logic)('lógica %s vira %s', (option, symbol) => {
+    const block = raw('stealthy_logic', { OP: option }, { A: yes(), B: yes() })
+
+    expect(conditionOf(ifOn(block))).toMatchObject({ kind: 'logic', operator: symbol })
+  })
+
+  test('verdadeiro e falso viram booleano', () => {
+    expect(conditionOf(ifOn(raw('stealthy_boolean', { BOOL: 'TRUE' })))).toEqual({ kind: 'boolean', value: true })
+    expect(conditionOf(ifOn(raw('stealthy_boolean', { BOOL: 'FALSE' })))).toEqual({ kind: 'boolean', value: false })
+  })
+})
+
+describe('condição e número não trocam de buraco', () => {
+  test('condição num buraco de número devolve BlockError que diz o que o buraco pede', () => {
+    const saved = setTo(raw('stealthy_compare', { OP: 'EQ' }, { A: num(1), B: num(2) }))
+
+    expect(() => fromWorkspace(saved, 'Coisa')).toThrow(BlockError)
+    expect(() => fromWorkspace(saved, 'Coisa')).toThrow('"comparar"')
+    expect(() => fromWorkspace(saved, 'Coisa')).toThrow('pede um número')
+  })
+
+  test('condição dentro de uma conta também é barrada', () => {
+    const sum = raw('stealthy_arithmetic', { OP: 'ADD' }, { A: num(1), B: yes() })
+
+    expect(() => fromWorkspace(setTo(sum), 'Coisa')).toThrow(BlockError)
+    expect(() => fromWorkspace(setTo(sum), 'Coisa')).toThrow('"verdadeiro / falso"')
+  })
+
+  test('número num buraco de condição devolve BlockError que diz o que o buraco pede', () => {
+    const saved = ifOn(num(1))
+
+    expect(() => fromWorkspace(saved, 'Coisa')).toThrow(BlockError)
+    expect(() => fromWorkspace(saved, 'Coisa')).toThrow('"número"')
+    expect(() => fromWorkspace(saved, 'Coisa')).toThrow('pede uma condição')
+  })
+
+  test('conta e variável num buraco de condição são barradas', () => {
+    const sum = raw('stealthy_arithmetic', { OP: 'ADD' }, { A: num(1), B: num(2) })
+    const variable = raw('stealthy_get', { NAME: 'vida' })
+
+    expect(() => fromWorkspace(ifOn(sum), 'Coisa')).toThrow(BlockError)
+    expect(() => fromWorkspace(ifOn(variable), 'Coisa')).toThrow(BlockError)
+  })
+
+  test.each([
+    ['valor de', raw('stealthy_get', { NAME: 'vida' })],
+    ['teclado', raw('stealthy_axis_speed', { NEGATIVE: 'a', POSITIVE: 'd', SPEED: 80 })],
+    ['valor do save', raw('stealthy_save_get', { KEY: 'moedas', FALLBACK: 0 })],
+  ])('"%s" num buraco de condição diz que é um número e o que o buraco pede', (label, piece) => {
+    const saved = ifOn(piece)
+
+    expect(() => fromWorkspace(saved, 'Coisa')).toThrow(BlockError)
+    expect(() => fromWorkspace(saved, 'Coisa')).toThrow(`"${label}" é um número`)
+    expect(() => fromWorkspace(saved, 'Coisa')).toThrow('pede uma condição')
+  })
+
+  test('peça que não é valor nem condição recebe a frase genérica', () => {
+    expect(() => fromWorkspace(ifOn(raw('stealthy_destroy')), 'Coisa')).toThrow(
+      '"destruir" não cabe num buraco de condição',
+    )
+  })
+
+  test('número no buraco do não é barrado', () => {
+    const saved = ifOn(raw('stealthy_not', {}, { BOOL: num(1) }))
+
+    expect(() => fromWorkspace(saved, 'Coisa')).toThrow(BlockError)
+  })
+
+  test('número nos buracos do e / ou é barrado', () => {
+    const saved = ifOn(raw('stealthy_logic', { OP: 'AND' }, { A: yes(), B: num(1) }))
+
+    expect(() => fromWorkspace(saved, 'Coisa')).toThrow(BlockError)
+  })
+
+  test('o se com o buraco da condição vazio diz qual bloco está incompleto', () => {
+    expect(() => fromWorkspace(updateWith(raw('stealthy_if')), 'Coisa')).toThrow('"se" está com um buraco vazio')
+  })
+
+  test('condição desativada no buraco conta como buraco vazio', () => {
+    const off = yes()
+    off.disabledReasons = ['MANUALLY_DISABLED']
+
+    expect(() => fromWorkspace(ifOn(off), 'Coisa')).toThrow('"se" está com um buraco vazio')
+  })
+})
+
+describe('opção de dropdown que esta versão não conhece', () => {
+  const unknown: Array<[string, string, SavedBlockLike]> = [
+    ['conta', 'POWER', raw('stealthy_arithmetic', { OP: 'POWER' }, { A: num(1), B: num(2) })],
+    ['comparação', 'SPACESHIP', raw('stealthy_compare', { OP: 'SPACESHIP' }, { A: num(1), B: num(2) })],
+    ['e / ou', 'XOR', raw('stealthy_logic', { OP: 'XOR' }, { A: yes(), B: yes() })],
+    ['verdadeiro / falso', 'MAYBE', raw('stealthy_boolean', { BOOL: 'MAYBE' })],
+  ]
+
+  const place = (block: SavedBlockLike): SavedWorkspace =>
+    block.type === 'stealthy_arithmetic' ? setTo(block) : ifOn(block)
+
+  test.each(unknown)('%s devolve BlockError que cita a opção', (_label, option, block) => {
+    expect(() => fromWorkspace(place(block), 'Coisa')).toThrow(BlockError)
+    expect(() => fromWorkspace(place(block), 'Coisa')).toThrow(option)
+  })
+
+  test('nomes herdados do Object não passam como opção válida', () => {
+    for (const option of ['__proto__', 'constructor', 'toString']) {
+      const block = raw('stealthy_arithmetic', { OP: option }, { A: num(1), B: num(2) })
+
+      expect(() => fromWorkspace(setTo(block), 'Coisa')).toThrow(BlockError)
+    }
+  })
+
+  test('opção que não é texto devolve BlockError, e não um erro do JavaScript', () => {
+    const block = raw('stealthy_compare', { OP: 7 }, { A: num(1), B: num(2) })
+
+    expect(() => fromWorkspace(ifOn(block), 'Coisa')).toThrow(BlockError)
+  })
+})
+
+describe('o limite de encaixe protege o editor do arquivo de terceiro', () => {
+  /** `não` dentro de `não`, `levels` vezes, montado sem recursão para não estourar aqui. */
+  const nots = (levels: number): SavedBlockLike => {
+    let block = yes()
+    for (let level = 0; level < levels; level += 1) block = raw('stealthy_not', {}, { BOOL: block })
+    return block
+  }
+
+  /** `se` dentro de `se`, `levels` vezes. */
+  const ifs = (levels: number): SavedBlockLike => {
+    let block = raw('stealthy_destroy')
+    for (let level = 0; level < levels; level += 1) block = raw('stealthy_if', {}, { IF: yes(), DO: block })
+    return block
+  }
+
+  /** Conta dentro de conta, `levels` vezes. */
+  const sums = (levels: number): SavedBlockLike => {
+    let block = num(1)
+    for (let level = 0; level < levels; level += 1) {
+      block = raw('stealthy_arithmetic', { OP: 'ADD' }, { A: block, B: num(1) })
+    }
+    return block
+  }
+
+  const DEEP = 50_000
+
+  test('não dentro de não, fundo demais, devolve BlockError e não RangeError', () => {
+    const saved = ifOn(nots(DEEP))
+
+    expect(() => fromWorkspace(saved, 'Coisa')).toThrow(BlockError)
+    expect(() => fromWorkspace(saved, 'Coisa')).toThrow('peças demais')
+  })
+
+  test('se dentro de se, fundo demais, devolve BlockError', () => {
+    expect(() => fromWorkspace(updateWith(ifs(DEEP)), 'Coisa')).toThrow(BlockError)
+  })
+
+  test('conta dentro de conta, fundo demais, devolve BlockError', () => {
+    expect(() => fromWorkspace(setTo(sums(DEEP)), 'Coisa')).toThrow(BlockError)
+  })
+
+  test('o erro não é um dos que o JavaScript lança sozinho', () => {
+    let caught: unknown
+
+    try {
+      fromWorkspace(ifOn(nots(DEEP)), 'Coisa')
+    } catch (error) {
+      caught = error
+    }
+
+    expect(caught).toBeInstanceOf(BlockError)
+    expect(caught).not.toBeInstanceOf(RangeError)
+  })
+
+  test('o que alguém monta à mão, com fundura de verdade, ainda abre', () => {
+    expect(() => fromWorkspace(ifOn(nots(10)), 'Coisa')).not.toThrow()
+    expect(() => fromWorkspace(updateWith(ifs(10)), 'Coisa')).not.toThrow()
+    expect(() => fromWorkspace(setTo(sums(10)), 'Coisa')).not.toThrow()
+  })
+
+  test('uma pilha comprida de ações em série não conta como encaixe', () => {
+    let tail: SavedBlockLike | undefined
+    for (let index = 0; index < 500; index += 1) {
+      const block = raw('stealthy_sound', { NAME: 'som' })
+      if (tail !== undefined) block.next = { block: tail }
+      tail = block
+    }
+
+    expect(fromWorkspace(updateWith(tail!), 'Coisa').handlers[0].body).toHaveLength(500)
   })
 })

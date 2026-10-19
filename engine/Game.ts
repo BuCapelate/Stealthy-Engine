@@ -5,10 +5,19 @@ import { Renderer } from './Renderer'
 import { Save } from './Save'
 import { Scene } from './Scene'
 import { Sound } from './Sound'
-import { DEFAULT_HEIGHT, DEFAULT_WIDTH } from './settings'
+import { createRandom } from './random'
+import { DEFAULT_HEIGHT, DEFAULT_SEED, DEFAULT_WIDTH } from './settings'
 
+import type { EntityGame } from './Entity'
 import type { KeyMap } from './Input'
+import type { Random } from './random'
 import type { SaveStorage } from './Save'
+
+// Chave com prefixo: um jogo que guarda "random" por conta dele não briga com esta.
+const RANDOM_STATE_KEY = 'stealthy.random'
+
+/** Quem povoa a cena nova numa troca: recebe o nome pedido e a cena em branco. */
+export type SceneLoader = (name: string, scene: Scene) => void
 
 /** Opções para montar um jogo. */
 export interface GameOptions {
@@ -17,20 +26,23 @@ export interface GameOptions {
   height?: number
   keys?: KeyMap
   background?: string
+  /** Nome da cena em que o jogo começa. É o que restartScene recarrega. */
+  sceneName?: string
+  /** Semente do aleatório. Um estado guardado no save manda mais que ela. */
+  seed?: number
   /** Onde o save é guardado. Sem isto, ele vive só enquanto o jogo roda. */
   save?: SaveStorage
   /** Para onde vai o erro que o laço absorveu, com o lugar em pt-BR. Sem isto, ele sai no console. */
   onError?: (place: string, error: unknown) => void
+  /** O que quem hospeda faz quando o jogo pede para encerrar. Sem isto, o jogo para. */
+  onQuit?: () => void
 }
 
 /**
  * O jogo inteiro: cena, entrada, desenho e tempo. Estenda para guardar
  * o que a interface precisa ler, como o jogador ou a pontuação.
  */
-export class Game {
-  /** O que existe agora. */
-  readonly scene: Scene
-
+export class Game implements EntityGame {
   /** O que o jogador está pedindo. */
   readonly input: Input
 
@@ -49,11 +61,30 @@ export class Game {
   /** O pedaço do mundo que aparece na tela. */
   readonly camera: Camera
 
+  /** O sorteio do jogo: mesma semente, mesma sequência. O estado vai ao save ao trocar de cena, em quit() e em stop(). */
+  readonly random: Random
+
+  private currentScene: Scene
+
+  private currentName: string
+
+  private sceneLoader: SceneLoader | null = null
+
+  private pendingScene: string | null = null
+
   private listeners = new Set<() => void>()
 
   private readonly onError?: (place: string, error: unknown) => void
 
+  private readonly onQuit?: () => void
+
   private isReporting = false
+
+  // O estado do sorteio que já está marcado no save, e se a chave dele está lá. Sem as duas
+  // marcas, todo jogo gravava o save — mesmo o que nunca sorteia nem guarda nada.
+  private markedRandomState: number
+
+  private hasRandomStateInSave: boolean
 
   constructor(options: GameOptions) {
     const width = options.width ?? DEFAULT_WIDTH
@@ -63,10 +94,18 @@ export class Game {
     if (context === null) throw new Error('Este navegador não deu um contexto 2d para o canvas.')
 
     this.onError = options.onError
+    this.onQuit = options.onQuit
     this.input = new Input(options.keys ?? {})
     this.sound = new Sound()
     this.save = new Save(options.save)
-    this.scene = new Scene(this.input, this.sound, this.save)
+    this.random = createRandom(options.seed ?? DEFAULT_SEED)
+    // O estado guardado manda sobre a semente: é o que faz carregar um save continuar a
+    // mesma sequência, em vez de sortear tudo de novo. Sem estado, o fallback é a semente.
+    this.random.setState(this.save.get(RANDOM_STATE_KEY, this.random.getState()))
+    // A marca começa onde o gerador começou: o save só é tocado por quem sorteia de verdade.
+    this.markedRandomState = this.random.getState()
+    this.hasRandomStateInSave = this.save.has(RANDOM_STATE_KEY)
+    this.currentName = options.sceneName ?? ''
     this.camera = new Camera(width, height)
     this.renderer = new Renderer(context, {
       width,
@@ -76,12 +115,15 @@ export class Game {
 
     this.loop = new GameLoop({
       update: (step) => {
+        // Antes do passo, nunca dentro dele: a cena velha é desmontada enquanto ninguém
+        // percorre a lista dela, e os passos atrasados deste quadro já caem na cena nova.
+        this.applyPendingScene()
         // Borda do laço: erro que escapa daqui cancela o próximo quadro e o jogo não volta
-        // a andar, porque start() não religa laço já morto.
+        // a andar, porque start() não religa laço cujo running ficou preso em true.
         try {
-          this.scene.update(step)
+          this.currentScene.update(step)
           // Depois da cena: a câmera segue onde o alvo acabou de parar.
-          this.camera.update(this.scene.tileMap?.worldBounds ?? null)
+          this.camera.update(this.currentScene.tileMap?.worldBounds ?? null)
         } catch (error) {
           this.reportLoopError('no passo do jogo', error)
         } finally {
@@ -90,8 +132,11 @@ export class Game {
           this.input.endStep()
         }
       },
-      draw: () => this.renderer.draw(this.scene, this.camera),
+      draw: () => this.renderer.draw(this.currentScene, this.camera),
       afterFrame: () => {
+        // De novo aqui porque o update não roda com o jogo pausado: sem isto, o menu de
+        // pausa pediria a troca e nada aconteceria até alguém despausar.
+        this.applyPendingScene()
         // Borda própria, antes da do save: inscrito que lança não pode levar junto o
         // save daquele quadro, que é gravado logo abaixo.
         try {
@@ -107,6 +152,24 @@ export class Game {
         }
       },
     })
+
+    // A cena por último: ela guarda este jogo, e membro ainda não atribuído chegaria undefined a ela.
+    this.currentScene = new Scene(this.input, this.sound, this.save, this)
+  }
+
+  /** O que existe agora. Muda só por goToScene e restartScene, que desmontam a cena velha. */
+  get scene(): Scene {
+    return this.currentScene
+  }
+
+  /** O nome da cena de agora, o mesmo que restartScene recarrega. */
+  get sceneName(): string {
+    return this.currentName
+  }
+
+  /** O jogo está pausado? Continua desenhando, mas não avança. */
+  get isPaused(): boolean {
+    return this.loop.paused
   }
 
   /** Começa a rodar. */
@@ -120,6 +183,7 @@ export class Game {
     this.input.dispose()
     this.sound.stopAll()
     this.listeners.clear()
+    this.recordRandomState()
     // A mesma borda do quadro: erro no desmonte subiria pelo cleanup de quem montou o jogo.
     try {
       this.save.flush()
@@ -135,7 +199,63 @@ export class Game {
 
   /** Volta a avançar depois de pause(). */
   resume(): void {
+    // Só na transição, e não em toda chamada: quem chama resume() com o jogo andando é um
+    // script, de dentro de um passo, e ali jogar fora as bordas esconderia a tecla das
+    // entidades que ainda vão receber update neste mesmo passo.
+    if (!this.loop.paused) return
     this.loop.resume()
+    // O que foi apertado durante a pausa fica na pausa. Sem isto, a tecla que pausou
+    // chega "recém pressionada" ao primeiro passo depois do resume e pausa o jogo de
+    // novo na hora — o endStep do passo não roda com o jogo pausado.
+    this.input.endStep()
+  }
+
+  /** Diz quem povoa a cena numa troca. Registre ao montar o jogo, antes da primeira troca. */
+  setSceneLoader(loader: SceneLoader): void {
+    this.sceneLoader = loader
+  }
+
+  /** Troca para a cena com este nome. A troca acontece entre passos, nunca no meio de um. */
+  goToScene(name: string): void {
+    if (typeof name !== 'string' || name.trim() === '') {
+      throw new Error('game.goToScene: o nome da cena deveria ser um texto não vazio.')
+    }
+    this.pendingScene = name
+  }
+
+  /** Recomeça a cena de agora do zero, como quem perde uma vida. */
+  restartScene(): void {
+    if (this.currentName === '') {
+      throw new Error(
+        'game.restartScene: este jogo não disse em que cena começou. Passe sceneName ao montar o jogo, ou chame goToScene com o nome.',
+      )
+    }
+    this.goToScene(this.currentName)
+  }
+
+  /** Encerra o jogo e devolve o controle a quem o hospeda. Sem gancho, o jogo para. */
+  quit(): void {
+    this.recordRandomState()
+    // Grava agora: quem hospeda pode fechar a janela dentro do gancho, e aí não existe
+    // próximo quadro para o save sair.
+    try {
+      this.save.flush()
+    } catch (error) {
+      this.reportLoopError('ao gravar o save, ao encerrar o jogo', error)
+    }
+
+    if (this.onQuit === undefined) {
+      this.stop()
+      return
+    }
+
+    // A mesma borda do erro: o gancho é código de fora, e quem chama quit() costuma ser
+    // um script, de dentro do passo.
+    try {
+      this.onQuit()
+    } catch (error) {
+      this.reportLoopError('ao encerrar o jogo', error)
+    }
   }
 
   /** Avisa a cada quadro desenhado. Devolve a função que cancela a inscrição. */
@@ -144,6 +264,121 @@ export class Game {
     return () => {
       this.listeners.delete(listener)
     }
+  }
+
+  /**
+   * O único caminho de troca, e ele desmonta o que a cena velha segurava. Roda entre
+   * passos, nos dois pontos do quadro por onde o laço passa mesmo pausado.
+   */
+  private applyPendingScene(): void {
+    const name = this.pendingScene
+    if (name === null) return
+
+    // Zerado antes da troca: um goToScene vindo de um onDestroy ou do carregador vale
+    // para a troca seguinte, em vez de reentrar nesta.
+    this.pendingScene = null
+
+    // Borda: o carregador é código de fora da engine, e aqui é entre quadros, onde um
+    // erro que escape mata o laço.
+    try {
+      const loader = this.sceneLoader
+      if (loader === null) {
+        throw new Error(
+          `Não há como carregar a cena "${name}": registre o carregador com game.setSceneLoader antes de trocar de cena.`,
+        )
+      }
+
+      // Primeiro a parte que volta atrás, e só depois a que não volta: enquanto não se
+      // sabe se a cena pedida existe, nada da cena velha é desmontado. Quem descobre que
+      // ela não existe é o carregador, lançando, e aí um nome errado no goToScene custava
+      // o jogo inteiro: tela vazia, com restartScene repetindo para sempre o nome que falhou.
+      const oldScene = this.currentScene
+      const oldName = this.currentName
+      const oldTarget = this.camera.following
+      const oldBounds = this.camera.bounds
+      const oldCameraX = this.camera.x
+      const oldCameraY = this.camera.y
+
+      // Solta antes de povoar: quem diz a quem a câmera obedece é o carregador da cena
+      // nova, e o limite manual da cena velha venceria o do mapa da nova.
+      this.camera.follow(null)
+      this.camera.bounds = null
+      // E de volta à origem, aqui e não depois: quem diz onde a câmera fica é o carregador da
+      // cena nova, que a manda seguir alguém ou centraliza num ponto. Sem isto, a cena que não
+      // mexe na câmera herdava a posição da cena velha, e o jogador via o vazio de fora do mapa
+      // dela — sem erro nenhum, porque a cena está viva e sendo desenhada.
+      this.camera.x = 0
+      this.camera.y = 0
+
+      // Trocada antes de povoar: um carregador que leia game.scene tem de ver a nova.
+      this.currentScene = new Scene(this.input, this.sound, this.save, this)
+      this.currentName = name
+
+      try {
+        loader(name, this.currentScene)
+      } catch (error) {
+        // A troca não aconteceu, então nada dela fica: o jogo volta à cena velha, que
+        // continua inteira e jogável porque o desmonte está depois daqui. A cena nova,
+        // meio povoada, é descartada sem onDestroy — ninguém nela recebeu onStart, e
+        // chamar um sem o outro inverteria o ciclo de vida da entidade.
+        this.currentScene = oldScene
+        this.currentName = oldName
+        this.camera.follow(oldTarget)
+        this.camera.bounds = oldBounds
+        this.camera.x = oldCameraX
+        this.camera.y = oldCameraY
+        throw error
+      }
+
+      // Daqui para baixo a cena nova existe e está povoada, e o que vem não tem volta.
+
+      // silence() e não stopAll(): aquele também esqueceria os sons já carregados, e o
+      // jogo ficaria mudo da segunda cena em diante. Depois do carregador, como todo o
+      // resto do desmonte: a troca que falha não pode calar a cena em que o jogo ficou.
+      this.sound.silence()
+
+      // Borda própria, como a de todo código de fora: um onDestroy que lança não pode
+      // cancelar a troca. Aqui a cena nova já está instalada e povoada, e voltar à velha
+      // deixaria o jogo numa cena meio morta, cujo sweep do passo seguinte chamava de
+      // novo o onDestroy de quem já tinha morrido.
+      try {
+        oldScene.dispose()
+      } catch (error) {
+        this.reportLoopError(`ao desmontar a cena "${oldName}"`, error)
+      }
+
+      // A pausa era da cena velha: sem isto, a cena que a troca abre nasce congelada. E as
+      // bordas do teclado ficam com a cena velha, como no fim de um passo: a tecla apertada
+      // na tela de pausa não chega "recém pressionada" ao primeiro passo da cena nova.
+      if (this.loop.paused) {
+        this.loop.resume()
+        this.input.endStep()
+      }
+
+      this.recordRandomState()
+    } catch (error) {
+      this.reportLoopError(`ao trocar para a cena "${name}"`, error)
+    }
+  }
+
+  private recordRandomState(): void {
+    const state = this.random.getState()
+    // Nada sorteado desde a última marca. Sem esta saída, um jogo que nunca usa save nem
+    // sorteio criava um arquivo no disco de quem joga, só com esta chave interna da engine.
+    if (state === this.markedRandomState) return
+
+    // A chave saiu do save, e quem a tirou foi um clear() de "novo jogo": a engine não a
+    // ressuscita com o estado já avançado, senão a partida nova continuaria a sequência da
+    // antiga em vez de recomeçar na semente.
+    if (this.hasRandomStateInSave && !this.save.has(RANDOM_STATE_KEY)) {
+      this.markedRandomState = state
+      this.hasRandomStateInSave = false
+      return
+    }
+
+    this.save.set(RANDOM_STATE_KEY, state)
+    this.markedRandomState = state
+    this.hasRandomStateInSave = true
   }
 
   private notify(): void {

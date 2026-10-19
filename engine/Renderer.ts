@@ -40,7 +40,7 @@ export class Renderer {
   }
 
   /**
-   * Pinta a cena inteira, na ordem em que as entidades foram adicionadas.
+   * Pinta a cena inteira, da camada menor para a maior; na mesma camada, na ordem de entrada.
    * Sem câmera, desenha em coordenadas de tela, como se ela estivesse na origem.
    */
   draw(scene: Scene, camera: Camera | null = null): void {
@@ -59,7 +59,7 @@ export class Renderer {
     ctx.save()
     ctx.translate(-viewX, -viewY)
 
-    const list = scene.entities
+    const list = scene.drawOrder
     for (let i = 0; i < list.length; i++) {
       const entity = list[i]
       if (!entity.alive || !entity.visible) continue
@@ -136,7 +136,7 @@ export class Renderer {
     const { ctx } = this
     ctx.strokeStyle = DEBUG_COLOR
 
-    const list = scene.entities
+    const list = scene.drawOrder
     for (let i = 0; i < list.length; i++) {
       const entity = list[i]
       if (!entity.collidable || !entity.alive) continue

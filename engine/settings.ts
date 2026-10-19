@@ -27,3 +27,9 @@ export const DEFAULT_TILE_COLOR = '#2b2f3a'
 
 /** Cor do contorno das caixas de colisão no modo de depuração. */
 export const DEBUG_COLOR = '#ff5f56'
+
+/** Camada de desenho de uma entidade que não escolheu a sua; camada maior desenha por cima. */
+export const DEFAULT_LAYER = 0
+
+/** Semente do aleatório quando o jogo não escolhe uma, para a mesma partida sair igual. */
+export const DEFAULT_SEED = 1

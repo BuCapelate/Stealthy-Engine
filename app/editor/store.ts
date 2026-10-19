@@ -145,8 +145,8 @@ export const useEditor = create<EditorState>((set) => ({
       }
     }),
 
-  // Sem chamador em produção por enquanto: falhar ao abrir outro projeto deixou de
-  // fechar o que já estava aberto. Volta a ter uso quando existir "fechar projeto".
+  // Quem chama é "Fechar projeto" (closeProjectAction). Falhar ao abrir outro projeto
+  // não passa por aqui: deixou de fechar o que já estava aberto.
   closed: () =>
     set({
       root: null,

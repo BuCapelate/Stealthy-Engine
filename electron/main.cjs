@@ -1,6 +1,9 @@
 const path = require('node:path')
+const { pathToFileURL } = require('node:url')
 const { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } = require('electron')
 
+const editorGuards = require('./editor-guards.cjs')
+const editorSite = require('./editor-site.cjs')
 const projectAccess = require('./project-access.cjs')
 const projectExport = require('./project-export.cjs')
 
@@ -23,11 +26,18 @@ protocol.registerSchemesAsPrivileged([
     scheme: ASSET_SCHEME,
     privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true },
   },
+  // Entra no mesmo array, e nao numa segunda chamada: a segunda substituiria a lista e o
+  // stealthy-asset perderia o privilegio, o que faz o sprite da previa parar de desenhar
+  // sem erro nenhum no console.
+  {
+    scheme: editorSite.SCHEME,
+    privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true },
+  },
 ])
 
 function resolveAppUrl() {
   if (!isDev) {
-    return DEV_URL_FALLBACK
+    return editorSite.START_PAGE
   }
 
   const fromEnv = process.env.NEXT_DEV_SERVER_URL
@@ -120,6 +130,23 @@ function registerAssetProtocol() {
   })
 }
 
+/**
+ * Serve as paginas da engine empacotada, da pasta que veio dentro do pacote. So leitura, e
+ * so dali: o esquema nao ganha canal de disco nenhum, e o projeto do usuario continua
+ * entrando unicamente pelos canais `project:*`.
+ */
+function registerEditorProtocol() {
+  const siteFolder = editorSite.siteRoot(process.resourcesPath)
+
+  protocol.handle(editorSite.SCHEME, (request) =>
+    editorSite.respondToSiteRequest({
+      address: request.url,
+      siteFolder,
+      fetchFile: (file) => net.fetch(pathToFileURL(file).toString()),
+    }),
+  )
+}
+
 function createMainWindow() {
   mainWindow = new BrowserWindow({
     width: 1280,
@@ -139,6 +166,13 @@ function createMainWindow() {
     },
   })
 
+  editorGuards.guardWindow(mainWindow, appUrl)
+
+  // Em desenvolvimento quem serve as paginas e o Next, que nao manda politica de seguranca
+  // nenhuma; no pacote ela vem na resposta do esquema proprio, que so existe la. A chamada e
+  // uma so, sem `if (isDev)`: quem decide e o endereco da janela, dentro do guarda.
+  editorGuards.guardNetworkPolicy(mainWindow, appUrl)
+
   mainWindow.once('ready-to-show', () => {
     mainWindow.show()
   })
@@ -152,12 +186,6 @@ function createMainWindow() {
   mainWindow.webContents.on('did-fail-load', (_event, errorCode, errorDescription) => {
     console.error(`Falha ao carregar ${appUrl}: ${errorCode} - ${errorDescription}`)
     mainWindow.show()
-  })
-
-  mainWindow.webContents.on('will-navigate', (event, targetUrl) => {
-    if (new URL(targetUrl).origin !== new URL(appUrl).origin) {
-      event.preventDefault()
-    }
   })
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -186,6 +214,10 @@ function createMainWindow() {
 }
 
 app.whenReady().then(() => {
+  // Em desenvolvimento quem serve as paginas e o Next, e o `out/` pode nem existir.
+  if (!isDev) {
+    registerEditorProtocol()
+  }
   registerAssetProtocol()
   registerProjectChannels()
   createMainWindow()

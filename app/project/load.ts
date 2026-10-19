@@ -51,6 +51,17 @@ export interface LoadOptions {
   save?: SaveStorage
   /** Para onde vai o erro que o laço absorveu: o console do editor, ou a tela de quem joga. */
   onError?: GameOptions['onError']
+  /**
+   * O que fazer quando o jogo chama `quit()`: a prévia do editor para, e o jogo exportado
+   * devolve o controle a quem o hospeda. Sem isto, o jogo só para de rodar, calado.
+   */
+  onQuit?: GameOptions['onQuit']
+  /**
+   * As cenas do projeto por nome, já lidas do disco. É o que `game.goToScene('fase2')`
+   * procura: o carregador que a engine chama na troca é síncrono, e ler disco não é.
+   * A cena inicial não precisa estar aqui — ela chega pronta no construtor.
+   */
+  scenes?: Record<string, SceneFile>
 }
 
 /** Extensões de arquivo que o navegador toca como som. */
@@ -168,8 +179,16 @@ export function populateScene(scene: Scene, file: SceneFile, options: LoadOption
 
 /** Um jogo montado a partir dos arquivos do projeto. */
 export class ProjectGame extends Game {
-  /** As entidades da cena, na ordem em que estão no arquivo. */
-  readonly entities: PlacedEntity[]
+  /** As entidades da cena de agora, na ordem em que estão no arquivo dela. */
+  entities: PlacedEntity[]
+
+  private readonly options: LoadOptions
+
+  /**
+   * As cenas em memória, por nome: a troca de cena só acha o que está aqui. Mapa, e não
+   * objeto: `goToScene('__proto__')` acharia o protótipo num objeto e trocaria para ele.
+   */
+  private readonly scenes: Map<string, SceneFile>
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -182,21 +201,54 @@ export class ProjectGame extends Game {
       width: project.width,
       height: project.height,
       keys: project.keys,
+      // Sem o nome, restartScene() não sabe o que recarregar e recusa a chamada.
+      sceneName: project.startScene,
       save: options.save,
       onError: options.onError,
+      onQuit: options.onQuit,
     })
+
+    this.options = options
+    // A inicial chega pronta e vence a do disco: no editor ela é a cena da tela, com o que
+    // ainda não foi gravado, e recomeçar tem de voltar para essa, não para a do arquivo.
+    this.scenes = new Map(Object.entries({ ...options.scenes, [project.startScene]: scene }))
 
     // Antes das entidades: um script pode tocar som já no primeiro passo.
     for (const [name, url] of Object.entries(options.sounds ?? {})) this.sound.load(name, url)
 
-    this.entities = populateScene(this.scene, scene, options)
+    // Depois do super(), e não dentro de GameOptions: o carregador usa campos que só
+    // existem agora, e o GameOptions é montado na lista de argumentos do super().
+    this.setSceneLoader(this.loadScene)
+    this.entities = this.place(this.scene, scene)
+  }
 
-    if (scene.cameraFollows !== undefined) {
-      const target = this.entities.find((placed) => placed.id === scene.cameraFollows)
+  /** Povoa a cena nova que a engine entrega em branco numa troca. */
+  private loadScene = (name: string, scene: Scene): void => {
+    const file = this.scenes.get(name)
+
+    if (file === undefined) {
+      const known = [...this.scenes.keys()].map((each) => `"${each}"`).join(', ')
+
+      throw new Error(
+        `A cena "${name}" não está na lista de cenas do projeto.json: as cenas deste jogo são ${known}.`,
+      )
+    }
+
+    this.entities = this.place(scene, file)
+  }
+
+  /** Põe na cena o que o arquivo dela diz, inclusive a quem a câmera obedece. */
+  private place(scene: Scene, file: SceneFile): PlacedEntity[] {
+    const placed = populateScene(scene, file, this.options)
+
+    if (file.cameraFollows !== undefined) {
+      const target = placed.find((entry) => entry.id === file.cameraFollows)
       if (target !== undefined) {
         this.camera.follow(target.entity)
         this.camera.centerOn(target.entity.x, target.entity.y)
       }
     }
+
+    return placed
   }
 }

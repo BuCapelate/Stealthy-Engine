@@ -1,6 +1,6 @@
 import { Entity } from '@/engine'
 
-import type { BlockScript, Handler, Statement, Value } from './model'
+import type { ArithmeticOperator, BlockScript, Condition, Handler, Statement, Value } from './model'
 
 /**
  * Transforma blocos no TypeScript que o jogo roda.
@@ -9,12 +9,15 @@ import type { BlockScript, Handler, Statement, Value } from './model'
  * dos blocos como porta de entrada: quem monta o jogo arrastando peças um dia abre o
  * arquivo, reconhece o que está lá e continua digitando. Código gerado ilegível
  * derruba o argumento inteiro, e por isso o teste compara texto, e não comportamento.
+ * E, junto do texto, passa a saída pelo compilador: texto esperado não prova que o
+ * arquivo compila, e parêntese e recuo errados são exatamente o que escapa por ali.
  *
  * Tudo é conferido antes de gerar. Um nome ruim nunca chega ao arquivo: vira uma frase
  * que diz o script e o que corrigir, em vez de um erro de compilação lá na frente.
  */
 
 type Collide = Extract<Handler, { kind: 'collide' }>
+type If = Extract<Statement, { kind: 'if' }>
 
 /** Nome que serve como identificador em TypeScript. */
 const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/
@@ -109,13 +112,28 @@ function readsOf(value: Value): string[] {
     case 'variable':
       return [value.name]
     case 'multiply':
+    case 'arithmetic':
       return [...readsOf(value.left), ...readsOf(value.right)]
     default:
       return []
   }
 }
 
-/** Os nomes de variável que uma ação lê ou escreve. */
+/** Os nomes de variável que uma condição lê. `Value` não contém condição, por isso é função à parte. */
+function readsOfCondition(condition: Condition): string[] {
+  switch (condition.kind) {
+    case 'compare':
+      return [...readsOf(condition.left), ...readsOf(condition.right)]
+    case 'logic':
+      return [...readsOfCondition(condition.left), ...readsOfCondition(condition.right)]
+    case 'not':
+      return readsOfCondition(condition.operand)
+    case 'boolean':
+      return []
+  }
+}
+
+/** Os nomes de variável que uma ação lê ou escreve, inclusive dentro de um `se`. */
 function variablesOf(statement: Statement): string[] {
   switch (statement.kind) {
     case 'move':
@@ -126,6 +144,12 @@ function variablesOf(statement: Statement): string[] {
       return [statement.name, ...readsOf(statement.by)]
     case 'saveSet':
       return readsOf(statement.value)
+    case 'if':
+      return [
+        ...readsOfCondition(statement.condition),
+        ...statement.body.flatMap(variablesOf),
+        ...statement.otherwise.flatMap(variablesOf),
+      ]
     default:
       return []
   }
@@ -137,13 +161,28 @@ function saveKeysOfValue(value: Value): string[] {
     case 'saveGet':
       return [value.key]
     case 'multiply':
+    case 'arithmetic':
       return [...saveKeysOfValue(value.left), ...saveKeysOfValue(value.right)]
     default:
       return []
   }
 }
 
-/** Os nomes de save que uma ação lê ou escreve. */
+/** Os nomes de save que uma condição lê. */
+function saveKeysOfCondition(condition: Condition): string[] {
+  switch (condition.kind) {
+    case 'compare':
+      return [...saveKeysOfValue(condition.left), ...saveKeysOfValue(condition.right)]
+    case 'logic':
+      return [...saveKeysOfCondition(condition.left), ...saveKeysOfCondition(condition.right)]
+    case 'not':
+      return saveKeysOfCondition(condition.operand)
+    case 'boolean':
+      return []
+  }
+}
+
+/** Os nomes de save que uma ação lê ou escreve, inclusive dentro de um `se`. */
 function saveKeysOf(statement: Statement): string[] {
   switch (statement.kind) {
     case 'move':
@@ -154,9 +193,83 @@ function saveKeysOf(statement: Statement): string[] {
       return saveKeysOfValue(statement.by)
     case 'saveSet':
       return [statement.key, ...saveKeysOfValue(statement.value)]
+    case 'if':
+      return [
+        ...saveKeysOfCondition(statement.condition),
+        ...statement.body.flatMap(saveKeysOf),
+        ...statement.otherwise.flatMap(saveKeysOf),
+      ]
     default:
       return []
   }
+}
+
+/**
+ * Se um valor divide por um zero escrito na peça, em qualquer profundidade.
+ *
+ * Só o zero escrito é visível aqui. Divisor que é variável, teclado ou valor do save só
+ * se conhece rodando, e recusá-lo na montagem travaria jogo que funciona — por isso a
+ * varredura olha o número e nada mais.
+ */
+function dividesByZero(value: Value): boolean {
+  switch (value.kind) {
+    case 'arithmetic':
+      if (value.operator === '/' && isZero(value.right)) return true
+      return dividesByZero(value.left) || dividesByZero(value.right)
+    case 'multiply':
+      return dividesByZero(value.left) || dividesByZero(value.right)
+    default:
+      return false
+  }
+}
+
+/** Se uma condição divide por zero. `Value` não contém condição, por isso é função à parte. */
+function dividesByZeroInCondition(condition: Condition): boolean {
+  switch (condition.kind) {
+    case 'compare':
+      return dividesByZero(condition.left) || dividesByZero(condition.right)
+    case 'logic':
+      return dividesByZeroInCondition(condition.left) || dividesByZeroInCondition(condition.right)
+    case 'not':
+      return dividesByZeroInCondition(condition.operand)
+    case 'boolean':
+      return false
+  }
+}
+
+/** Se uma ação divide por zero, inclusive dentro de um `se`. */
+function dividesByZeroIn(statement: Statement): boolean {
+  switch (statement.kind) {
+    case 'move':
+      return dividesByZero(statement.x) || dividesByZero(statement.y)
+    case 'setVariable':
+      return dividesByZero(statement.to)
+    case 'changeVariable':
+      return dividesByZero(statement.by)
+    case 'saveSet':
+      return dividesByZero(statement.value)
+    case 'if':
+      return (
+        dividesByZeroInCondition(statement.condition) ||
+        statement.body.some((inner) => dividesByZeroIn(inner)) ||
+        statement.otherwise.some((inner) => dividesByZeroIn(inner))
+      )
+    default:
+      return false
+  }
+}
+
+/**
+ * Se alguma ação escreve `* step`, em qualquer profundidade. Mover com as duas
+ * velocidades em zero não escreve: sai `this.move(0, 0)`, pelo mesmo `isZero` que
+ * `perSecond` consulta, e por isso as duas respostas nunca se contradizem.
+ */
+function writesStep(body: readonly Statement[]): boolean {
+  return body.some((statement) => {
+    if (statement.kind === 'move') return !isZero(statement.x) || !isZero(statement.y)
+    if (statement.kind === 'if') return writesStep(statement.body) || writesStep(statement.otherwise)
+    return false
+  })
 }
 
 /** Confere tudo antes de gerar, para nenhum nome ruim chegar ao arquivo. */
@@ -189,6 +302,18 @@ function validate(script: BlockScript): void {
       fail('um bloco de save está sem nome')
     }
 
+    // Dividir por zero dá Infinity: a entidade sai da tela e nada no jogo reclama. Aqui
+    // a frase chega antes, na montagem, enquanto a peça ainda está na frente de quem errou.
+    if (handler.body.some((statement) => dividesByZeroIn(statement))) {
+      fail('uma peça "conta" está dividindo por 0; troque o divisor por um número diferente de zero')
+    }
+
+    // O `step` só existe como parâmetro do `update`; em outro método o arquivo não
+    // compilaria, e o `transpileModule` não avisa, porque o erro é de nome e não de sintaxe.
+    if (handler.kind === 'collide' && writesStep(handler.body)) {
+      fail('"mover" só funciona dentro de "quando atualizar", porque só ali existe o passo de tempo')
+    }
+
     if (handler.kind === 'collide' && handler.target !== null) {
       const target = handler.target
       const problem = target === ENGINE_CLASS ? 'é o nome da classe da engine' : problemWith(target)
@@ -219,7 +344,53 @@ function quote(text: string): string {
   return `'${escaped}'`
 }
 
-function valueToCode(value: Value): string {
+/**
+ * Com que força cada coisa se cola, na escala do próprio TypeScript. O parêntese sai
+ * desta tabela e de mais nada: ele aparece quando o de dentro se cola mais frouxo que
+ * o de fora, e nunca por desconfiança. Parêntese sobrando é código que ninguém
+ * escreveria; parêntese faltando é código que compila dizendo outra coisa.
+ */
+const LEVEL = {
+  or: 1,
+  and: 2,
+  comparison: 3,
+  additive: 4,
+  multiplicative: 5,
+  unary: 6,
+  atom: 7,
+} as const
+
+const ARITHMETIC_LEVEL: Record<ArithmeticOperator, number> = {
+  '+': LEVEL.additive,
+  '-': LEVEL.additive,
+  '*': LEVEL.multiplicative,
+  '/': LEVEL.multiplicative,
+}
+
+/**
+ * O que o lado direito de um operador precisa, que é um nível acima do que o lado
+ * esquerdo precisa: a associatividade é para a esquerda, então `a - (b - c)` não é
+ * `a - b - c` e o empate à direita continua pedindo parêntese.
+ */
+function rightOf(level: number): number {
+  return level + 1
+}
+
+/** Com que força o topo de um valor se cola. */
+function levelOfValue(value: Value): number {
+  if (value.kind === 'multiply') return LEVEL.multiplicative
+  if (value.kind === 'arithmetic') return ARITHMETIC_LEVEL[value.operator]
+  return LEVEL.atom
+}
+
+/** Um valor como operando, entre parênteses só quando sem eles o sentido mudaria. */
+function valueOperand(value: Value, needed: number): string {
+  const code = valueToCode(value)
+  return levelOfValue(value) < needed ? `(${code})` : code
+}
+
+/** O TypeScript de um valor, pronto para entrar numa linha. */
+export function valueToCode(value: Value): string {
   switch (value.kind) {
     case 'number':
       return String(value.value)
@@ -228,17 +399,74 @@ function valueToCode(value: Value): string {
     case 'axis':
       return `this.input.axis(${quote(value.negative)}, ${quote(value.positive)})`
     case 'multiply':
-      return `${valueToCode(value.left)} * ${valueToCode(value.right)}`
+    case 'arithmetic': {
+      const operator = value.kind === 'multiply' ? '*' : value.operator
+      const level = ARITHMETIC_LEVEL[operator]
+      const left = valueOperand(value.left, level)
+      const right = valueOperand(value.right, rightOf(level))
+      return `${left} ${operator} ${right}`
+    }
     case 'saveGet':
       return `this.scene.save.get(${quote(value.key)}, ${value.fallback})`
   }
 }
 
+/** Com que força o topo de uma condição se cola. */
+function levelOfCondition(condition: Condition): number {
+  switch (condition.kind) {
+    case 'compare':
+      return LEVEL.comparison
+    case 'logic':
+      return condition.operator === '&&' ? LEVEL.and : LEVEL.or
+    case 'not':
+      return LEVEL.unary
+    case 'boolean':
+      return LEVEL.atom
+  }
+}
+
+/** Uma condição como operando, entre parênteses só quando sem eles o sentido mudaria. */
+function conditionOperand(condition: Condition, needed: number): string {
+  const code = conditionToCode(condition)
+  return levelOfCondition(condition) < needed ? `(${code})` : code
+}
+
+/** O TypeScript de uma condição, do jeito que ela entra num `if`. */
+export function conditionToCode(condition: Condition): string {
+  switch (condition.kind) {
+    case 'compare': {
+      // Conta se cola mais forte que comparação, então destes dois lados nunca sai
+      // parêntese: `this.vida - 1 < 0` é o que alguém escreveria.
+      const left = valueOperand(condition.left, rightOf(LEVEL.comparison))
+      const right = valueOperand(condition.right, rightOf(LEVEL.comparison))
+      return `${left} ${condition.operator} ${right}`
+    }
+    case 'logic': {
+      const level = levelOfCondition(condition)
+      const left = conditionOperand(condition.left, level)
+      const right = conditionOperand(condition.right, rightOf(level))
+      return `${left} ${condition.operator} ${right}`
+    }
+    case 'not':
+      return `!${conditionOperand(condition.operand, LEVEL.unary)}`
+    case 'boolean':
+      return String(condition.value)
+  }
+}
+
+/** O número zero escrito na peça, que é o único zero que dá para reconhecer antes de rodar. */
+function isZero(value: Value): boolean {
+  return value.kind === 'number' && value.value === 0
+}
+
 /** O valor já multiplicado pelo passo de tempo, que é o que `move` espera. */
 function perSecond(value: Value): string {
   // Velocidade zero não vira "0 * step": ninguém escreveria isso à mão.
-  if (value.kind === 'number' && value.value === 0) return '0'
-  return `${valueToCode(value)} * step`
+  if (isZero(value)) return '0'
+
+  // O valor é o lado esquerdo de uma multiplicação, e não o direito: por isso
+  // `this.vida / 2 * step` sai sem parêntese, e só `(this.vida + 1) * step` ganha um.
+  return `${valueOperand(value, LEVEL.multiplicative)} * step`
 }
 
 /**
@@ -266,6 +494,8 @@ function statementToCode(statement: Statement, column: number): string[] {
       return [`this.scene.sound.play(${quote(statement.name)})`]
     case 'saveSet':
       return [`this.scene.save.set(${quote(statement.key)}, ${valueToCode(statement.value)})`]
+    case 'if':
+      return ifToCode(statement, column)
   }
 }
 
@@ -276,6 +506,64 @@ function bodyToCode(body: readonly Statement[], column: number): string[] {
 function indent(lines: string[], depth: number): string[] {
   const padding = '  '.repeat(depth)
   return lines.map((line) => (line === '' ? '' : padding + line))
+}
+
+/** O contrário de uma condição, sem o `!!` que ninguém escreveria. */
+function negate(condition: Condition): Condition {
+  return condition.kind === 'not' ? condition.operand : { kind: 'not', operand: condition }
+}
+
+/**
+ * O senão inteiro, já pronto para vir depois do corpo: ou um `else if` encadeado, ou
+ * um `} else {` com bloco. Vazio quando o senão não gera linha nenhuma.
+ *
+ * Isto é uma função à parte por causa do custo: gerar o senão para saber se ele está
+ * vazio e depois gerá-lo outra vez para encadear o `else if` dobra o trabalho a cada
+ * nível, e uma cadeia de `senão se` custaria 2^n. Aqui cada nó é gerado uma única vez.
+ */
+function elseToCode(otherwise: readonly Statement[], column: number): string[] {
+  // Um `se` sozinho dentro do senão vira `else if`, e a poda de dentro vale aqui:
+  // o que ele gerou já é o encaixe inteiro, só falta colá-lo no `} else `.
+  const only = otherwise.length === 1 ? otherwise[0] : null
+  if (only !== null && only.kind === 'if') {
+    const chained = ifToCode(only, column)
+    if (chained.length === 0) return []
+    return [`} else ${chained[0]}`, ...chained.slice(1)]
+  }
+
+  const lines = bodyToCode(otherwise, column + 2)
+  if (lines.length === 0) return []
+  return ['} else {', ...indent(lines, 1), '}']
+}
+
+/**
+ * O `se` sai como alguém o escreveria: `else if` em vez de `else` com outro bloco
+ * dentro, nenhum bloco vazio, e o corpo recuado a partir da coluna onde o próprio
+ * `if` está — é essa coluna que decide onde a chamada de mover quebra em linhas.
+ */
+function ifToCode(statement: If, column: number): string[] {
+  const body = bodyToCode(statement.body, column + 2)
+
+  // Ramo que não gera nada nunca vira bloco vazio. Sem corpo e sem senão, o `se`
+  // inteiro desaparece; só com o senão, a condição vira o contrário dela e o senão
+  // passa a ser o corpo, que é `if (!pronto)` em vez de um `if` com o corpo vazio.
+  if (body.length === 0) {
+    const flipped = bodyToCode(statement.otherwise, column + 2)
+    if (flipped.length === 0) return []
+    const head = `if (${conditionToCode(negate(statement.condition))}) {`
+    return [head, ...indent(flipped, 1), '}']
+  }
+
+  const opened = [`if (${conditionToCode(statement.condition)}) {`, ...indent(body, 1)]
+  const otherwise = elseToCode(statement.otherwise, column)
+  if (otherwise.length === 0) return [...opened, '}']
+
+  return [...opened, ...otherwise]
+}
+
+/** Se um corpo gera alguma linha: um `se` sem nada dentro não gera nenhuma. */
+function generatesCode(body: readonly Statement[]): boolean {
+  return bodyToCode(body, 0).length > 0
 }
 
 /** Grupos de linhas separados por uma linha em branco. */
@@ -289,8 +577,11 @@ function separated(groups: string[][]): string[] {
  * mesmo passo significam.
  */
 function updateToCode(body: Statement[]): string[] {
-  const usesStep = body.some((statement) => statement.kind === 'move')
-  const signature = usesStep ? 'update(step: number): void {' : 'update(): void {'
+  // A assinatura declara o `step` exatamente quando o corpo escreve `* step`, em
+  // qualquer profundidade: um `move` dentro de um `se` conta, ou o corpo usaria um nome
+  // que não existe; e um `move` parado não conta, ou sobraria um parâmetro que o método
+  // nunca menciona — e é este arquivo que a pessoa abre para continuar digitando.
+  const signature = writesStep(body) ? 'update(step: number): void {' : 'update(): void {'
 
   // Dentro de um método dentro da classe: quatro espaços de recuo.
   return [signature, ...indent(bodyToCode(body, 4), 1), '}']
@@ -345,8 +636,9 @@ function importsOf(script: BlockScript, handlers: Collide[]): string[] {
 export function generate(script: BlockScript): string {
   validate(script)
 
-  // Gancho vazio não gera nada: seria um método sem corpo, ou um import sem uso.
-  const handlers = script.handlers.filter((handler) => handler.body.length > 0)
+  // Gancho que não gera nada fica fora: seria um método sem corpo, ou um import sem
+  // uso. Um gancho com um `se` vazio dentro conta como vazio, pelo mesmo motivo.
+  const handlers = script.handlers.filter((handler) => generatesCode(handler.body))
   const updates = handlers.flatMap((handler) => (handler.kind === 'update' ? handler.body : []))
   const collides = handlers.filter((handler): handler is Collide => handler.kind === 'collide')
 

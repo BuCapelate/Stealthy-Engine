@@ -20,7 +20,7 @@ export declare class Renderer {
     private scratch;
     constructor(ctx: CanvasRenderingContext2D, options?: RendererOptions);
     /**
-     * Pinta a cena inteira, na ordem em que as entidades foram adicionadas.
+     * Pinta a cena inteira, da camada menor para a maior; na mesma camada, na ordem de entrada.
      * Sem câmera, desenha em coordenadas de tela, como se ela estivesse na origem.
      */
     draw(scene: Scene, camera?: Camera | null): void;

@@ -16,6 +16,8 @@ export declare class Sound {
     playMusic(url: string, volume?: number): void;
     /** Para a música, se houver alguma tocando. */
     stopMusic(): void;
+    /** Cala a música e os efeitos que ainda soam, mas mantém os sons carregados para tocar de novo. */
+    silence(): void;
     /** Cala tudo: música, efeitos ainda soando, e esquece os carregados. */
     stopAll(): void;
 }

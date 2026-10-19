@@ -25,7 +25,9 @@
     "vendor": "npm run monaco && npm run blockly",
     "jogo:dados": "node tools/build-game.mjs",
     "jogo:local": "node tools/play-local.mjs",
-    "empresa:check": "node tools/check-empresa.mjs"
+    "empresa:check": "node tools/check-empresa.mjs",
+    "engine:empacotar": "npm run vendor && npm run build && electron-builder --config tools/electron-builder.engine.json",
+    "engine:pasta": "npm run vendor && npm run build && electron-builder --config tools/electron-builder.engine.json --dir"
   },
   "dependencies": {
     "blockly": "13.3.0",

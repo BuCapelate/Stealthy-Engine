@@ -11,5 +11,5 @@ export { BlockError, generate } from './generate'
 export { codeFromBlocks, ownershipOf } from './ownership'
 
 export type { SavedBlock, SavedWorkspace } from './fromWorkspace'
-export type { BlockScript, Handler, Statement, Value, Variable } from './model'
+export type { BlockScript, Condition, Handler, Statement, Value, Variable } from './model'
 export type { BlocksResult, Ownership } from './ownership'

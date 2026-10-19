@@ -8,12 +8,18 @@ export interface EntityConfig {
   color?: string
   visible?: boolean
   collidable?: boolean
+  /** Camada de desenho: a maior fica por cima. */
+  layer?: number
+  /** Roda uma vez, antes do primeiro update, com a cena já povoada. */
+  onStart?(): void
   update?(step: number): void
   onCollide?(other: Entity): void
   onDestroy?(): void
 }
 
-const HOOKS = ['update', 'onCollide', 'onDestroy'] as const
+// Gancho novo entra aqui e em EntityConfig: só numa das duas listas ele viraria campo
+// de instância, uma cópia da função por entidade, e o tipo do config deixaria de guiar.
+const HOOKS = ['onStart', 'update', 'onCollide', 'onDestroy'] as const
 
 /** Algo que sabe se copiar, como a Animation, para cada entidade ter o seu. */
 interface Cloneable {

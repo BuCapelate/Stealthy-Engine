@@ -7,10 +7,14 @@ import { GameCanvas } from '@/app/state'
 import { describeProblem, loadCompiler } from '@/app/project/compile'
 import { ModuleRegistry, SCRIPT_ORIGIN } from '@/app/project/ModuleRegistry'
 import { ProjectGame, soundsFrom } from '@/app/project/load'
+import { readScenes } from '@/app/project/open'
 import { entityClassFrom } from '@/app/project/scripts'
+import { projectStore } from '@/app/project/store'
 import { useEditor } from './store'
 
+import type { SceneFile } from '@/app/project/format'
 import type { EntityClassFor } from '@/app/project/load'
+import type { PauseWatch } from './pauseWatch'
 
 /**
  * O jogo do usuário rodando dentro do editor, com o script dele de verdade.
@@ -23,7 +27,7 @@ import type { EntityClassFor } from '@/app/project/load'
  * É o laço curto de mudar uma linha, apertar Jogar e ver o efeito.
  */
 
-type Status = 'compiling' | 'running' | 'failed'
+type Status = 'compiling' | 'running' | 'failed' | 'quit'
 
 function messageOf(problem: unknown): string {
   return problem instanceof Error ? problem.message : String(problem)
@@ -42,14 +46,24 @@ function describeCrash(file: string | undefined, line: number, problem: unknown)
   return `${file.slice(SCRIPT_ORIGIN.length)}, linha ${line}: ${message}`
 }
 
-export function Play() {
+/** O que o `Play` recebe de quem desenha a barra de ferramentas. */
+interface PlayProps {
+  /** A pausa que o último clique pediu. Quem manda na partida é `game.isPaused`. */
+  paused: boolean
+  /** Por onde a barra lê a pausa de verdade e aplica o clique; a partida vive aqui dentro. */
+  watch: PauseWatch
+  /** O jogo chamou `quit()`: quem hospeda a prévia encerra a partida. */
+  onQuit?: () => void
+}
+
+export function Play({ paused, watch, onQuit }: PlayProps) {
   const project = useEditor((state) => state.project)
   const scene = useEditor((state) => state.scene)
   const assetUrl = useEditor((state) => state.assetUrl)
 
   const [status, setStatus] = useState<Status>('compiling')
-  const [paused, setPaused] = useState(false)
   const [entityClass, setEntityClass] = useState<EntityClassFor | null>(null)
+  const [scenes, setScenes] = useState<Record<string, SceneFile>>({})
 
   const running = useRef<Game | null>(null)
 
@@ -62,6 +76,20 @@ export function Play() {
     const prepare = async () => {
       await loadCompiler()
       if (cancelled) return
+
+      const opened = useEditor.getState()
+      if (opened.project === null || opened.sceneName === null || opened.scene === null) {
+        throw new Error('O jogo só roda com um projeto aberto.')
+      }
+
+      // As outras cenas do projeto vêm do disco agora, antes do primeiro quadro: o
+      // carregador que a engine chama em goToScene é síncrono, e lá não dá para esperar
+      // leitura. A da tela entra por cima, com o que ainda não foi gravado.
+      const loaded = await readScenes(projectStore(), opened.project, {
+        [opened.sceneName]: opened.scene,
+      })
+      if (cancelled) return
+      setScenes(loaded)
 
       const sources = Object.entries(useEditor.getState().scripts).map(([file, source]) => ({
         file,
@@ -97,11 +125,28 @@ export function Play() {
   // Registrado uma vez, com refs e getState em vez de valor capturado do render: o
   // jogo que create() monta vive fora do React, e este callback precisa continuar
   // válido mesmo que o componente tenha renderizado de novo desde então.
-  const reportError = useCallback((text: string) => {
-    useEditor.getState().log('erro', text)
+  // Soltar a ponte da pausa é parte de encerrar: um jogo parado não desenha mais quadro
+  // nenhum, e a barra leria para sempre a pausa em que ele morreu.
+  const reportError = useCallback(
+    (text: string) => {
+      useEditor.getState().log('erro', text)
+      running.current?.stop()
+      watch.attach(null)
+      setStatus('failed')
+    },
+    [watch],
+  )
+
+  // O quit() do script é o jogo pedindo para encerrar. Na prévia não há janela para fechar,
+  // então o laço para aqui e o console diz por quê: sem isto o canvas ficava congelado na
+  // última imagem, calado, e a barra continuava oferecendo Parar e Pausar.
+  const reportQuit = useCallback(() => {
+    useEditor.getState().log('info', 'O jogo chamou quit(): a prévia parou.')
     running.current?.stop()
-    setStatus('failed')
-  }, [])
+    watch.attach(null)
+    setStatus('quit')
+    onQuit?.()
+  }, [onQuit, watch])
 
   // Erro de dentro de um quadro chega pelo onError do jogo, ligado em create() abaixo.
   // Este ouvinte de window cobre o que acontece fora do quadro: o carregamento, um
@@ -141,10 +186,15 @@ export function Play() {
           assetUrl,
           entityClass,
           sounds,
+          scenes,
           // A mesma frase do jogo exportado: o `place` da engine é fragmento em minúsculas.
           onError: (place, error) => reportError(`Houve um erro ${place}: ${messageOf(error)}`),
+          onQuit: reportQuit,
         })
         running.current = game
+        // A barra passa a ler a pausa deste jogo, em vez de supor a do último clique: a
+        // troca de cena despausa por dentro e o script chama pause() quando quer.
+        watch.attach(game)
         return game
       } catch (problem) {
         // Devolve um jogo vazio de propósito: a tela fica preta, o console explica,
@@ -155,17 +205,25 @@ export function Play() {
         return new Game({ canvas, width: project.width, height: project.height })
       }
     },
-    [project, scene, assetUrl, entityClass, reportError],
+    [project, scene, scenes, assetUrl, entityClass, reportError, reportQuit, watch],
   )
 
-  const togglePause = () => {
-    const game = running.current
-    if (game === null) return
+  // A partida acabou de sair da tela, por desmonte ou por remontagem: a barra não pode
+  // continuar lendo a pausa de um jogo que já parou. Só limpeza, de propósito — quem liga
+  // é o `create`, no quadro em que o jogo nasce.
+  useEffect(() => {
+    return () => watch.attach(null)
+  }, [watch])
 
-    if (paused) game.resume()
-    else game.pause()
-    setPaused(!paused)
-  }
+  // A intenção do clique chega aqui e é aplicada ao jogo. Roda na partida que acabou de
+  // nascer, porque o efeito do GameCanvas é de filho e corre antes deste; depois disso, só
+  // quando o clique muda de lado. Jogo que já encerrou não volta a andar: despausar um laço
+  // parado não faria nada visível, e fingiria que a partida continua.
+  useEffect(() => {
+    if (status !== 'running') return
+
+    watch.apply(paused)
+  }, [paused, status, watch])
 
   // Os três, e não só o projeto: create precisa dos três, e um throw lá dentro
   // acontece no efeito do GameCanvas, onde ninguém pega e a árvore cai.
@@ -183,6 +241,14 @@ export function Play() {
     )
   }
 
+  if (status === 'quit') {
+    return (
+      <p className="rounded border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-neutral-300">
+        O jogo pediu para encerrar e a prévia parou. Clique em Jogar para começar outra partida.
+      </p>
+    )
+  }
+
   return (
     // A tela do jogo tem o tamanho que o projeto pediu, e pode ser maior que a coluna:
     // rolar é melhor que encolher, porque encolher borraria a arte em pixel.
@@ -194,19 +260,10 @@ export function Play() {
         scale={project.scale}
       />
 
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={togglePause}
-          className="rounded bg-neutral-800 px-3 py-1 text-xs text-neutral-100 hover:bg-neutral-700"
-        >
-          {paused ? 'Continuar' : 'Pausar'}
-        </button>
-
-        <p className="text-xs text-neutral-500">
-          Clique no jogo antes de usar o teclado. As teclas vêm do projeto.json.
-        </p>
-      </div>
+      <p className="text-xs text-neutral-500">
+        Clique no jogo antes de usar o teclado. As teclas vêm do projeto.json. Pausar e Continuar
+        ficam na barra de ferramentas.
+      </p>
     </div>
   )
 }

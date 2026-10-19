@@ -37,6 +37,7 @@ function opened(): OpenProject {
     project: project(),
     sceneName: 'fase1',
     scene: scene(),
+    scenes: { fase1: scene() },
     rawScene: { format: 1, name: 'Fase 1', entities: [] },
     assetUrl: (path) => path,
   }

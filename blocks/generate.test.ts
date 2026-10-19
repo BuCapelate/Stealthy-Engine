@@ -1,8 +1,17 @@
+import ts from 'typescript'
 import { describe, expect, test } from 'vitest'
 
-import { BlockError, generate } from './generate'
+import { BlockError, conditionToCode, generate, valueToCode } from './generate'
 
-import type { BlockScript, Value } from './model'
+import type {
+  ArithmeticOperator,
+  BlockScript,
+  ComparisonOperator,
+  Condition,
+  LogicOperator,
+  Statement,
+  Value,
+} from './model'
 
 /**
  * O teste do gerador compara **texto**. O que se promete aqui não é só que o código
@@ -13,6 +22,37 @@ import type { BlockScript, Value } from './model'
 const number = (value: number): Value => ({ kind: 'number', value })
 const axis = (negative: string, positive: string): Value => ({ kind: 'axis', negative, positive })
 const times = (left: Value, right: Value): Value => ({ kind: 'multiply', left, right })
+const variable = (name: string): Value => ({ kind: 'variable', name })
+
+const math = (operator: ArithmeticOperator, left: Value, right: Value): Value => ({
+  kind: 'arithmetic',
+  operator,
+  left,
+  right,
+})
+
+const compare = (operator: ComparisonOperator, left: Value, right: Value): Condition => ({
+  kind: 'compare',
+  operator,
+  left,
+  right,
+})
+
+const logic = (operator: LogicOperator, left: Condition, right: Condition): Condition => ({
+  kind: 'logic',
+  operator,
+  left,
+  right,
+})
+
+const not = (operand: Condition): Condition => ({ kind: 'not', operand })
+const literal = (value: boolean): Condition => ({ kind: 'boolean', value })
+
+const branch = (
+  condition: Condition,
+  body: Statement[],
+  otherwise: Statement[] = [],
+): Statement => ({ kind: 'if', condition, body, otherwise })
 
 /** O herói do pega-moedas, em blocos. */
 const hero = (): BlockScript => ({
@@ -197,6 +237,23 @@ describe('as escolhas que uma pessoa faria', () => {
     expect(code).toContain('this.move(0, 30 * step)')
   })
 
+  test('update que só move parado não declara o passo, que ficaria pendurado na assinatura', () => {
+    const code = generate(script([{ kind: 'update', body: [{ kind: 'move', x: number(0), y: number(0) }] }]))
+
+    expect(code).toContain(['  update(): void {', '    this.move(0, 0)', '  }'].join('\n'))
+    expect(code).not.toContain('step')
+    expect(problemsIn(code), code).toEqual([])
+  })
+
+  test('um eixo parado e o outro vivo continua declarando o passo, que o corpo usa', () => {
+    // O cuidado do outro lado: tirar o `step` daqui geraria um nome que não existe, e o
+    // compilador de módulo não acusa erro de nome.
+    const code = generate(script([{ kind: 'update', body: [{ kind: 'move', x: number(0), y: number(30) }] }]))
+
+    expect(code).toContain('  update(step: number): void {\n')
+    expect(problemsIn(code), code).toEqual([])
+  })
+
   test('update que não move não declara o passo, que ficaria sobrando', () => {
     const code = generate(
       script(
@@ -308,6 +365,31 @@ describe('nome que não vira código', () => {
     expect(text).toContain('"pontos" é usada, mas não foi criada')
   })
 
+  test('mover dentro do quando encostar é recusado, porque o passo de tempo não existe ali', () => {
+    const walk: Statement = { kind: 'move', x: number(80), y: number(0) }
+    const text = message(() => generate(script([{ kind: 'collide', target: null, body: [walk] }])))
+
+    expect(text).toContain('mover')
+    expect(text).toContain('quando atualizar')
+  })
+
+  test('mover escondido num se dentro do quando encostar também é recusado', () => {
+    const walk: Statement = { kind: 'move', x: number(0), y: number(80) }
+    const inner = branch(compare('>', number(1), number(0)), [], [walk])
+    const outer = branch(compare('>', number(1), number(0)), [inner])
+    const text = message(() => generate(script([{ kind: 'collide', target: 'Moeda', body: [outer] }])))
+
+    expect(text).toContain('quando atualizar')
+  })
+
+  test('mover parado no quando encostar não escreve step, e não é recusado', () => {
+    const still: Statement = { kind: 'move', x: number(0), y: number(0) }
+    const code = generate(script([{ kind: 'collide', target: null, body: [still] }]))
+
+    expect(code).toContain('this.move(0, 0)')
+    expect(code).not.toContain('step')
+  })
+
   test('encostar em script de nome inválido é recusado antes de gerar import quebrado', () => {
     const text = message(() =>
       generate(script([{ kind: 'collide', target: 'moeda rara', body: [{ kind: 'destroy' }] }])),
@@ -416,5 +498,798 @@ describe('nome que não vira código', () => {
     )
 
     expect(text).toBe('Coisa: um bloco de save está sem nome.')
+  })
+})
+
+/**
+ * O que o compilador de verdade acha da saída. Texto esperado prova que o código é
+ * legível; só o compilador prova que ele é código — e parêntese é justamente o tipo
+ * de detalhe que passa escondido num texto esperado escrito errado.
+ */
+function problemsIn(source: string): string[] {
+  const output = ts.transpileModule(source, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+    reportDiagnostics: true,
+  })
+
+  return (output.diagnostics ?? []).map((problem) =>
+    ts.flattenDiagnosticMessageText(problem.messageText, ' '),
+  )
+}
+
+/** Uma classe de mentira em volta da condição, só para o compilador ter o que ler. */
+const classAround = (condition: string): string =>
+  [
+    `export default class Teste {`,
+    `  vida = 0`,
+    `  tempo = 0`,
+    `  fase = 0`,
+    ``,
+    `  pronto(): boolean {`,
+    `    if (${condition}) return true`,
+    `    return false`,
+    `  }`,
+    `}`,
+    ``,
+  ].join('\n')
+
+/** Um script que só move no eixo x, para olhar a linha que a conta gera. */
+const moving = (x: Value, variables: BlockScript['variables'] = []) =>
+  generate(script([{ kind: 'update', body: [{ kind: 'move', x, y: number(0) }] }], variables))
+
+const aliveCondition = compare('>', variable('vida'), number(0))
+const timeCondition = compare('>', variable('tempo'), number(0))
+const stageCondition = compare('===', variable('fase'), number(1))
+
+describe('conta, com parêntese só onde muda o sentido', () => {
+  test('a divisão no passo por segundo sai sem parêntese', () => {
+    const code = moving(math('/', variable('vida'), number(2)), [{ name: 'vida', value: 100 }])
+
+    expect(code).toContain('this.move(this.vida / 2 * step, 0)')
+    expect(code).not.toContain('(this.vida / 2)')
+  })
+
+  test('a soma no passo por segundo ganha o parêntese, ou viraria outra conta', () => {
+    const code = moving(math('+', variable('vida'), number(10)), [{ name: 'vida', value: 100 }])
+
+    expect(code).toContain('this.move((this.vida + 10) * step, 0)')
+  })
+
+  test('soma dentro de multiplicação ganha parêntese', () => {
+    expect(valueToCode(math('*', math('+', variable('a'), number(1)), number(80)))).toBe(
+      '(this.a + 1) * 80',
+    )
+  })
+
+  test('multiplicação dentro de soma vai sem parêntese', () => {
+    expect(valueToCode(math('+', variable('a'), math('*', variable('b'), number(2))))).toBe(
+      'this.a + this.b * 2',
+    )
+  })
+
+  test('divisão à direita da divisão guarda o parêntese', () => {
+    expect(valueToCode(math('/', variable('a'), math('/', variable('b'), number(2))))).toBe(
+      'this.a / (this.b / 2)',
+    )
+  })
+
+  test('subtração à direita da subtração guarda o parêntese', () => {
+    expect(valueToCode(math('-', variable('a'), math('-', variable('b'), number(2))))).toBe(
+      'this.a - (this.b - 2)',
+    )
+  })
+
+  test('o mesmo encaixe à esquerda vai sem parêntese', () => {
+    expect(valueToCode(math('-', math('-', variable('a'), variable('b')), number(2)))).toBe(
+      'this.a - this.b - 2',
+    )
+  })
+
+  test('soma à direita da soma guarda o parêntese do encaixe que a pessoa montou', () => {
+    expect(valueToCode(math('+', variable('a'), math('+', variable('b'), number(1))))).toBe(
+      'this.a + (this.b + 1)',
+    )
+  })
+
+  test('a peça antiga de multiplicar continua saindo igual', () => {
+    expect(valueToCode(times(axis('left', 'right'), number(80)))).toBe(
+      `this.input.axis('left', 'right') * 80`,
+    )
+    expect(valueToCode(times(math('+', variable('a'), number(1)), number(80)))).toBe(
+      '(this.a + 1) * 80',
+    )
+  })
+
+  test('valor que já é chamada não ganha parêntese', () => {
+    const fromSave: Value = { kind: 'saveGet', key: 'recorde', fallback: 0 }
+
+    expect(valueToCode(math('/', fromSave, number(2)))).toBe(
+      `this.scene.save.get('recorde', 0) / 2`,
+    )
+  })
+
+  test('o arquivo com conta passa pelo compilador de verdade', () => {
+    const code = generate(
+      script(
+        [
+          {
+            kind: 'update',
+            body: [
+              { kind: 'move', x: math('/', variable('vida'), number(2)), y: number(0) },
+              {
+                kind: 'setVariable',
+                name: 'vida',
+                to: math('-', variable('vida'), math('*', number(2), number(3))),
+              },
+              { kind: 'saveSet', key: 'recorde', value: math('+', variable('vida'), number(1)) },
+            ],
+          },
+        ],
+        [{ name: 'vida', value: 100 }],
+      ),
+    )
+
+    expect(problemsIn(code)).toEqual([])
+    expect(code).toContain('this.vida = this.vida - 2 * 3')
+    expect(code).toContain(`this.scene.save.set('recorde', this.vida + 1)`)
+  })
+})
+
+describe('condição, com parêntese só onde muda o sentido', () => {
+  test('a comparação não parentiza as contas dos lados', () => {
+    expect(conditionToCode(compare('<', math('-', variable('vida'), number(1)), number(0)))).toBe(
+      'this.vida - 1 < 0',
+    )
+  })
+
+  test('cada operador de comparação sai como o símbolo que o modelo guarda', () => {
+    const operators: ComparisonOperator[] = ['===', '!==', '<', '<=', '>', '>=']
+
+    for (const operator of operators) {
+      expect(conditionToCode(compare(operator, variable('vida'), number(0)))).toBe(
+        `this.vida ${operator} 0`,
+      )
+    }
+  })
+
+  test('"ou" dentro de "e" ganha parêntese dos dois lados', () => {
+    expect(
+      conditionToCode(logic('&&', logic('||', aliveCondition, timeCondition), stageCondition)),
+    ).toBe('(this.vida > 0 || this.tempo > 0) && this.fase === 1')
+
+    expect(
+      conditionToCode(logic('&&', aliveCondition, logic('||', timeCondition, stageCondition))),
+    ).toBe('this.vida > 0 && (this.tempo > 0 || this.fase === 1)')
+  })
+
+  test('"e" dentro de "ou" vai sem parêntese, porque "e" já se cola mais forte', () => {
+    expect(
+      conditionToCode(logic('||', logic('&&', aliveCondition, timeCondition), stageCondition)),
+    ).toBe('this.vida > 0 && this.tempo > 0 || this.fase === 1')
+
+    expect(
+      conditionToCode(logic('||', aliveCondition, logic('&&', timeCondition, stageCondition))),
+    ).toBe('this.vida > 0 || this.tempo > 0 && this.fase === 1')
+  })
+
+  test('o mesmo operador à direita guarda o parêntese', () => {
+    expect(
+      conditionToCode(logic('&&', aliveCondition, logic('&&', timeCondition, stageCondition))),
+    ).toBe('this.vida > 0 && (this.tempo > 0 && this.fase === 1)')
+  })
+
+  test('"não" sobre "e" e sobre "ou" ganha parêntese', () => {
+    expect(conditionToCode(not(logic('&&', aliveCondition, timeCondition)))).toBe(
+      '!(this.vida > 0 && this.tempo > 0)',
+    )
+    expect(conditionToCode(not(logic('||', aliveCondition, timeCondition)))).toBe(
+      '!(this.vida > 0 || this.tempo > 0)',
+    )
+  })
+
+  test('"não" sobre comparação ganha parêntese', () => {
+    expect(conditionToCode(not(compare('===', variable('vida'), number(0))))).toBe(
+      '!(this.vida === 0)',
+    )
+  })
+
+  test('"não" sobre booleano e sobre outro "não" vão sem parêntese', () => {
+    expect(conditionToCode(not(literal(true)))).toBe('!true')
+    expect(conditionToCode(not(not(literal(false))))).toBe('!!false')
+  })
+
+  test('o booleano literal sai como true e false', () => {
+    expect(conditionToCode(literal(true))).toBe('true')
+    expect(conditionToCode(literal(false))).toBe('false')
+  })
+
+  test('toda condição passa pelo compilador de verdade', () => {
+    const conditions: Condition[] = [
+      literal(true),
+      aliveCondition,
+      compare(
+        '<=',
+        math('/', variable('vida'), number(2)),
+        math('+', variable('tempo'), number(1)),
+      ),
+      logic('&&', logic('||', aliveCondition, timeCondition), stageCondition),
+      logic('||', logic('&&', aliveCondition, timeCondition), stageCondition),
+      logic('&&', aliveCondition, logic('&&', timeCondition, stageCondition)),
+      not(logic('||', aliveCondition, not(timeCondition))),
+      not(not(aliveCondition)),
+    ]
+
+    for (const condition of conditions) {
+      const code = conditionToCode(condition)
+      expect(problemsIn(classAround(code)), code).toEqual([])
+    }
+  })
+})
+
+describe('o se, com recuo, else if e poda', () => {
+  const counters: BlockScript['variables'] = [
+    { name: 'vida', value: 100 },
+    { name: 'tempo', value: 0 },
+    { name: 'moedas', value: 0 },
+    { name: 'fase', value: 1 },
+  ]
+
+  const updating = (body: Statement[], variables = counters) =>
+    generate(script([{ kind: 'update', body }], variables))
+
+  const gainCoin: Statement = { kind: 'changeVariable', name: 'moedas', by: number(1) }
+  const walk: Statement = { kind: 'move', x: number(80), y: number(0) }
+
+  test('o se dentro do update sai recuado como alguém o escreveria', () => {
+    expect(updating([branch(aliveCondition, [walk])])).toContain(
+      [
+        `  update(step: number): void {`,
+        `    if (this.vida > 0) {`,
+        `      this.move(80 * step, 0)`,
+        `    }`,
+        `  }`,
+      ].join('\n'),
+    )
+  })
+
+  test('o passo entra na assinatura mesmo com o move escondido dentro do se', () => {
+    // Com `writesStep` olhando só o nível de cima, a assinatura sairia `update(): void`
+    // e o corpo usaria um `step` que não existe.
+    expect(updating([branch(aliveCondition, [walk])])).toContain('update(step: number): void {')
+    expect(updating([branch(aliveCondition, [], [walk])])).toContain('update(step: number): void {')
+    expect(updating([branch(aliveCondition, [branch(timeCondition, [walk])])])).toContain(
+      'update(step: number): void {',
+    )
+  })
+
+  test('quem multiplica pelo passo declara o passo, e quem não multiplica não declara', () => {
+    // O mover parado entra nesta lista de propósito: ele gera `this.move(0, 0)`, sem
+    // `step` nenhum, e a assinatura tem que acompanhar.
+    const still: Statement = { kind: 'move', x: number(0), y: number(0) }
+
+    const bodies: Statement[][] = [
+      [walk],
+      [branch(aliveCondition, [walk])],
+      [branch(aliveCondition, [], [walk])],
+      [branch(aliveCondition, [branch(timeCondition, [walk])], [gainCoin])],
+      [branch(aliveCondition, [gainCoin])],
+      [gainCoin],
+      [still],
+      [still, gainCoin],
+      [branch(aliveCondition, [still])],
+      [branch(aliveCondition, [], [still])],
+      [branch(aliveCondition, [still], [walk])],
+    ]
+
+    for (const body of bodies) {
+      const code = updating(body)
+      expect(code.includes('* step'), code).toBe(code.includes('update(step: number)'))
+    }
+  })
+
+  test('três níveis de se ganham dois espaços por nível', () => {
+    const code = updating([
+      branch(aliveCondition, [branch(timeCondition, [branch(stageCondition, [gainCoin])])]),
+    ])
+
+    expect(code).toContain(
+      [
+        `    if (this.vida > 0) {`,
+        `      if (this.tempo > 0) {`,
+        `        if (this.fase === 1) {`,
+        `          this.moedas += 1`,
+        `        }`,
+        `      }`,
+        `    }`,
+      ].join('\n'),
+    )
+  })
+
+  test('senão com um se sozinho vira else if, e não else com outro bloco dentro', () => {
+    const code = updating([
+      branch(
+        aliveCondition,
+        [gainCoin],
+        [branch(timeCondition, [{ kind: 'changeVariable', name: 'moedas', by: number(2) }])],
+      ),
+    ])
+
+    expect(code).toContain(
+      [
+        `    if (this.vida > 0) {`,
+        `      this.moedas += 1`,
+        `    } else if (this.tempo > 0) {`,
+        `      this.moedas += 2`,
+        `    }`,
+      ].join('\n'),
+    )
+    expect(code).not.toContain('} else {')
+  })
+
+  test('o else if encadeia quantas vezes a pessoa montar, com o último senão no fim', () => {
+    const code = updating([
+      branch(
+        aliveCondition,
+        [gainCoin],
+        [
+          branch(
+            timeCondition,
+            [gainCoin],
+            [branch(stageCondition, [gainCoin], [{ kind: 'destroy' }])],
+          ),
+        ],
+      ),
+    ])
+
+    expect(code).toContain(`    } else if (this.tempo > 0) {`)
+    expect(code).toContain(`    } else if (this.fase === 1) {`)
+    expect(code).toContain([`    } else {`, `      this.destroy()`, `    }`].join('\n'))
+  })
+
+  test('senão com duas ações continua sendo um else', () => {
+    const code = updating([branch(aliveCondition, [gainCoin], [gainCoin, { kind: 'destroy' }])])
+
+    expect(code).toContain(
+      [`    } else {`, `      this.moedas += 1`, `      this.destroy()`, `    }`].join('\n'),
+    )
+    expect(code).not.toContain('else if')
+  })
+
+  test('senão vazio não gera else nenhum', () => {
+    const code = updating([branch(aliveCondition, [gainCoin])])
+
+    expect(code).toContain(
+      [`    if (this.vida > 0) {`, `      this.moedas += 1`, `    }`].join('\n'),
+    )
+    expect(code).not.toContain('else')
+  })
+
+  test('se sem nada nos dois ramos desaparece, e o resto do gancho fica', () => {
+    const code = updating([branch(aliveCondition, [], []), gainCoin])
+
+    expect(code).not.toContain('if (')
+    expect(code).toContain('    this.moedas += 1')
+  })
+
+  test('se com nada dentro, por mais aninhado que esteja, também desaparece', () => {
+    const code = updating([branch(aliveCondition, [branch(timeCondition, [], [])], []), gainCoin])
+
+    expect(code).not.toContain('if (')
+    expect(code).toContain('    this.moedas += 1')
+  })
+
+  test('só com o senão, a condição vira o contrário dela, em vez de um corpo vazio', () => {
+    const code = updating([branch(aliveCondition, [], [{ kind: 'destroy' }])])
+
+    expect(code).toContain(
+      [`    if (!(this.vida > 0)) {`, `      this.destroy()`, `    }`].join('\n'),
+    )
+    expect(code).not.toContain('else')
+    expect(code).not.toContain('{\n    }')
+  })
+
+  test('o contrário de um "não" é a condição de dentro, sem o !! que ninguém escreveria', () => {
+    const code = updating([branch(not(aliveCondition), [], [{ kind: 'destroy' }])])
+
+    expect(code).toContain('    if (this.vida > 0) {')
+    expect(code).not.toContain('!')
+  })
+
+  test('um se vazio no gancho tira o gancho inteiro, e o import com ele', () => {
+    const code = generate(
+      script(
+        [
+          { kind: 'collide', target: 'Moeda', body: [branch(aliveCondition, [], [])] },
+          { kind: 'update', body: [gainCoin] },
+        ],
+        counters,
+      ),
+    )
+
+    expect(code).not.toContain('onCollide')
+    expect(code).not.toContain('Moeda')
+    expect(code).toContain('  update(): void {')
+  })
+
+  test('o se dentro do quando encostar sai recuado a partir do método', () => {
+    const code = generate(
+      script(
+        [
+          {
+            kind: 'collide',
+            target: 'Moeda',
+            body: [branch(aliveCondition, [gainCoin], [{ kind: 'destroy' }])],
+          },
+        ],
+        counters,
+      ),
+    )
+
+    expect(code).toContain(
+      [
+        `  onCollide(other: Entity): void {`,
+        `    if (!(other instanceof Moeda)) return`,
+        ``,
+        `    if (this.vida > 0) {`,
+        `      this.moedas += 1`,
+        `    } else {`,
+        `      this.destroy()`,
+        `    }`,
+        `  }`,
+      ].join('\n'),
+    )
+  })
+
+  test('o move dentro do se quebra em linhas, porque a coluna de dentro é outra', () => {
+    // A chamada tem 95 colunas: cabe recuada em 4, e não cabe em 6. É o que prova que
+    // o corpo do `se` é gerado na coluna nova, e não na do próprio `se`.
+    const far: Statement = {
+      kind: 'move',
+      x: times(axis('esquerda', 'direita'), number(80)),
+      y: variable('velocidadeNaVertical'),
+    }
+    const speed: BlockScript['variables'] = [
+      ...counters,
+      { name: 'velocidadeNaVertical', value: 80 },
+    ]
+
+    const flat = updating([far], speed)
+    expect(flat).toContain(
+      `    this.move(this.input.axis('esquerda', 'direita') * 80 * step, this.velocidadeNaVertical * step)`,
+    )
+
+    const nested = updating([branch(aliveCondition, [far])], speed)
+    expect(nested).toContain(
+      [
+        `      this.move(`,
+        `        this.input.axis('esquerda', 'direita') * 80 * step,`,
+        `        this.velocidadeNaVertical * step,`,
+        `      )`,
+      ].join('\n'),
+    )
+    for (const line of nested.split('\n')) expect(line.length).toBeLessThanOrEqual(100)
+  })
+
+  test('o arquivo com se, else if e senão passa pelo compilador de verdade', () => {
+    const code = generate(
+      script(
+        [
+          {
+            kind: 'update',
+            body: [
+              branch(
+                logic('&&', aliveCondition, not(timeCondition)),
+                [
+                  { kind: 'move', x: math('/', variable('vida'), number(2)), y: number(0) },
+                  branch(compare('>=', variable('moedas'), number(10)), [{ kind: 'destroy' }]),
+                ],
+                [
+                  branch(
+                    stageCondition,
+                    [
+                      {
+                        kind: 'saveSet',
+                        key: 'recorde',
+                        value: math('+', variable('moedas'), number(1)),
+                      },
+                    ],
+                    [branch(literal(true), [], [gainCoin])],
+                  ),
+                ],
+              ),
+            ],
+          },
+        ],
+        counters,
+      ),
+    )
+
+    expect(problemsIn(code), code).toEqual([])
+    expect(code).toContain('if (this.vida > 0 && !(this.tempo > 0)) {')
+    expect(code).toContain('} else if (this.fase === 1) {')
+  })
+
+  /** Uma cadeia de `senão se` com `levels` níveis, do jeito que um arquivo de fora traz. */
+  const chainOf = (levels: number, deepest: Statement): Statement => {
+    let current = deepest
+    for (let level = 1; level < levels; level += 1) {
+      current = branch(aliveCondition, [gainCoin], [current])
+    }
+    return current
+  }
+
+  test('a cadeia longa de senão se sai inteira, com um else if por nível', () => {
+    const code = updating([chainOf(32, branch(stageCondition, [gainCoin]))])
+
+    expect(code.split('} else if (').length - 1).toBe(31)
+    expect(code).toContain('} else if (this.fase === 1) {')
+    expect(problemsIn(code), code).toEqual([])
+  })
+
+  test('cada se da cadeia é gerado uma vez só, e não duas', () => {
+    // Gerar o senão para saber se está vazio e gerá-lo outra vez para encadear o
+    // `else if` dobra o trabalho a cada nível: 32 níveis, que é o que o limite de
+    // aninhamento deixa passar, viram cerca de 2^31 chamadas, e o editor trava ao
+    // abrir um arquivo que veio de outra pessoa. Contar leituras, em vez de medir
+    // tempo, falha depressa e não depende da máquina — e o limite dentro do getter
+    // faz o caso ruim estourar em milissegundos, em vez de pendurar o teste.
+    let reads = 0
+    const LIMIT = 40
+
+    const counted: Statement = {
+      kind: 'if',
+      get condition(): Condition {
+        reads += 1
+        if (reads > LIMIT) throw new Error(`a condição mais funda foi lida ${reads} vezes`)
+        return stageCondition
+      },
+      body: [gainCoin],
+      otherwise: [],
+    }
+
+    const code = updating([chainOf(32, counted)])
+
+    expect(code).toContain('} else if (this.fase === 1) {')
+    expect(reads).toBeLessThan(LIMIT)
+  })
+
+  test('o se de corpo vazio também é gerado uma vez só', () => {
+    // O ramo que vira a condição ao contrário tinha o mesmo defeito: o senão era
+    // gerado para medir e gerado de novo para virar corpo. Empilhados, dobram igual.
+    let reads = 0
+    const LIMIT = 40
+
+    const counted: Statement = {
+      kind: 'if',
+      get condition(): Condition {
+        reads += 1
+        if (reads > LIMIT) throw new Error(`a condição mais funda foi lida ${reads} vezes`)
+        return stageCondition
+      },
+      body: [gainCoin],
+      otherwise: [],
+    }
+
+    let chain: Statement = counted
+    for (let level = 1; level < 32; level += 1) chain = branch(aliveCondition, [], [chain])
+
+    const code = updating([chain])
+
+    expect(code).toContain('if (!(this.vida > 0)) {')
+    expect(code).toContain('if (this.fase === 1) {')
+    expect(reads).toBeLessThan(LIMIT)
+  })
+})
+
+describe('as varreduras descem em todos os ramos', () => {
+  const lives: BlockScript['variables'] = [{ name: 'vida', value: 100 }]
+  const saveGet = (key: string): Value => ({ kind: 'saveGet', key, fallback: 0 })
+  const saveSet = (key: string, value: Value = number(1)): Statement => ({
+    kind: 'saveSet',
+    key,
+    value,
+  })
+  const setTo = (name: string, to: Value): Statement => ({ kind: 'setVariable', name, to })
+  const updating = (body: Statement[], variables = lives) =>
+    generate(script([{ kind: 'update', body }], variables))
+
+  const messageOf = (run: () => unknown): string => {
+    try {
+      run()
+    } catch (problem) {
+      expect(problem).toBeInstanceOf(BlockError)
+      return (problem as Error).message
+    }
+    throw new Error('esperava um BlockError, e passou')
+  }
+
+  const open = compare('>', number(1), number(0))
+
+  describe('variável usada mas não criada', () => {
+    test('dentro do corpo do se', () => {
+      const text = messageOf(() => updating([branch(open, [setTo('vida', variable('fantasma'))])]))
+      expect(text).toContain('"fantasma"')
+    })
+
+    test('dentro do senão', () => {
+      const text = messageOf(() => updating([branch(open, [], [setTo('fantasma', number(1))])]))
+      expect(text).toContain('"fantasma"')
+    })
+
+    test('dentro de um se dentro de outro se', () => {
+      const text = messageOf(() =>
+        updating([branch(open, [branch(open, [], [setTo('fantasma', number(1))])])]),
+      )
+      expect(text).toContain('"fantasma"')
+    })
+
+    test('na condição do se', () => {
+      const text = messageOf(() =>
+        updating([branch(compare('>', variable('fantasma'), number(0)), [])]),
+      )
+      expect(text).toContain('"fantasma"')
+    })
+
+    test('na condição, atrás de não e de e/ou', () => {
+      const deep = not(logic('||', literal(true), logic('&&', open, compare('<', number(0), variable('fantasma')))))
+      const text = messageOf(() => updating([branch(deep, [])]))
+      expect(text).toContain('"fantasma"')
+    })
+
+    test('dentro de uma conta, que antes não era varrida', () => {
+      const text = messageOf(() =>
+        updating([setTo('vida', math('+', number(1), math('/', variable('fantasma'), number(2))))]),
+      )
+      expect(text).toContain('"fantasma"')
+    })
+
+    test('variável criada, usada em todos esses lugares, não dá erro', () => {
+      const code = updating([
+        branch(
+          not(compare('>', math('+', variable('vida'), number(1)), number(0))),
+          [setTo('vida', math('-', variable('vida'), number(1)))],
+          [branch(open, [setTo('vida', variable('vida'))])],
+        ),
+      ])
+      expect(code).toContain('this.vida')
+    })
+  })
+
+  describe('chave de save vazia', () => {
+    const reason = 'sem nome'
+
+    test('dentro do corpo do se', () => {
+      expect(messageOf(() => updating([branch(open, [saveSet('  ')])]))).toContain(reason)
+    })
+
+    test('dentro do senão', () => {
+      expect(messageOf(() => updating([branch(open, [], [saveSet('')])]))).toContain(reason)
+    })
+
+    test('dentro de um se dentro de outro se', () => {
+      expect(messageOf(() => updating([branch(open, [branch(open, [saveSet('')])])]))).toContain(
+        reason,
+      )
+    })
+
+    test('lida na condição do se', () => {
+      const condition = compare('>', saveGet(''), number(0))
+      expect(messageOf(() => updating([branch(condition, [])]))).toContain(reason)
+    })
+
+    test('lida na condição, atrás de não e de e/ou', () => {
+      const deep = not(logic('&&', open, compare('>', number(0), saveGet(''))))
+      expect(messageOf(() => updating([branch(deep, [])]))).toContain(reason)
+    })
+
+    test('lida dentro de uma conta', () => {
+      const value = math('+', number(1), math('*', saveGet(' '), number(2)))
+      expect(messageOf(() => updating([saveSet('recorde', value)]))).toContain(reason)
+    })
+
+    test('chave com nome, nos mesmos lugares, não dá erro', () => {
+      const code = updating([
+        branch(compare('>', saveGet('recorde'), number(0)), [saveSet('recorde')], [saveSet('outro')]),
+      ])
+      expect(code).toContain('recorde')
+    })
+  })
+})
+
+/**
+ * Dividir por zero não estourava: dava `Infinity`, a entidade saía da tela e nada
+ * reclamava, nem no console nem na peça. A recusa chega na montagem, enquanto a peça
+ * errada ainda está na frente de quem a montou.
+ */
+describe('dividir por zero é recusado antes de a entidade sumir', () => {
+  const lives: BlockScript['variables'] = [{ name: 'vida', value: 100 }]
+  const setTo = (name: string, to: Value): Statement => ({ kind: 'setVariable', name, to })
+  const updating = (body: Statement[], variables = lives) =>
+    generate(script([{ kind: 'update', body }], variables))
+
+  const messageOf = (run: () => unknown): string => {
+    try {
+      run()
+    } catch (problem) {
+      expect(problem).toBeInstanceOf(BlockError)
+      return (problem as Error).message
+    }
+    throw new Error('esperava um BlockError, e passou')
+  }
+
+  const byZero = math('/', variable('vida'), number(0))
+  const open = compare('>', number(1), number(0))
+  const reason = 'dividindo por 0'
+
+  test('a frase diz o script, a peça e o que fazer', () => {
+    expect(messageOf(() => updating([setTo('vida', byZero)]))).toBe(
+      'Coisa: uma peça "conta" está dividindo por 0; troque o divisor por um número diferente de zero.',
+    )
+  })
+
+  const places: Array<[string, Statement[]]> = [
+    ['guardando numa variável', [setTo('vida', byZero)]],
+    ['somando numa variável', [{ kind: 'changeVariable', name: 'vida', by: byZero }]],
+    ['no x do mover', [{ kind: 'move', x: byZero, y: number(0) }]],
+    ['no y do mover', [{ kind: 'move', x: number(0), y: byZero }]],
+    [
+      'dentro da multiplicação do mover',
+      [{ kind: 'move', x: times(axis('left', 'right'), byZero), y: number(0) }],
+    ],
+    ['dentro de outra conta', [setTo('vida', math('+', number(1), byZero))]],
+    ['no valor guardado no save', [{ kind: 'saveSet', key: 'recorde', value: byZero }]],
+    ['na condição do se', [branch(compare('>', byZero, number(0)), [])]],
+    ['no outro lado da comparação', [branch(compare('>', number(0), byZero), [])]],
+    [
+      'na condição, atrás de não e de e/ou',
+      [branch(not(logic('||', literal(true), compare('<', number(0), byZero))), [])],
+    ],
+    ['dentro do corpo do se', [branch(open, [setTo('vida', byZero)])]],
+    ['dentro do senão', [branch(open, [], [setTo('vida', byZero)])]],
+    ['dentro de um se dentro de outro se', [branch(open, [branch(open, [], [setTo('vida', byZero)])])]],
+  ]
+
+  test.each(places)('recusa a divisão por zero %s', (_place, body) => {
+    expect(messageOf(() => updating(body))).toContain(reason)
+  })
+
+  test('também recusa dentro do quando encostar', () => {
+    const body = [setTo('vida', byZero)]
+    const code = () => generate(script([{ kind: 'collide', target: null, body }], lives))
+
+    expect(messageOf(code)).toContain(reason)
+  })
+
+  /**
+   * O limite da varredura, dito como teste: só o zero escrito na peça dá para reconhecer
+   * antes de rodar. Bloquear divisor que vem de variável, do teclado ou do save travaria
+   * jogo que funciona, e a divisão por zero em tempo de execução continua sem aviso.
+   */
+  test('divisor que só se conhece rodando passa, e sai no código', () => {
+    const runtime: Value[] = [
+      variable('vida'),
+      axis('left', 'right'),
+      { kind: 'saveGet', key: 'recorde', fallback: 0 },
+      math('-', variable('vida'), number(100)),
+    ]
+
+    for (const divisor of runtime) {
+      const code = updating([setTo('vida', math('/', number(10), divisor))])
+      expect(code, code).toContain('10 / ')
+      expect(problemsIn(code), code).toEqual([])
+    }
+  })
+
+  test('zero que não é divisor continua valendo', () => {
+    expect(updating([setTo('vida', math('+', variable('vida'), number(0)))])).toContain(
+      'this.vida + 0',
+    )
+    expect(updating([setTo('vida', math('*', variable('vida'), number(0)))])).toContain(
+      'this.vida * 0',
+    )
+    // `0 / this.vida` é zero, e não Infinity: o numerador nunca foi o problema.
+    expect(updating([setTo('vida', math('/', number(0), variable('vida')))])).toContain(
+      '0 / this.vida',
+    )
   })
 })

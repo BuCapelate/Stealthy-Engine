@@ -6,15 +6,37 @@
  * arrastar nada na tela. O Blockly entra depois, só para desenhar e editar isto.
  */
 
-/** Um valor que um bloco produz, para encaixar no buraco de outro. */
+/** Operador de conta, guardado como o símbolo que o TypeScript gerado usa. */
+export type ArithmeticOperator = '+' | '-' | '*' | '/'
+
+/** Operador de comparação, guardado como o símbolo que o TypeScript gerado usa. */
+export type ComparisonOperator = '===' | '!==' | '<' | '<=' | '>' | '>='
+
+/** Operador que junta duas condições, guardado como o símbolo do TypeScript. */
+export type LogicOperator = '&&' | '||'
+
+/** Um valor que um bloco produz, para encaixar no buraco de outro. Sempre um número. */
 export type Value =
   | { kind: 'number'; value: number }
   | { kind: 'variable'; name: string }
   /** Quanto o teclado está pedindo num eixo: -1, 0 ou 1. */
   | { kind: 'axis'; negative: string; positive: string }
   | { kind: 'multiply'; left: Value; right: Value }
+  /** Conta de dois números: soma, subtração, multiplicação ou divisão. */
+  | { kind: 'arithmetic'; operator: ArithmeticOperator; left: Value; right: Value }
   /** O número guardado no save, ou `fallback` quando ainda não há. */
   | { kind: 'saveGet'; key: string; fallback: number }
+
+/** Uma pergunta de sim ou não, para encaixar no buraco de um `if` ou de outra condição. */
+export type Condition =
+  /** Compara dois números. */
+  | { kind: 'compare'; operator: ComparisonOperator; left: Value; right: Value }
+  /** Verdadeiro quando as duas (`&&`) ou pelo menos uma (`||`) das condições for verdadeira. */
+  | { kind: 'logic'; operator: LogicOperator; left: Condition; right: Condition }
+  /** O contrário da condição de dentro. */
+  | { kind: 'not'; operand: Condition }
+  /** Sempre verdadeiro ou sempre falso. */
+  | { kind: 'boolean'; value: boolean }
 
 /** Uma ação, das que se empilham dentro de um gancho. */
 export type Statement =
@@ -26,6 +48,8 @@ export type Statement =
   | { kind: 'playSound'; name: string }
   /** Guarda um número no save, que sobrevive a fechar o jogo. */
   | { kind: 'saveSet'; key: string; value: Value }
+  /** Roda `body` quando a condição vale e `otherwise` quando não; qualquer um pode ser vazio. */
+  | { kind: 'if'; condition: Condition; body: Statement[]; otherwise: Statement[] }
 
 /** Onde uma pilha de blocos se encaixa. */
 export type Handler =

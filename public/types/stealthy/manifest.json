@@ -9,6 +9,7 @@
     "GameLoop.d.ts",
     "index.d.ts",
     "Input.d.ts",
+    "random.d.ts",
     "Renderer.d.ts",
     "Save.d.ts",
     "Scene.d.ts",

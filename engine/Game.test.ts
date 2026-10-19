@@ -4,16 +4,145 @@ import { Entity } from './Entity'
 import { Game } from './Game'
 import { FIXED_STEP } from './settings'
 
-import type { GameOptions } from './Game'
 import type { Input } from './Input'
 import type { SaveStorage, SaveValue } from './Save'
+import type { Scene } from './Scene'
+
+/**
+ * O mesmo canvas falso, anotando o nome de cada chamada de desenho: é assim que se vê, de
+ * fora, que o quadro foi pintado — ou que ele nem chegou a ser.
+ */
+function recordingCanvas() {
+  const drawCalls: string[] = []
+  const note = (name: string) => () => {
+    drawCalls.push(name)
+  }
+
+  const context = {
+    fillStyle: '',
+    strokeStyle: '',
+    imageSmoothingEnabled: true,
+    clearRect: note('clearRect'),
+    save: note('save'),
+    restore: note('restore'),
+    translate: note('translate'),
+    fillRect: note('fillRect'),
+    strokeRect: note('strokeRect'),
+    drawImage: note('drawImage'),
+  }
+
+  // Só o que o Renderer chama: o cast evita reproduzir a interface inteira do canvas.
+  const canvas = { getContext: () => context } as unknown as HTMLCanvasElement
+  return { canvas, context, drawCalls }
+}
+
+/** Canvas falso: o Game só exige um contexto 2d que aceite as chamadas de desenho. */
+function fakeCanvas(): HTMLCanvasElement {
+  return recordingCanvas().canvas
+}
+
+/** Relógio e requestAnimationFrame falsos: cada frame() roda um quadro inteiro do laço. */
+function fakeClock() {
+  let now = 0
+  let pending: ((time: number) => void) | null = null
+
+  vi.stubGlobal('performance', { now: () => now })
+  vi.stubGlobal('requestAnimationFrame', (callback: (time: number) => void) => {
+    pending = callback
+    return 1
+  })
+  vi.stubGlobal('cancelAnimationFrame', () => {
+    pending = null
+  })
+
+  return {
+    /** Um quadro com este número de passos fixos. O 0.1 extra evita passo a menos por arredondamento. */
+    frame(steps = 1): void {
+      const callback = pending
+      if (callback === null) throw new Error('O laço não pediu quadro nenhum.')
+      pending = null
+      now += steps * FIXED_STEP * 1000 + 0.1
+      callback(now)
+    },
+    hasFrame(): boolean {
+      return pending !== null
+    },
+  }
+}
+
+function fakeStorage(initial: Record<string, SaveValue> = {}) {
+  const values: Record<string, SaveValue> = { ...initial }
+  const log = { writes: 0 }
+  const storage: SaveStorage = {
+    read: () => values,
+    write: (next) => {
+      log.writes++
+      // Grava tudo, como um arquivo de verdade: chave apagada desaparece do disco, em vez
+      // de sobreviver num Object.assign.
+      for (const key of Object.keys(values)) delete values[key]
+      Object.assign(values, next)
+    },
+  }
+  return { values, storage, log }
+}
+
+/** Como o fakeStorage, mas a primeira gravação estoura: o disco que recusa e depois aceita. */
+function failingOnceStorage() {
+  const values: Record<string, SaveValue> = {}
+  const log = { writes: 0 }
+  let hasFailed = false
+  const storage: SaveStorage = {
+    read: () => values,
+    write: (next) => {
+      if (!hasFailed) {
+        hasFailed = true
+        throw new Error('o disco recusou a gravação')
+      }
+      log.writes++
+      for (const key of Object.keys(values)) delete values[key]
+      Object.assign(values, next)
+    },
+  }
+  return { values, storage, log }
+}
+
+/** Disco que recusa toda gravação: o disco cheio, que não melhora sozinho. */
+function alwaysFailingStorage(): SaveStorage {
+  return {
+    read: () => ({}),
+    write: () => {
+      throw new Error('o disco recusou a gravação')
+    },
+  }
+}
+
+class Counter extends Entity {
+  updates = 0
+  destroyed = 0
+
+  update(): void {
+    this.updates++
+  }
+
+  onDestroy(): void {
+    this.destroyed++
+  }
+}
+
+/** Pede a troca de cena no primeiro update, de dentro do passo, como um script faria. */
+class Leaver extends Counter {
+  update(): void {
+    super.update()
+    if (this.updates === 1) this.game.goToScene('fase')
+  }
+}
 
 /** Conta os passos que recebeu e o tempo que somou, sem depender de teclado nem de relógio. */
-class Counter extends Entity {
+class Ticker extends Entity {
   steps = 0
   seconds = 0
 
-  update(step: number) {
+  update(step: number): void {
     this.steps++
     this.seconds += step
   }
@@ -23,8 +152,7 @@ class Counter extends Entity {
 class Scorer extends Entity {
   points = 0
 
-  update(step: number) {
-    void step
+  update(): void {
     this.points++
     this.scene.save.set('pontos', this.points)
   }
@@ -32,8 +160,7 @@ class Scorer extends Entity {
 
 /** Um script de quem programa que erra: o `this.nada.x` de todo dia, dentro do passo. */
 class Broken extends Entity {
-  update(step: number) {
-    void step
+  update(): void {
     throw new Error('bum: this.nada.x')
   }
 }
@@ -42,164 +169,69 @@ class Broken extends Entity {
 class BrokenCounter extends Entity {
   tries = 0
 
-  update(step: number) {
-    void step
+  update(): void {
     this.tries++
     throw new Error('bum: this.nada.x')
   }
 }
 
+/** Um onDestroy que erra, contando quantas vezes foi chamado: o desmonte que falha no meio. */
+class BrokenDestroyer extends Entity {
+  destroyed = 0
+
+  onDestroy(): void {
+    this.destroyed++
+    throw new Error('bum: this.nada.x no onDestroy')
+  }
+}
+
+/** Pausa o jogo na borda da tecla, como o Heroi do exemplo duas-cenas faz com o P. */
+class Pauser extends Entity {
+  updates = 0
+  pauses = 0
+
+  update(): void {
+    this.updates++
+    if (this.input.wasPressed('pausar')) {
+      this.pauses++
+      this.game.pause()
+    }
+  }
+}
+
+/** Só anota que viu a borda da tecla, sem pausar nada. */
+class Watcher extends Entity {
+  seen = 0
+
+  update(): void {
+    if (this.input.wasPressed('pausar')) this.seen++
+  }
+}
+
+/** Chama resume() em todo passo, inclusive com o jogo andando: o script que insiste. */
+class Resumer extends Entity {
+  update(): void {
+    this.game.resume()
+  }
+}
+
 /** Guarda no save um número que não cabe nele, o cenário do NaN vindo de uma divisão por zero. */
 class BadSaver extends Entity {
-  update(step: number) {
-    void step
+  update(): void {
     this.scene.save.set('media', Number.NaN)
-  }
-}
-
-/**
- * Contexto 2d de mentira, que só anota o nome de cada chamada de desenho. O ambiente de
- * teste é node, sem DOM, então o dublê vive aqui dentro e nunca em engine/.
- */
-function fakeCanvas() {
-  const drawCalls: string[] = []
-  const note = (name: string) => () => {
-    drawCalls.push(name)
-  }
-
-  const context = {
-    imageSmoothingEnabled: true,
-    fillStyle: '',
-    strokeStyle: '',
-    save: note('save'),
-    restore: note('restore'),
-    translate: note('translate'),
-    clearRect: note('clearRect'),
-    fillRect: note('fillRect'),
-    strokeRect: note('strokeRect'),
-    beginPath: note('beginPath'),
-    arc: note('arc'),
-    fill: note('fill'),
-    drawImage: note('drawImage'),
-  }
-
-  // Só o que o Renderer chama: o cast evita reproduzir a interface inteira do canvas.
-  const canvas = { getContext: () => context } as unknown as HTMLCanvasElement
-  return { canvas, context, drawCalls }
-}
-
-/**
- * requestAnimationFrame de mentira, com relógio próprio: o laço só anda quando o teste
- * manda. `frame` entrega um quadro com a duração pedida, em segundos, e `waiting` diz se
- * o laço pediu o quadro seguinte — é como se vê, de fora, que ele continua vivo.
- */
-function fakeFrames() {
-  let clock = 0
-  let pending: FrameRequestCallback | null = null
-
-  // O relógio precisa ser nosso: start() lê performance.now() para marcar o primeiro quadro.
-  const now = vi.spyOn(performance, 'now').mockImplementation(() => clock)
-
-  globalThis.requestAnimationFrame = (callback: FrameRequestCallback) => {
-    pending = callback
-    return 1
-  }
-  globalThis.cancelAnimationFrame = () => {
-    pending = null
-  }
-
-  return {
-    get waiting() {
-      return pending !== null
-    },
-
-    frame(seconds: number) {
-      const callback = pending
-      if (callback === null) throw new Error('o laço não pediu quadro nenhum')
-
-      // Esquecer o pedido antes de chamar: quadro que estoura no meio não deixa pedido velho.
-      pending = null
-      clock += seconds * 1000
-      callback(clock)
-    },
-
-    restore() {
-      now.mockRestore()
-      Reflect.deleteProperty(globalThis, 'requestAnimationFrame')
-      Reflect.deleteProperty(globalThis, 'cancelAnimationFrame')
-    },
   }
 }
 
 const cleanups: (() => void)[] = []
 
 afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+afterEach(() => {
   for (let i = cleanups.length - 1; i >= 0; i--) cleanups[i]()
   cleanups.length = 0
 })
-
-/** Um jogo montado sobre os dublês, com os dois desfeitos ao fim do teste. */
-function gameOnFakes(options: Omit<GameOptions, 'canvas'> = {}) {
-  const frames = fakeFrames()
-  const { canvas, context, drawCalls } = fakeCanvas()
-  const game = new Game({ ...options, canvas })
-
-  cleanups.push(() => {
-    game.stop()
-    frames.restore()
-  })
-
-  return { game, frames, context, drawCalls }
-}
-
-/** Um armazenamento que guarda o que recebeu, já serializado. */
-function recording() {
-  const writes: string[] = []
-  const storage: SaveStorage = {
-    read: () => ({}),
-    write: (values: Readonly<Record<string, SaveValue>>) => {
-      writes.push(JSON.stringify(values))
-    },
-  }
-  return { storage, writes }
-}
-
-/** Um armazenamento que estoura na primeira gravação e funciona da segunda em diante. */
-function failingOnce() {
-  const writes: string[] = []
-  let failed = false
-  const storage: SaveStorage = {
-    read: () => ({}),
-    write: (values: Readonly<Record<string, SaveValue>>) => {
-      if (!failed) {
-        failed = true
-        throw new Error('o disco recusou a gravação')
-      }
-      writes.push(JSON.stringify(values))
-    },
-  }
-  return { storage, writes }
-}
-
-/** Um armazenamento que recusa toda gravação: o disco cheio que não melhora sozinho. */
-function alwaysFailing(): SaveStorage {
-  return {
-    read: () => ({}),
-    write: () => {
-      throw new Error('o disco recusou a gravação')
-    },
-  }
-}
-
-/**
- * Um keydown entregue à mão. O ambiente de teste é node, sem window, então o Input nunca
- * assina o teclado e o evento precisa entrar pela mesma porta que o navegador usaria.
- */
-function pressKey(input: Input, code: string) {
-  const listening = input as unknown as { handleKeyDown: (event: Event) => void }
-  const event = { code, repeat: false, preventDefault: () => {} }
-  listening.handleKeyDown(event as unknown as KeyboardEvent)
-}
 
 /** Cala o console.error e devolve o espião, restaurado ao fim do teste. */
 function quietConsole() {
@@ -210,9 +242,681 @@ function quietConsole() {
   return errors
 }
 
+/**
+ * Um keydown entregue à mão. O ambiente de teste é node, sem window, então o Input nunca
+ * assina o teclado e o evento precisa entrar pela mesma porta que o navegador usaria.
+ */
+function pressKey(input: Input, code: string): void {
+  const listening = input as unknown as { handleKeyDown: (event: Event) => void }
+  const event = { code, repeat: false, preventDefault: () => {} }
+  listening.handleKeyDown(event as unknown as KeyboardEvent)
+}
+
+describe('troca de cena', () => {
+  test('goToScene troca pelo nome, povoa pelo carregador e desmonta a cena velha', () => {
+    const clock = fakeClock()
+    const game = new Game({ canvas: fakeCanvas(), sceneName: 'menu' })
+    const old = game.scene
+    const oldEntity = old.add(new Counter())
+    const loaded: string[] = []
+
+    game.setSceneLoader((name, scene) => {
+      loaded.push(name)
+      scene.add(new Counter())
+    })
+
+    game.start()
+    game.goToScene('fase')
+    clock.frame()
+
+    expect(loaded).toEqual(['fase'])
+    expect(game.sceneName).toBe('fase')
+    expect(game.scene).not.toBe(old)
+    expect(old.entities).toHaveLength(0)
+    expect(oldEntity.destroyed).toBe(1)
+    expect(game.scene.entities).toHaveLength(1)
+  })
+
+  test('a troca acontece entre passos: o resto do quadro já é da cena nova', () => {
+    const clock = fakeClock()
+    const errors: string[] = []
+    const game = new Game({
+      canvas: fakeCanvas(),
+      sceneName: 'menu',
+      onError: (place) => errors.push(place),
+    })
+    const leaver = game.scene.add(new Leaver())
+    const arrived: Counter[] = []
+
+    game.setSceneLoader((_name, scene) => {
+      arrived.push(scene.add(new Counter()))
+    })
+
+    game.start()
+    clock.frame(3)
+
+    // Pediu a troca no passo 1 e não recebeu os passos 2 e 3; quem os recebeu foi a cena nova.
+    expect(leaver.updates).toBe(1)
+    expect(arrived[0].updates).toBe(2)
+    // Desmontar dentro do passo lançaria, e o erro teria vindo por aqui.
+    expect(errors).toEqual([])
+  })
+
+  test('a troca vale com o jogo pausado, e a cena nova nasce andando', () => {
+    const clock = fakeClock()
+    const game = new Game({ canvas: fakeCanvas(), sceneName: 'menu' })
+    game.scene.add(new Counter())
+    const arrived: Counter[] = []
+
+    game.setSceneLoader((_name, scene) => {
+      arrived.push(scene.add(new Counter()))
+    })
+
+    game.start()
+    game.pause()
+    game.goToScene('fase')
+    clock.frame()
+
+    expect(game.sceneName).toBe('fase')
+    expect(game.isPaused).toBe(false)
+
+    clock.frame()
+    expect(arrived[0].updates).toBe(1)
+  })
+
+  test('restartScene recarrega a cena de agora, do zero', () => {
+    const clock = fakeClock()
+    const game = new Game({ canvas: fakeCanvas(), sceneName: 'fase' })
+    const loaded: string[] = []
+
+    game.setSceneLoader((name) => loaded.push(name))
+    game.start()
+    game.restartScene()
+    clock.frame()
+
+    expect(loaded).toEqual(['fase'])
+    expect(game.sceneName).toBe('fase')
+  })
+
+  test('restartScene sem nome de cena diz o que fazer', () => {
+    const game = new Game({ canvas: fakeCanvas() })
+    game.setSceneLoader(() => {})
+
+    expect(() => game.restartScene()).toThrow(/sceneName/)
+  })
+
+  test('goToScene recusa nome vazio', () => {
+    const game = new Game({ canvas: fakeCanvas() })
+
+    expect(() => game.goToScene('  ')).toThrow(/texto não vazio/)
+  })
+
+  test('sem carregador registrado, o erro diz o que fazer e a cena velha continua', () => {
+    const clock = fakeClock()
+    const errors: { place: string; message: string }[] = []
+    const game = new Game({
+      canvas: fakeCanvas(),
+      sceneName: 'menu',
+      onError: (place, error) => errors.push({ place, message: String(error) }),
+    })
+    const old = game.scene
+
+    game.start()
+    game.goToScene('fase')
+    clock.frame()
+
+    expect(game.scene).toBe(old)
+    expect(game.sceneName).toBe('menu')
+    expect(errors).toHaveLength(1)
+    expect(errors[0].place).toContain('ao trocar para a cena "fase"')
+    expect(errors[0].message).toContain('setSceneLoader')
+  })
+
+  test('a cena só troca pelo caminho que desmonta: não há setter público', () => {
+    const descriptor = Object.getOwnPropertyDescriptor(Game.prototype, 'scene')
+
+    expect(descriptor?.get).toBeTypeOf('function')
+    expect(descriptor?.set).toBeUndefined()
+  })
+})
+
+describe('desmonte na troca', () => {
+  test('cala a cena velha com silence, e nunca com stopAll', () => {
+    const clock = fakeClock()
+    const game = new Game({ canvas: fakeCanvas(), sceneName: 'menu' })
+    const silence = vi.spyOn(game.sound, 'silence')
+    const stopAll = vi.spyOn(game.sound, 'stopAll')
+
+    game.setSceneLoader(() => {})
+    game.start()
+    game.goToScene('fase')
+    clock.frame()
+
+    expect(silence).toHaveBeenCalledTimes(1)
+    // stopAll esqueceria os sons carregados, e o jogo ficaria mudo da segunda cena em diante.
+    expect(stopAll).not.toHaveBeenCalled()
+  })
+
+  test('a câmera solta o alvo e o limite da cena velha', () => {
+    const clock = fakeClock()
+    const game = new Game({ canvas: fakeCanvas(), sceneName: 'menu' })
+    const hero = game.scene.add(new Counter())
+
+    game.camera.follow(hero)
+    game.camera.bounds = { x: 0, y: 0, width: 64, height: 64 }
+    game.setSceneLoader(() => {})
+    game.start()
+    game.goToScene('fase')
+    clock.frame()
+
+    expect(game.camera.following).toBeNull()
+    expect(game.camera.bounds).toBeNull()
+  })
+
+  test('a câmera volta à origem na cena que não diz onde ela fica', () => {
+    const clock = fakeClock()
+    const game = new Game({ canvas: fakeCanvas(), sceneName: 'fase' })
+    const hero = game.scene.add(new Counter(2000, 600))
+
+    // A fase velha seguia o herói lá adiante, e a câmera parou longe da origem.
+    game.camera.follow(hero)
+    game.start()
+    clock.frame()
+    expect(game.camera.x).toBe(1840)
+    expect(game.camera.y).toBe(480)
+
+    // O menu não segue ninguém e não tem mapa: a câmera solta só arredonda, então sem o
+    // acerto ela continuava mirando o vazio de 1840px adiante e o jogador via tela preta.
+    game.setSceneLoader(() => {})
+    game.goToScene('menu')
+    clock.frame()
+
+    expect(game.camera.x).toBe(0)
+    expect(game.camera.y).toBe(0)
+  })
+
+  test('quem manda na posição é o carregador da cena nova, e não a volta à origem', () => {
+    const clock = fakeClock()
+    const game = new Game({ canvas: fakeCanvas(), sceneName: 'fase' })
+
+    game.camera.centerOn(2000, 600)
+    // Zerar depois do carregador desfaria esta mira: a câmera é zerada antes dele.
+    game.setSceneLoader(() => {
+      game.camera.centerOn(400, 300)
+    })
+    game.start()
+    game.goToScene('menu')
+    clock.frame()
+
+    expect(game.camera.x).toBe(240)
+    expect(game.camera.y).toBe(180)
+  })
+
+  test('os inscritos sobrevivem à troca e são avisados no mesmo quadro', () => {
+    const clock = fakeClock()
+    const game = new Game({ canvas: fakeCanvas(), sceneName: 'menu' })
+    const seen: string[] = []
+
+    game.subscribe(() => seen.push(game.sceneName))
+    game.setSceneLoader(() => {})
+    game.start()
+    game.goToScene('fase')
+    clock.frame()
+    clock.frame()
+
+    expect(seen).toEqual(['fase', 'fase'])
+  })
+})
+
+describe('erro na troca de cena', () => {
+  test('carregador que lança volta atrás: a cena velha continua inteira e jogável', () => {
+    const clock = fakeClock()
+    const errors: { place: string; message: string }[] = []
+    const game = new Game({
+      canvas: fakeCanvas(),
+      sceneName: 'menu',
+      onError: (place, error) => errors.push({ place, message: String(error) }),
+    })
+    const old = game.scene
+    const oldEntity = old.add(new Counter())
+    const silence = vi.spyOn(game.sound, 'silence')
+    const arrived: Counter[] = []
+
+    game.camera.follow(oldEntity)
+    game.camera.bounds = { x: 0, y: 0, width: 640, height: 480 }
+    game.setSceneLoader((_name, scene) => {
+      // Povoa pela metade e desiste: é o carregador do projeto, que só descobre o nome
+      // errado depois de já ter recebido a cena em branco.
+      arrived.push(scene.add(new Counter()))
+      throw new Error('A cena "fase3" não está na lista de cenas do projeto.json.')
+    })
+    game.start()
+    clock.frame()
+    game.goToScene('fase3')
+    clock.frame()
+
+    expect(errors).toHaveLength(1)
+    expect(errors[0].place).toBe('ao trocar para a cena "fase3"')
+    expect(errors[0].message).toContain('projeto.json')
+
+    // A cena velha é a cena do jogo, com as entidades dela vivas e sem onDestroy nenhum.
+    expect(game.scene).toBe(old)
+    expect(game.sceneName).toBe('menu')
+    expect(old.entities).toEqual([oldEntity])
+    expect(oldEntity.alive).toBe(true)
+    expect(oldEntity.destroyed).toBe(0)
+    // E a cena nova, meio povoada, é descartada sem onDestroy: ninguém nela recebeu onStart.
+    expect(arrived[0].destroyed).toBe(0)
+    // Nada do desmonte aconteceu: nem calar o som, nem soltar a câmera da cena velha.
+    expect(silence).not.toHaveBeenCalled()
+    expect(game.camera.following).toBe(oldEntity)
+    expect(game.camera.bounds).toEqual({ x: 0, y: 0, width: 640, height: 480 })
+
+    // Jogável: os quadros seguintes continuam dando passo à cena velha, e o erro não volta.
+    const updates = oldEntity.updates
+    clock.frame(2)
+    expect(oldEntity.updates).toBe(updates + 2)
+    expect(errors).toHaveLength(1)
+    expect(game.loop.isRunning).toBe(true)
+  })
+
+  test('depois da troca que falhou, restartScene recarrega a cena velha', () => {
+    const clock = fakeClock()
+    const errors: string[] = []
+    const game = new Game({
+      canvas: fakeCanvas(),
+      sceneName: 'menu',
+      onError: (place) => errors.push(place),
+    })
+    const oldEntity = game.scene.add(new Counter())
+    const loaded: string[] = []
+
+    game.setSceneLoader((name, scene) => {
+      if (name === 'fase3') throw new Error('bum: esta cena não existe')
+      loaded.push(name)
+      scene.add(new Counter())
+    })
+    game.start()
+    game.goToScene('fase3')
+    clock.frame()
+
+    // O nome que falhou não fica grudado no jogo: é a cena velha que recomeça.
+    game.restartScene()
+    clock.frame()
+
+    expect(loaded).toEqual(['menu'])
+    expect(game.sceneName).toBe('menu')
+    expect(game.scene.entities).toHaveLength(1)
+    // E agora sim a cena velha foi desmontada, porque a troca deu certo.
+    expect(oldEntity.destroyed).toBe(1)
+    expect(errors).toEqual(['ao trocar para a cena "fase3"'])
+  })
+
+  test('a troca que falha não mexe a câmera que a cena velha posicionou na mão', () => {
+    const clock = fakeClock()
+    const game = new Game({
+      canvas: fakeCanvas(),
+      sceneName: 'menu',
+      onError: () => {},
+    })
+
+    game.camera.centerOn(500, 400)
+    const x = game.camera.x
+    const y = game.camera.y
+
+    game.setSceneLoader(() => {
+      // O carregador da cena nova mira a câmera e só então falha.
+      game.camera.centerOn(0, 0)
+      throw new Error('bum: esta cena não existe')
+    })
+    game.start()
+    game.goToScene('fase3')
+    clock.frame()
+
+    expect(game.camera.x).toBe(x)
+    expect(game.camera.y).toBe(y)
+  })
+
+  test('a troca que falha não despausa o jogo que estava pausado', () => {
+    const clock = fakeClock()
+    const game = new Game({
+      canvas: fakeCanvas(),
+      sceneName: 'menu',
+      onError: () => {},
+    })
+    const oldEntity = game.scene.add(new Counter())
+
+    game.setSceneLoader(() => {
+      throw new Error('bum: esta cena não existe')
+    })
+    game.start()
+    game.pause()
+    game.goToScene('fase3')
+    clock.frame()
+
+    // A pausa era da cena velha, e o jogo continuou nela: despausar aqui soltaria um
+    // jogo que o jogador parou, com a tela de pausa na frente.
+    expect(game.isPaused).toBe(true)
+    expect(game.scene.entities).toEqual([oldEntity])
+    expect(oldEntity.updates).toBe(0)
+  })
+
+  test('onDestroy que lança no desmonte não cancela a troca nem repete o onDestroy', () => {
+    const clock = fakeClock()
+    const errors: { place: string; message: string }[] = []
+    const game = new Game({
+      canvas: fakeCanvas(),
+      sceneName: 'menu',
+      onError: (place, error) => errors.push({ place, message: String(error) }),
+    })
+    const old = game.scene
+    const broken = old.add(new BrokenDestroyer())
+    const arrived: Counter[] = []
+
+    game.setSceneLoader((_name, scene) => {
+      arrived.push(scene.add(new Counter()))
+    })
+    game.start()
+    game.goToScene('fase')
+    clock.frame()
+
+    // Quem falhou foi o desmonte da cena velha, e o erro diz isso em vez de culpar a troca.
+    expect(errors.map((entry) => entry.place)).toEqual(['ao desmontar a cena "menu"'])
+    // A troca não se perde: a cena velha já estava sendo desmontada e não dá para voltar a ela.
+    expect(game.scene).not.toBe(old)
+    expect(game.sceneName).toBe('fase')
+    expect(arrived).toHaveLength(1)
+    expect(arrived[0].updates).toBe(1)
+
+    clock.frame()
+    // O quadro seguinte é da cena nova, e a cena velha não recebe mais passo nenhum: sem isto,
+    // o onDestroy que falhou era chamado de novo pelo sweep da cena que ficou pela metade.
+    expect(arrived[0].updates).toBe(2)
+    expect(broken.destroyed).toBe(1)
+    expect(errors).toHaveLength(1)
+  })
+})
+
+describe('a pausa e as bordas do teclado', () => {
+  test('tecla apertada durante a pausa não vale no primeiro passo depois do resume', () => {
+    const clock = fakeClock()
+    const game = new Game({ canvas: fakeCanvas(), keys: { pausar: ['KeyP'] } })
+    const pauser = game.scene.add(new Pauser())
+
+    game.start()
+    pressKey(game.input, 'KeyP')
+    clock.frame()
+
+    expect(pauser.pauses).toBe(1)
+    expect(game.isPaused).toBe(true)
+
+    // O jogador aperta P mais vezes com o jogo parado. O passo não roda, então ninguém
+    // limpa a borda: ela fica guardada no Input até alguém despausar.
+    pressKey(game.input, 'KeyP')
+    pressKey(game.input, 'KeyP')
+    clock.frame()
+    expect(pauser.updates).toBe(1)
+
+    // Quem despausa é de fora do passo, como a barra do editor.
+    game.resume()
+    clock.frame()
+
+    expect(game.isPaused).toBe(false)
+    // O passo aconteceu, e nele a tecla da pausa não contou: sem isto o jogo pausava de
+    // novo no instante do resume, e o jogador não conseguia voltar a jogar.
+    expect(pauser.updates).toBe(2)
+    expect(pauser.pauses).toBe(1)
+  })
+
+  test('a tecla apertada na pausa não vai para a cena que a troca abre', () => {
+    const clock = fakeClock()
+    const game = new Game({
+      canvas: fakeCanvas(),
+      sceneName: 'menu',
+      keys: { pausar: ['KeyP'] },
+    })
+    const arrived: Pauser[] = []
+
+    game.setSceneLoader((_name, scene) => {
+      arrived.push(scene.add(new Pauser()))
+    })
+    game.start()
+    game.pause()
+    pressKey(game.input, 'KeyP')
+    // O quadro pausado não dá passo, mas aplica a troca que a tela de pausa pediu.
+    game.goToScene('fase')
+    clock.frame()
+
+    expect(game.sceneName).toBe('fase')
+    expect(game.isPaused).toBe(false)
+
+    clock.frame()
+    expect(arrived[0].updates).toBe(1)
+    expect(arrived[0].pauses).toBe(0)
+  })
+
+  test('pause() no meio do passo não esconde a tecla de quem ainda vai receber update', () => {
+    const clock = fakeClock()
+    const game = new Game({ canvas: fakeCanvas(), keys: { pausar: ['KeyP'] } })
+    const pauser = game.scene.add(new Pauser())
+    const watcher = game.scene.add(new Watcher())
+
+    game.start()
+    pressKey(game.input, 'KeyP')
+    clock.frame()
+
+    // A borda vale o passo inteiro: limpá-la na pausa faria a tecla depender da ordem
+    // das entidades, e quem viesse depois de quem pausou nunca a veria.
+    expect(pauser.pauses).toBe(1)
+    expect(watcher.seen).toBe(1)
+    expect(game.isPaused).toBe(true)
+  })
+
+  test('resume() com o jogo andando não esconde a tecla do resto do passo', () => {
+    const clock = fakeClock()
+    const game = new Game({ canvas: fakeCanvas(), keys: { pausar: ['KeyP'] } })
+
+    // A ordem importa: quem chama resume() recebe update antes de quem lê a tecla.
+    game.scene.add(new Resumer())
+    const watcher = game.scene.add(new Watcher())
+
+    game.start()
+    pressKey(game.input, 'KeyP')
+    clock.frame()
+
+    expect(game.isPaused).toBe(false)
+    expect(watcher.seen).toBe(1)
+  })
+})
+
+describe('semente e save', () => {
+  test('a mesma semente dá a mesma sequência em duas partidas', () => {
+    const first = new Game({ canvas: fakeCanvas(), seed: 7 })
+    const second = new Game({ canvas: fakeCanvas(), seed: 7 })
+
+    const drawn = [first.random.next(), first.random.next(), first.random.next()]
+
+    expect([second.random.next(), second.random.next(), second.random.next()]).toEqual(drawn)
+  })
+
+  test('o estado do sorteio vai ao save, e abrir de novo continua a sequência', () => {
+    // O stop() chama cancelAnimationFrame, que em node só existe pelo relógio falso.
+    fakeClock()
+    const disk = fakeStorage()
+    const first = new Game({ canvas: fakeCanvas(), seed: 7, save: disk.storage })
+
+    first.random.next()
+    first.random.next()
+    // Grava o estado de agora, depois de dois sorteios.
+    first.stop()
+    const expected = first.random.next()
+
+    expect(typeof disk.values['stealthy.random']).toBe('number')
+
+    const again = new Game({ canvas: fakeCanvas(), seed: 7, save: disk.storage })
+
+    expect(again.random.next()).toBe(expected)
+  })
+
+  test('jogo que nunca sorteia não toca o save', () => {
+    const clock = fakeClock()
+    const disk = fakeStorage()
+    const game = new Game({ canvas: fakeCanvas(), sceneName: 'menu', save: disk.storage })
+
+    game.setSceneLoader((_name, scene) => {
+      scene.add(new Counter())
+    })
+    game.scene.add(new Counter())
+    game.start()
+    clock.frame(2)
+    game.goToScene('fase')
+    clock.frame()
+    clock.frame()
+    game.stop()
+
+    // Jogo exportado que não usa save nem sorteio não pode criar arquivo no disco de quem joga.
+    expect(disk.log.writes).toBe(0)
+    expect(disk.values).toEqual({})
+  })
+
+  test('um "novo jogo" com save.clear() não ressuscita o estado do sorteio', () => {
+    const clock = fakeClock()
+    const disk = fakeStorage()
+    const game = new Game({
+      canvas: fakeCanvas(),
+      seed: 7,
+      sceneName: 'menu',
+      save: disk.storage,
+    })
+
+    game.setSceneLoader(() => {})
+    game.start()
+    game.random.next()
+    game.goToScene('fase')
+    clock.frame()
+
+    expect(typeof disk.values['stealthy.random']).toBe('number')
+
+    game.save.clear()
+    game.random.next()
+    game.goToScene('menu')
+    clock.frame()
+    game.stop()
+
+    expect('stealthy.random' in disk.values).toBe(false)
+
+    // E a partida seguinte recomeça na semente, em vez de continuar a sequência da antiga.
+    const again = new Game({ canvas: fakeCanvas(), seed: 7, save: disk.storage })
+    const fresh = new Game({ canvas: fakeCanvas(), seed: 7 })
+
+    expect(again.random.next()).toBe(fresh.random.next())
+  })
+
+  test('save sem estado guardado começa na semente', () => {
+    const disk = fakeStorage({ outra: 'coisa' })
+    const game = new Game({ canvas: fakeCanvas(), seed: 7, save: disk.storage })
+    const clean = new Game({ canvas: fakeCanvas(), seed: 7 })
+
+    expect(game.random.next()).toBe(clean.random.next())
+  })
+})
+
+describe('encerrar o jogo', () => {
+  test('quit chama o gancho de quem hospeda, e não para o laço por conta própria', () => {
+    const clock = fakeClock()
+    let asked = 0
+    const game = new Game({ canvas: fakeCanvas(), onQuit: () => asked++ })
+
+    game.start()
+    game.quit()
+
+    expect(asked).toBe(1)
+    expect(game.loop.isRunning).toBe(true)
+
+    clock.frame()
+    expect(clock.hasFrame()).toBe(true)
+  })
+
+  test('sem gancho, quit para o jogo', () => {
+    fakeClock()
+    const game = new Game({ canvas: fakeCanvas() })
+
+    game.start()
+    game.quit()
+
+    expect(game.loop.isRunning).toBe(false)
+  })
+
+  test('quit grava o save antes de devolver o controle', () => {
+    const disk = fakeStorage()
+    let savedAtQuit: SaveValue | undefined
+    const game = new Game({
+      canvas: fakeCanvas(),
+      seed: 7,
+      save: disk.storage,
+      onQuit: () => {
+        savedAtQuit = disk.values['stealthy.random']
+      },
+    })
+
+    game.random.next()
+    game.quit()
+
+    expect(savedAtQuit).toBe(game.random.getState())
+  })
+
+  test('gancho que lança não derruba o jogo, e o erro chega em pt-BR', () => {
+    const errors: string[] = []
+    const game = new Game({
+      canvas: fakeCanvas(),
+      onQuit: () => {
+        throw new Error('o gancho falhou')
+      },
+      onError: (place) => errors.push(place),
+    })
+
+    expect(() => game.quit()).not.toThrow()
+    expect(errors).toEqual(['ao encerrar o jogo'])
+  })
+})
+
+describe('a alça que a entidade usa', () => {
+  test('entity.game pausa, despausa e diz se está pausado', () => {
+    const game = new Game({ canvas: fakeCanvas() })
+    const entity = game.scene.add(new Counter())
+
+    expect(entity.game.isPaused).toBe(false)
+
+    entity.game.pause()
+    expect(game.isPaused).toBe(true)
+
+    entity.game.resume()
+    expect(game.isPaused).toBe(false)
+  })
+
+  test('a cena nova também recebe a alça do mesmo jogo', () => {
+    const clock = fakeClock()
+    const game = new Game({ canvas: fakeCanvas(), sceneName: 'menu' })
+    const arrived: Scene[] = []
+
+    game.setSceneLoader((_name, scene) => {
+      arrived.push(scene)
+    })
+    game.start()
+    game.goToScene('fase')
+    clock.frame()
+
+    expect(arrived[0].game).toBe(game)
+    expect(arrived[0].input).toBe(game.input)
+    expect(arrived[0].save).toBe(game.save)
+    expect(arrived[0].sound).toBe(game.sound)
+  })
+})
+
 describe('o jogo sobre o dublê de canvas', () => {
   test('nasce com laço parado e com o contexto já nas mãos do renderizador', () => {
-    const { game, context } = gameOnFakes()
+    const { canvas, context } = recordingCanvas()
+    const game = new Game({ canvas })
 
     expect(game.loop.isRunning).toBe(false)
     expect(game.scene.entities).toHaveLength(0)
@@ -221,142 +925,161 @@ describe('o jogo sobre o dublê de canvas', () => {
   })
 
   test('start() não anda sozinho: só pede o primeiro quadro', () => {
-    const { game, frames, drawCalls } = gameOnFakes()
-    const counter = game.scene.add(new Counter())
+    const clock = fakeClock()
+    const { canvas, drawCalls } = recordingCanvas()
+    const game = new Game({ canvas })
+    const ticker = game.scene.add(new Ticker())
 
     game.start()
 
     expect(game.loop.isRunning).toBe(true)
-    expect(frames.waiting).toBe(true)
-    expect(counter.steps).toBe(0)
+    expect(clock.hasFrame()).toBe(true)
+    expect(ticker.steps).toBe(0)
     expect(drawCalls).toHaveLength(0)
   })
 })
 
 describe('um quadro do laço', () => {
   test('um quadro de 60hz dá exatamente um passo, desenha e pede o próximo', () => {
-    const { game, frames, drawCalls } = gameOnFakes()
-    const counter = game.scene.add(new Counter())
+    const clock = fakeClock()
+    const { canvas, drawCalls } = recordingCanvas()
+    const game = new Game({ canvas })
+    const ticker = game.scene.add(new Ticker())
 
     game.start()
-    frames.frame(FIXED_STEP)
+    clock.frame()
 
-    expect(counter.steps).toBe(1)
-    expect(counter.seconds).toBeCloseTo(FIXED_STEP)
+    expect(ticker.steps).toBe(1)
+    expect(ticker.seconds).toBeCloseTo(FIXED_STEP)
     expect(drawCalls).toContain('clearRect')
-    expect(frames.waiting).toBe(true)
+    expect(clock.hasFrame()).toBe(true)
   })
 
   test('quadro curto não paga passo, e o troco paga no quadro seguinte', () => {
-    const { game, frames } = gameOnFakes()
-    const counter = game.scene.add(new Counter())
+    const clock = fakeClock()
+    const game = new Game({ canvas: fakeCanvas() })
+    const ticker = game.scene.add(new Ticker())
 
     game.start()
-    frames.frame(FIXED_STEP / 2)
-    expect(counter.steps).toBe(0)
+    // Meio passo não paga passo nenhum, e o que sobrou fica guardado para o quadro seguinte.
+    clock.frame(0.5)
+    expect(ticker.steps).toBe(0)
 
-    frames.frame(FIXED_STEP / 2)
-    expect(counter.steps).toBe(1)
+    clock.frame(0.5)
+    expect(ticker.steps).toBe(1)
   })
 
   test('quadro que voltou do segundo plano paga todos os passos que cabem nele', () => {
-    const { game, frames, drawCalls } = gameOnFakes()
-    const counter = game.scene.add(new Counter())
+    const clock = fakeClock()
+    const { canvas, drawCalls } = recordingCanvas()
+    const game = new Game({ canvas })
+    const ticker = game.scene.add(new Ticker())
 
     game.start()
-    frames.frame(1)
+    // Um segundo inteiro parado, como quem volta de um alt-tab: 60 passos de atraso.
+    clock.frame(60)
 
     // MAX_FRAME_TIME corta o quadro em 0.25s, que o passo de 1/60 divide em 15.
-    expect(counter.steps).toBe(15)
+    expect(ticker.steps).toBe(15)
     expect(drawCalls).toContain('clearRect')
-    expect(frames.waiting).toBe(true)
+    expect(clock.hasFrame()).toBe(true)
   })
 
   test('avisa quem se inscreveu, uma vez por quadro', () => {
-    const { game, frames } = gameOnFakes()
+    const clock = fakeClock()
+    const game = new Game({ canvas: fakeCanvas() })
     let notices = 0
     const unsubscribe = game.subscribe(() => {
       notices++
     })
 
     game.start()
-    frames.frame(FIXED_STEP)
-    frames.frame(FIXED_STEP)
+    clock.frame()
+    clock.frame()
     expect(notices).toBe(2)
 
     unsubscribe()
-    frames.frame(FIXED_STEP)
+    clock.frame()
     expect(notices).toBe(2)
   })
 
   test('o save mexido no passo é gravado uma vez, depois do quadro', () => {
-    const { storage, writes } = recording()
-    const { game, frames } = gameOnFakes({ save: storage })
+    const clock = fakeClock()
+    const disk = fakeStorage()
+    const game = new Game({ canvas: fakeCanvas(), save: disk.storage })
     game.scene.add(new Scorer())
 
     game.start()
-    frames.frame(FIXED_STEP * 3)
+    clock.frame(3)
 
-    expect(writes).toEqual(['{"pontos":3}'])
+    // Três passos mexeram no save, e o disco foi tocado uma vez só, depois do quadro.
+    expect(disk.log.writes).toBe(1)
+    expect(disk.values).toEqual({ pontos: 3 })
   })
 })
 
 describe('parar o jogo', () => {
   test('stop() para o laço e ele deixa de pedir quadro', () => {
-    const { game, frames } = gameOnFakes()
-    const counter = game.scene.add(new Counter())
+    const clock = fakeClock()
+    const game = new Game({ canvas: fakeCanvas() })
+    const ticker = game.scene.add(new Ticker())
 
     game.start()
-    frames.frame(FIXED_STEP)
+    clock.frame()
     game.stop()
 
     expect(game.loop.isRunning).toBe(false)
-    expect(frames.waiting).toBe(false)
-    expect(counter.steps).toBe(1)
+    expect(clock.hasFrame()).toBe(false)
+    expect(ticker.steps).toBe(1)
   })
 
   test('stop() grava o que faltava do save', () => {
-    const { storage, writes } = recording()
-    const { game } = gameOnFakes({ save: storage })
+    // O stop() chama cancelAnimationFrame, que em node só existe pelo relógio falso.
+    fakeClock()
+    const disk = fakeStorage()
+    const game = new Game({ canvas: fakeCanvas(), save: disk.storage })
 
     game.save.set('recorde', 7)
-    expect(writes).toHaveLength(0)
+    expect(disk.log.writes).toBe(0)
 
     game.stop()
-    expect(writes).toEqual(['{"recorde":7}'])
+    expect(disk.log.writes).toBe(1)
+    expect(disk.values).toEqual({ recorde: 7 })
   })
 })
 
 describe('erro dentro do quadro não mata o laço', () => {
   test('script que lança vira linha de console, e o laço segue pedindo quadro', () => {
     const errors = quietConsole()
-    const { game, frames } = gameOnFakes()
+    const clock = fakeClock()
+    const game = new Game({ canvas: fakeCanvas() })
     game.scene.add(new Broken())
-    const counter = game.scene.add(new Counter())
+    const ticker = game.scene.add(new Ticker())
 
     game.start()
-    expect(() => frames.frame(FIXED_STEP)).not.toThrow()
+    expect(() => clock.frame()).not.toThrow()
 
-    expect(frames.waiting).toBe(true)
+    expect(clock.hasFrame()).toBe(true)
     expect(errors).toHaveBeenCalledTimes(1)
     expect(String(errors.mock.calls[0][0])).toContain('Erro no passo do jogo')
     // O preço, assumido: o resto do passo se perde e o erro de quem programa vira console.
-    expect(counter.steps).toBe(0)
+    expect(ticker.steps).toBe(0)
 
-    frames.frame(FIXED_STEP)
-    expect(frames.waiting).toBe(true)
+    clock.frame()
+    expect(clock.hasFrame()).toBe(true)
     expect(errors).toHaveBeenCalledTimes(2)
   })
 
   test('valor que não cabe no save não derruba o laço', () => {
     const errors = quietConsole()
-    const { game, frames } = gameOnFakes()
+    const clock = fakeClock()
+    const game = new Game({ canvas: fakeCanvas() })
     game.scene.add(new BadSaver())
 
     game.start()
-    expect(() => frames.frame(FIXED_STEP)).not.toThrow()
+    expect(() => clock.frame()).not.toThrow()
 
-    expect(frames.waiting).toBe(true)
+    expect(clock.hasFrame()).toBe(true)
     // O throw de save.set continua onde estava: nada foi guardado.
     expect(game.save.has('media')).toBe(false)
     const thrown = errors.mock.calls[0][1] as Error
@@ -365,47 +1088,53 @@ describe('erro dentro do quadro não mata o laço', () => {
 
   test('save que falha ao gravar não derruba o laço, e a mudança não se perde', () => {
     const errors = quietConsole()
-    const { storage, writes } = failingOnce()
-    const { game, frames } = gameOnFakes({ save: storage })
+    const clock = fakeClock()
+    const disk = failingOnceStorage()
+    const game = new Game({ canvas: fakeCanvas(), save: disk.storage })
     game.scene.add(new Scorer())
 
     game.start()
-    expect(() => frames.frame(FIXED_STEP)).not.toThrow()
+    expect(() => clock.frame()).not.toThrow()
 
-    expect(frames.waiting).toBe(true)
-    expect(writes).toHaveLength(0)
+    expect(clock.hasFrame()).toBe(true)
+    expect(disk.log.writes).toBe(0)
     expect(String(errors.mock.calls[0][0])).toContain('Erro ao gravar o save')
 
-    frames.frame(FIXED_STEP)
-    expect(writes).toEqual(['{"pontos":2}'])
+    clock.frame()
+    expect(disk.log.writes).toBe(1)
+    expect(disk.values).toEqual({ pontos: 2 })
   })
 
   test('inscrito que lança não derruba o laço, e o save do quadro é gravado assim mesmo', () => {
     const errors = quietConsole()
-    const { storage, writes } = recording()
-    const { game, frames } = gameOnFakes({ save: storage })
+    const clock = fakeClock()
+    const disk = fakeStorage()
+    const game = new Game({ canvas: fakeCanvas(), save: disk.storage })
     game.scene.add(new Scorer())
     game.subscribe(() => {
       throw new Error('bum: o inscrito lançou')
     })
 
     game.start()
-    expect(() => frames.frame(FIXED_STEP)).not.toThrow()
+    expect(() => clock.frame()).not.toThrow()
 
-    expect(frames.waiting).toBe(true)
+    expect(clock.hasFrame()).toBe(true)
     expect(String(errors.mock.calls[0][0])).toContain('Erro ao avisar quem observa o jogo')
     // O inscrito lançou depois do passo, mas antes do save: o quadro grava do mesmo jeito.
-    expect(writes).toEqual(['{"pontos":1}'])
+    expect(disk.log.writes).toBe(1)
+    expect(disk.values).toEqual({ pontos: 1 })
 
-    frames.frame(FIXED_STEP)
-    expect(frames.waiting).toBe(true)
+    clock.frame()
+    expect(clock.hasFrame()).toBe(true)
     expect(errors).toHaveBeenCalledTimes(2)
   })
 
   test('com onError, o erro vai para quem o jogo indicou, e não para o console', () => {
     const errors = quietConsole()
+    const clock = fakeClock()
     const places: string[] = []
-    const { game, frames } = gameOnFakes({
+    const game = new Game({
+      canvas: fakeCanvas(),
       onError: (place) => {
         places.push(place)
       },
@@ -413,7 +1142,7 @@ describe('erro dentro do quadro não mata o laço', () => {
     game.scene.add(new Broken())
 
     game.start()
-    frames.frame(FIXED_STEP)
+    clock.frame()
 
     expect(places).toEqual(['no passo do jogo'])
     expect(errors).not.toHaveBeenCalled()
@@ -421,14 +1150,15 @@ describe('erro dentro do quadro não mata o laço', () => {
 
   test('a tecla recém-pressionada deixa de ser "recém" mesmo no passo que lançou', () => {
     quietConsole()
-    const { game, frames } = gameOnFakes({ keys: { acao: ['Space'] } })
+    const clock = fakeClock()
+    const game = new Game({ canvas: fakeCanvas(), keys: { acao: ['Space'] } })
     game.scene.add(new Broken())
 
     game.start()
     pressKey(game.input, 'Space')
     expect(game.input.wasPressed('acao')).toBe(true)
 
-    expect(() => frames.frame(FIXED_STEP)).not.toThrow()
+    expect(() => clock.frame()).not.toThrow()
 
     // endStep() mora no finally do passo: sem isso, a tecla continuaria "recém" para sempre.
     expect(game.input.wasPressed('acao')).toBe(false)
@@ -438,9 +1168,11 @@ describe('erro dentro do quadro não mata o laço', () => {
 describe('quem recebe os erros também pode falhar', () => {
   test('onError que lança não derruba o laço, e o save do quadro é gravado assim mesmo', () => {
     const errors = quietConsole()
-    const { storage, writes } = recording()
-    const { game, frames } = gameOnFakes({
-      save: storage,
+    const clock = fakeClock()
+    const disk = fakeStorage()
+    const game = new Game({
+      canvas: fakeCanvas(),
+      save: disk.storage,
       onError: () => {
         throw new Error('bum: o painel que mostra o erro quebrou')
       },
@@ -449,12 +1181,13 @@ describe('quem recebe os erros também pode falhar', () => {
     game.scene.add(new Broken())
 
     game.start()
-    expect(() => frames.frame(FIXED_STEP)).not.toThrow()
+    expect(() => clock.frame()).not.toThrow()
 
     // O onError é chamado de dentro do catch: sem borda, a exceção dele saltaria o pedido
     // do próximo quadro e mataria o laço, que é justamente o que a borda existe para evitar.
-    expect(frames.waiting).toBe(true)
-    expect(writes).toEqual(['{"pontos":1}'])
+    expect(clock.hasFrame()).toBe(true)
+    expect(disk.log.writes).toBe(1)
+    expect(disk.values).toEqual({ pontos: 1 })
     expect(String(errors.mock.calls[0][0])).toContain('Erro em quem recebe os erros do jogo')
     // O erro original não se perde quando o canal dele falha: volta a sair pelo console.
     expect(String(errors.mock.calls[1][0])).toContain('Erro no passo do jogo')
@@ -462,9 +1195,11 @@ describe('quem recebe os erros também pode falhar', () => {
 
   test('onError que para o jogo não reentra quando o save do desmonte também falha', () => {
     const errors = quietConsole()
+    const clock = fakeClock()
     const places: string[] = []
-    const { game, frames } = gameOnFakes({
-      save: alwaysFailing(),
+    const game = new Game({
+      canvas: fakeCanvas(),
+      save: alwaysFailingStorage(),
       onError: (place) => {
         places.push(place)
         // O que o editor faz com o erro de um script: para o jogo. O stop() grava o save,
@@ -476,7 +1211,7 @@ describe('quem recebe os erros também pode falhar', () => {
     game.scene.add(new Broken())
 
     game.start()
-    expect(() => frames.frame(FIXED_STEP)).not.toThrow()
+    expect(() => clock.frame()).not.toThrow()
 
     // O quadro acabou no stop(): o save de depois dele não é mais tentado, então o único
     // erro que volta pelo console é o do desmonte, entregue com a guarda de reentrada ligada.
@@ -489,9 +1224,12 @@ describe('quem recebe os erros também pode falhar', () => {
 describe('parar o jogo de dentro do próprio quadro', () => {
   test('o stop() do onError encerra o quadro no passo que falhou', () => {
     const errors = quietConsole()
+    const clock = fakeClock()
+    const { canvas, drawCalls } = recordingCanvas()
     const places: string[] = []
-    const { game, frames, drawCalls } = gameOnFakes({
-      save: alwaysFailing(),
+    const game = new Game({
+      canvas,
+      save: alwaysFailingStorage(),
       onError: (place) => {
         places.push(place)
         // O que o editor faz com o erro de um script: para o jogo, de dentro do passo.
@@ -503,7 +1241,7 @@ describe('parar o jogo de dentro do próprio quadro', () => {
 
     game.start()
     // Um quadro que voltou do segundo plano: 15 passos atrasados para pagar.
-    expect(() => frames.frame(1)).not.toThrow()
+    expect(() => clock.frame(60)).not.toThrow()
 
     // O passo 1 parou o jogo; os 14 restantes seriam quatorze linhas iguais no console.
     expect(broken.tries).toBe(1)
@@ -511,7 +1249,7 @@ describe('parar o jogo de dentro do próprio quadro', () => {
     // e é por isso que 'ao gravar o save, depois do quadro' não aparece aqui.
     expect(drawCalls).toHaveLength(0)
     expect(places).toEqual(['no passo do jogo'])
-    expect(frames.waiting).toBe(false)
+    expect(clock.hasFrame()).toBe(false)
     expect(errors).toHaveBeenCalledTimes(1)
   })
 })

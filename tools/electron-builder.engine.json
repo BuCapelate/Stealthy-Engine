@@ -1,0 +1,40 @@
+{
+  "appId": "com.stealthy.engine",
+  "productName": "Stealthy Engine",
+  "extraMetadata": {
+    "name": "stealthy-engine",
+    "productName": "Stealthy Engine"
+  },
+  "directories": {
+    "output": "dist/engine"
+  },
+  "files": [
+    "electron/main.cjs",
+    "electron/editor-guards.cjs",
+    "electron/editor-site.cjs",
+    "electron/game-files.cjs",
+    "electron/project-access.cjs",
+    "electron/project-export.cjs",
+    "electron/safe-name.cjs",
+    "electron/preload.cjs",
+    "app/project/layout.json",
+    "!node_modules/**/*"
+  ],
+  "extraResources": [
+    {
+      "from": "out",
+      "to": "site"
+    }
+  ],
+  "win": {
+    "target": [
+      "nsis"
+    ]
+  },
+  "nsis": {
+    "oneClick": true,
+    "perMachine": false,
+    "uninstallDisplayName": "${productName}",
+    "artifactName": "${productName} Instalador.${ext}"
+  }
+}

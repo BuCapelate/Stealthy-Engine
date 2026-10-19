@@ -18,6 +18,8 @@ const COLOURS = {
   sound: 160,
   input: 120,
   save: 60,
+  logic: 260,
+  math: 90,
 } as const
 
 /** As peças, na ordem em que aparecem na caixa de ferramentas. */
@@ -145,6 +147,122 @@ export const BLOCK_DEFINITIONS = [
     colour: COLOURS.save,
     tooltip: 'O número guardado no save. Enquanto não houver nada guardado, vale o outro número.',
   },
+  {
+    type: 'stealthy_if',
+    message0: 'se %1 então %2',
+    args0: [
+      { type: 'input_value', name: 'IF', check: 'Boolean' },
+      { type: 'input_statement', name: 'DO' },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOURS.logic,
+    tooltip: 'Faz o que está dentro só quando a condição for verdadeira.',
+  },
+  {
+    type: 'stealthy_if_else',
+    message0: 'se %1 então %2 senão %3',
+    args0: [
+      { type: 'input_value', name: 'IF', check: 'Boolean' },
+      { type: 'input_statement', name: 'DO' },
+      { type: 'input_statement', name: 'ELSE' },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOURS.logic,
+    tooltip: 'Faz o primeiro grupo quando a condição for verdadeira, e o segundo quando não for.',
+  },
+  {
+    type: 'stealthy_compare',
+    message0: '%1 %2 %3',
+    args0: [
+      { type: 'input_value', name: 'A', check: 'Number' },
+      {
+        type: 'field_dropdown',
+        name: 'OP',
+        options: [
+          ['=', 'EQ'],
+          ['≠', 'NEQ'],
+          ['<', 'LT'],
+          ['≤', 'LTE'],
+          ['>', 'GT'],
+          ['≥', 'GTE'],
+        ],
+      },
+      { type: 'input_value', name: 'B', check: 'Number' },
+    ],
+    inputsInline: true,
+    output: 'Boolean',
+    colour: COLOURS.logic,
+    tooltip: 'Compara dois números e diz se a comparação é verdadeira.',
+  },
+  {
+    type: 'stealthy_logic',
+    message0: '%1 %2 %3',
+    args0: [
+      { type: 'input_value', name: 'A', check: 'Boolean' },
+      {
+        type: 'field_dropdown',
+        name: 'OP',
+        options: [
+          ['e', 'AND'],
+          ['ou', 'OR'],
+        ],
+      },
+      { type: 'input_value', name: 'B', check: 'Boolean' },
+    ],
+    inputsInline: true,
+    output: 'Boolean',
+    colour: COLOURS.logic,
+    tooltip: 'Com "e", as duas condições precisam ser verdadeiras. Com "ou", basta uma.',
+  },
+  {
+    type: 'stealthy_not',
+    message0: 'não %1',
+    args0: [{ type: 'input_value', name: 'BOOL', check: 'Boolean' }],
+    output: 'Boolean',
+    colour: COLOURS.logic,
+    tooltip: 'Vira a condição do avesso: o que era verdadeiro fica falso, e o contrário.',
+  },
+  {
+    type: 'stealthy_boolean',
+    message0: '%1',
+    args0: [
+      {
+        type: 'field_dropdown',
+        name: 'BOOL',
+        options: [
+          ['verdadeiro', 'TRUE'],
+          ['falso', 'FALSE'],
+        ],
+      },
+    ],
+    output: 'Boolean',
+    colour: COLOURS.logic,
+    tooltip: 'Escolha aqui "verdadeiro" ou "falso". A resposta é sempre a que você escolher.',
+  },
+  {
+    type: 'stealthy_arithmetic',
+    message0: '%1 %2 %3',
+    args0: [
+      { type: 'input_value', name: 'A', check: 'Number' },
+      {
+        type: 'field_dropdown',
+        name: 'OP',
+        options: [
+          ['+', 'ADD'],
+          ['-', 'MINUS'],
+          ['×', 'MULTIPLY'],
+          ['÷', 'DIVIDE'],
+        ],
+      },
+      { type: 'input_value', name: 'B', check: 'Number' },
+    ],
+    inputsInline: true,
+    output: 'Number',
+    colour: COLOURS.math,
+    tooltip: 'Soma, subtrai, multiplica ou divide dois números.',
+  },
 ]
 
 /** A caixa de onde se arrastam as peças, por categoria. */
@@ -185,6 +303,28 @@ export const TOOLBOX = {
         { kind: 'block', type: 'stealthy_set' },
         { kind: 'block', type: 'stealthy_change' },
         { kind: 'block', type: 'stealthy_get' },
+      ],
+    },
+    {
+      kind: 'category',
+      name: 'Lógica',
+      colour: String(COLOURS.logic),
+      contents: [
+        { kind: 'block', type: 'stealthy_if' },
+        { kind: 'block', type: 'stealthy_if_else' },
+        { kind: 'block', type: 'stealthy_compare' },
+        { kind: 'block', type: 'stealthy_logic' },
+        { kind: 'block', type: 'stealthy_not' },
+        { kind: 'block', type: 'stealthy_boolean' },
+      ],
+    },
+    {
+      kind: 'category',
+      name: 'Contas',
+      colour: String(COLOURS.math),
+      contents: [
+        { kind: 'block', type: 'stealthy_arithmetic' },
+        { kind: 'block', type: 'math_number' },
       ],
     },
     {

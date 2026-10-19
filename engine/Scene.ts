@@ -4,7 +4,7 @@ import { Sound } from './Sound'
 import { TileMap } from './TileMap'
 import { DEFAULT_TILE_SIZE } from './settings'
 
-import type { Entity, EntityClass, EntityScene } from './Entity'
+import type { Entity, EntityClass, EntityGame, EntityScene } from './Entity'
 import type { InputState } from './types'
 
 /** Entrada inerte, usada quando a cena roda sem teclado, como em teste. */
@@ -15,13 +15,30 @@ const NO_INPUT: InputState = {
   axis: () => 0,
 }
 
+/** Jogo inerte, usado quando a cena roda solta, sem Game, como em teste. */
+const NO_GAME: EntityGame = {
+  isPaused: false,
+  goToScene: () => {},
+  restartScene: () => {},
+  pause: () => {},
+  resume: () => {},
+  quit: () => {},
+}
+
 /**
  * Tudo que existe no jogo agora: as entidades, mais o teclado e o som que elas
  * usam. O mapa de tiles é uma entidade como outra qualquer.
  */
 export class Scene implements EntityScene {
-  /** As entidades desta cena, na ordem em que são desenhadas. */
+  /** As entidades desta cena, na ordem em que recebem update. */
   readonly entities: Entity[] = []
+
+  /**
+   * As mesmas entidades na ordem de desenho: camada menor primeiro, empate pela ordem
+   * de entrada. É lista separada de propósito — ordenar `entities` mudaria a ordem do
+   * update e o jogo deixaria de repetir igual. Quem desenha só lê.
+   */
+  readonly drawOrder: Entity[] = []
 
   /** A entrada do jogo. A cena repassa às entidades. */
   input: InputState
@@ -32,6 +49,9 @@ export class Scene implements EntityScene {
   /** O progresso do jogo, o mesmo objeto que `game.save`. Numa cena solta, vive só na memória. */
   readonly save: Save
 
+  /** O jogo que contém esta cena. Numa cena solta é um jogo inerte, que não faz nada. */
+  readonly game: EntityGame
+
   /** Tamanho do tile, herdado do primeiro TileMap adicionado. */
   tileSize = DEFAULT_TILE_SIZE
 
@@ -40,10 +60,20 @@ export class Scene implements EntityScene {
   private silent = new Set<Entity>()
   private dying: Entity[] = []
 
-  constructor(input: InputState = NO_INPUT, sound: Sound = new Sound(), save: Save = new Save()) {
+  /** Número de entrada de cada item de `drawOrder`, na mesma posição: é o que desempata a camada. */
+  private readonly drawSequence: number[] = []
+  private nextSequence = 0
+
+  constructor(
+    input: InputState = NO_INPUT,
+    sound: Sound = new Sound(),
+    save: Save = new Save(),
+    game: EntityGame = NO_GAME,
+  ) {
     this.input = input
     this.sound = sound
     this.save = save
+    this.game = game
   }
 
   /** O mapa de tiles da cena, se houver um. */
@@ -55,6 +85,7 @@ export class Scene implements EntityScene {
   add<T extends Entity>(entity: T): T {
     entity.scene = this
     this.entities.push(entity)
+    this.insertIntoDrawOrder(entity)
     if (entity instanceof TileMap && this.map === null) {
       this.map = entity
       this.tileSize = entity.tileSize
@@ -113,7 +144,7 @@ export class Scene implements EntityScene {
     return this.map === null ? false : this.map.isSolid(tileX, tileY)
   }
 
-  /** Um passo do jogo: atualiza, checa contatos, tira quem saiu. */
+  /** Um passo do jogo: monta quem entrou, atualiza, checa contatos, tira quem saiu. */
   update(step: number): void {
     this.stepping = true
 
@@ -125,25 +156,84 @@ export class Scene implements EntityScene {
       for (let i = 0; i < count; i++) {
         const entity = this.entities[i]
         if (!entity.alive) continue
+        if (!entity.hasStarted) this.start(entity)
+        // onStart pode matar a própria entidade, e aí ela não recebe update neste passo.
+        if (!entity.alive) continue
         if (entity.animation !== null) entity.animation.update(step)
         entity.update(step)
       }
 
+      // Quem nasceu dentro dos updates deste passo monta antes dos contatos, para onStart
+      // nunca chegar depois de um onCollide. O update dela é que fica para o passo seguinte.
+      this.startAddedAfter(count)
+
       this.checkCollisions()
       this.sweep()
+      this.sortDrawOrder()
     } finally {
       this.stepping = false
     }
   }
 
-  private checkCollisions(): void {
+  /**
+   * Desmonta a cena: avisa cada entidade com onDestroy e esvazia as listas. Chame
+   * entre passos — o laço do passo ainda está lendo a lista. Som e câmera não são
+   * daqui: a cena não é dona deles.
+   */
+  dispose(): void {
+    if (this.stepping) {
+      throw new Error(
+        'A cena não pode ser desmontada durante um passo. Troque de cena fora do update.',
+      )
+    }
+
     const list = this.entities
 
+    // Lê o comprimento a cada volta: onDestroy pode acrescentar entidade, e ela também sai.
     for (let i = 0; i < list.length; i++) {
+      const entity = list[i]
+      entity.alive = false
+      if (this.silent.delete(entity)) continue
+      entity.onDestroy()
+    }
+
+    list.length = 0
+    this.drawOrder.length = 0
+    this.drawSequence.length = 0
+    this.nextSequence = 0
+    this.dying.length = 0
+    this.silent.clear()
+    this.map = null
+  }
+
+  private start(entity: Entity): void {
+    // Marca antes de chamar: onStart que mexe na cena não pode disparar onStart de novo.
+    entity.hasStarted = true
+    entity.onStart()
+  }
+
+  private startAddedAfter(count: number): void {
+    const list = this.entities
+
+    for (let i = count; i < list.length; i++) {
+      const entity = list[i]
+      if (entity.alive && !entity.hasStarted) this.start(entity)
+    }
+  }
+
+  private checkCollisions(): void {
+    const list = this.entities
+    // O limite congela aqui, e não é só velocidade: quem nasce dentro de um onCollide entra
+    // no fim da lista e receberia onCollide antes do onStart dela, que é o gancho onde ela
+    // prepara os campos que o onCollide lê. Essa entra inteira no passo seguinte.
+    // A lista nunca encolhe durante o passo: remove() só marca, e a varredura é depois.
+    const count = list.length
+
+    for (let i = 0; i < count; i++) {
       const a = list[i]
       if (!a.alive || !a.collidable) continue
 
-      for (let j = i + 1; j < list.length; j++) {
+      for (let j = i + 1; j < count; j++) {
         // A morre no meio do laço: as batidas restantes já não são com ela.
         if (!a.alive) break
 
@@ -180,6 +270,10 @@ export class Scene implements EntityScene {
       if (dying.length === 0) break
       list.length = write
 
+      // Antes do onDestroy, que pode acrescentar entidade: as duas listas perdem os
+      // mesmos mortos, e a nova entra ordenada pelo add.
+      this.compactDrawOrder()
+
       for (let i = 0; i < dying.length; i++) {
         const entity = dying[i]
         if (this.map === entity) this.map = null
@@ -196,7 +290,78 @@ export class Scene implements EntityScene {
   private detach(entity: Entity): void {
     const index = this.entities.indexOf(entity)
     if (index >= 0) this.entities.splice(index, 1)
+
+    const drawIndex = this.drawOrder.indexOf(entity)
+    if (drawIndex >= 0) {
+      this.drawOrder.splice(drawIndex, 1)
+      this.drawSequence.splice(drawIndex, 1)
+    }
+
     if (this.map === entity) this.map = null
     this.silent.delete(entity)
+  }
+
+  /**
+   * Entra já na posição certa, varrendo do fim: com todo mundo na mesma camada é um
+   * push, e o `>` estrito mantém o empate na ordem de entrada. Não aloca, porque add
+   * acontece dentro do passo.
+   */
+  private insertIntoDrawOrder(entity: Entity): void {
+    const order = this.drawOrder
+    const sequence = this.drawSequence
+    const layer = entity.layer
+
+    let i = order.length
+    while (i > 0 && order[i - 1].layer > layer) {
+      order[i] = order[i - 1]
+      sequence[i] = sequence[i - 1]
+      i--
+    }
+    order[i] = entity
+    sequence[i] = this.nextSequence++
+  }
+
+  /** Tira do índice de desenho quem morreu, do mesmo jeito que a varredura faz na lista. */
+  private compactDrawOrder(): void {
+    const order = this.drawOrder
+    const sequence = this.drawSequence
+
+    let write = 0
+    for (let read = 0; read < order.length; read++) {
+      const entity = order[read]
+      if (entity.alive) {
+        order[write] = entity
+        sequence[write] = sequence[read]
+        write++
+      }
+    }
+    order.length = write
+    sequence.length = write
+  }
+
+  /**
+   * Insertion sort em lista quase ordenada: sem alocar, e só percorre quando já está em
+   * ordem. É o que faz a camada mudada em tempo de jogo valer no desenho. Empata pelo
+   * número de entrada, e não pela posição atual: quem sobe de camada e volta tem de
+   * reaparecer onde estava, e não depois de quem ficou.
+   */
+  private sortDrawOrder(): void {
+    const order = this.drawOrder
+    const sequence = this.drawSequence
+
+    for (let i = 1; i < order.length; i++) {
+      const entity = order[i]
+      const entered = sequence[i]
+      const layer = entity.layer
+
+      let j = i - 1
+      while (j >= 0 && (order[j].layer > layer || (order[j].layer === layer && sequence[j] > entered))) {
+        order[j + 1] = order[j]
+        sequence[j + 1] = sequence[j]
+        j--
+      }
+      order[j + 1] = entity
+      sequence[j + 1] = entered
+    }
   }
 }

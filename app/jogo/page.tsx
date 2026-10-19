@@ -25,6 +25,8 @@ const DEFAULT_DATA = `/${GAME_DATA_FOLDER}`
 interface LoadedGame {
   project: ProjectFile
   scene: SceneFile
+  /** Todas as cenas do jogo, por nome: é o que a troca de cena procura. */
+  scenes: Record<string, SceneFile>
   manifest: GameManifest
   dataUrl: string
 }
@@ -55,7 +57,22 @@ async function loadGame(dataUrl: string): Promise<LoadedGame> {
   const scene = readSceneFile(await fetchJson(dataUrl, startPath), startPath)
   const manifest = readGameManifest(await fetchJson(dataUrl, GAME_MANIFEST))
 
-  return { project, scene, manifest, dataUrl }
+  // As outras cenas vêm agora, antes do primeiro quadro: o carregador que a engine chama
+  // em goToScene é síncrono, e buscar arquivo não é. Nome junto da cena, para não casar
+  // por posição de array.
+  const others = await Promise.all(
+    project.scenes
+      .filter((name) => name !== project.startScene)
+      .map(async (name) => {
+        const path = scenePath(name)
+        return { name, file: readSceneFile(await fetchJson(dataUrl, path), path) }
+      }),
+  )
+
+  const scenes: Record<string, SceneFile> = { [project.startScene]: scene }
+  for (const loaded of others) scenes[loaded.name] = loaded.file
+
+  return { project, scene, scenes, manifest, dataUrl }
 }
 
 /**
@@ -147,7 +164,7 @@ export default function JogoPage() {
 }
 
 function Running({ loaded, onError }: { loaded: LoadedGame; onError: (message: string) => void }) {
-  const { project, scene, manifest, dataUrl } = loaded
+  const { project, scene, scenes, manifest, dataUrl } = loaded
 
   const create = useCallback(
     (canvas: HTMLCanvasElement) => {
@@ -159,13 +176,14 @@ function Running({ loaded, onError }: { loaded: LoadedGame; onError: (message: s
         assetUrl,
         entityClass: entityClassFrom(registry),
         sounds: soundsFrom(manifest.assets, assetUrl),
+        scenes,
         save: saveStorage(),
         // O `place` da engine é fragmento em minúsculas ("no passo do jogo"): vira frase
         // aqui, porque quem joga lê isto depois de "O jogo não pôde continuar.".
         onError: (place, error) => onError(`Houve um erro ${place}: ${messageOf(error)}`),
       })
     },
-    [project, scene, manifest, dataUrl, onError],
+    [project, scene, scenes, manifest, dataUrl, onError],
   )
 
   return (

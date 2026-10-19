@@ -338,6 +338,404 @@ describe('buscas e mapa', () => {
   })
 })
 
+describe('onStart', () => {
+  test('roda uma vez antes do primeiro update, e não repete', () => {
+    const scene = new Scene()
+    const order: string[] = []
+
+    const entity = scene.add(new Counter(0, 0))
+    entity.onStart = () => order.push('start')
+    entity.update = () => order.push('update')
+
+    scene.update(FIXED_STEP)
+    scene.update(FIXED_STEP)
+
+    expect(order).toEqual(['start', 'update', 'update'])
+  })
+
+  test('a cena já está montada no onStart: a entidade enxerga as outras', () => {
+    const scene = new Scene()
+    let seen = 0
+
+    const first = scene.add(new Counter(0, 0))
+    first.onStart = () => {
+      seen = scene.find(Counter).length
+    }
+    scene.add(new Counter(100, 0))
+
+    scene.update(FIXED_STEP)
+
+    expect(seen).toBe(2)
+  })
+
+  test('entidade criada durante o passo começa antes do primeiro update dela', () => {
+    const scene = new Scene()
+    const order: string[] = []
+
+    const parent = scene.add(new Counter(0, 0))
+    const child = new Counter(500, 0)
+    child.onStart = () => order.push('start do filho')
+    child.update = () => order.push('update do filho')
+
+    let added = false
+    parent.update = () => {
+      if (added) return
+      scene.add(child)
+      added = true
+    }
+
+    scene.update(FIXED_STEP)
+    expect(order).toEqual(['start do filho'])
+
+    scene.update(FIXED_STEP)
+    expect(order).toEqual(['start do filho', 'update do filho'])
+  })
+
+  test('quem nasce no passo começa antes de receber contato', () => {
+    const scene = new Scene()
+    const order: string[] = []
+
+    const parent = scene.add(new Counter(0, 0))
+    const child = new Toucher(0, 0)
+    child.onStart = () => order.push('start')
+    child.onCollide = () => order.push('collide')
+
+    let added = false
+    parent.update = () => {
+      if (added) return
+      scene.add(child)
+      added = true
+    }
+
+    scene.update(FIXED_STEP)
+
+    expect(order[0]).toBe('start')
+    expect(order).toContain('collide')
+  })
+
+  test('quem nasce dentro de um onCollide não recebe contato antes do onStart', () => {
+    const scene = new Scene()
+    const order: string[] = []
+
+    const parent = scene.add(new Toucher(0, 0))
+    scene.add(new Toucher(0, 0))
+
+    const child = new Toucher(0, 0)
+    child.onStart = () => order.push('start')
+    child.onCollide = () => order.push('collide')
+
+    let added = false
+    parent.onCollide = () => {
+      if (added) return
+      scene.add(child)
+      added = true
+    }
+
+    scene.update(FIXED_STEP)
+
+    // Nasceu no meio da checagem: não bate neste passo, nem começa neste passo.
+    expect(added).toBe(true)
+    expect(order).toEqual([])
+    expect(child.hasStarted).toBe(false)
+
+    scene.update(FIXED_STEP)
+
+    expect(order[0]).toBe('start')
+    expect(order).toContain('collide')
+  })
+
+  test('onStart que mata a entidade impede o update dela no mesmo passo', () => {
+    const scene = new Scene()
+    const entity = scene.add(new Counter(0, 0))
+    entity.onStart = () => entity.destroy()
+
+    scene.update(FIXED_STEP)
+
+    expect(entity.updates).toBe(0)
+    expect(scene.entities).toEqual([])
+  })
+
+  test('onStart que acrescenta entidade também monta a nova', () => {
+    const scene = new Scene()
+    const order: string[] = []
+
+    const parent = scene.add(new Counter(0, 0))
+    const child = new Counter(500, 0)
+    child.onStart = () => order.push('start do filho')
+
+    parent.onStart = () => {
+      scene.add(child)
+    }
+
+    scene.update(FIXED_STEP)
+
+    expect(order).toEqual(['start do filho'])
+    expect(child.hasStarted).toBe(true)
+  })
+})
+
+describe('ordem de desenho', () => {
+  test('a camada manda no desenho, e o update continua na ordem de entrada', () => {
+    const scene = new Scene()
+    const order: Entity[] = []
+
+    const front = scene.add(new Counter(0, 0))
+    front.layer = 10
+    const back = scene.add(new Counter(100, 0))
+    back.layer = -1
+    const middle = scene.add(new Counter(200, 0))
+
+    for (const entity of [front, back, middle]) {
+      entity.update = () => order.push(entity)
+    }
+
+    scene.update(FIXED_STEP)
+
+    expect(scene.drawOrder).toEqual([back, middle, front])
+    expect(scene.entities).toEqual([front, back, middle])
+    expect(order).toEqual([front, back, middle])
+  })
+
+  test('o índice já sai ordenado antes do primeiro passo', () => {
+    const scene = new Scene()
+
+    // É o caso real: o carregador escolhe a camada, acrescenta, e o primeiro quadro
+    // é desenhado antes de existir um passo para ordenar nada.
+    const front = new Counter(0, 0)
+    front.layer = 10
+    const back = new Counter(100, 0)
+    back.layer = -1
+    const middle = new Counter(200, 0)
+
+    scene.add(front)
+    scene.add(back)
+    scene.add(middle)
+
+    expect(scene.drawOrder).toEqual([back, middle, front])
+  })
+
+  test('empate de camada desenha na ordem de entrada', () => {
+    const scene = new Scene()
+    const first = scene.add(new Counter(0, 0))
+    const second = scene.add(new Counter(100, 0))
+    const third = scene.add(new Counter(200, 0))
+
+    expect(scene.drawOrder).toEqual([first, second, third])
+  })
+
+  test('camada mudada em tempo de jogo vale no passo', () => {
+    const scene = new Scene()
+    const first = scene.add(new Counter(0, 0))
+    const second = scene.add(new Counter(100, 0))
+
+    first.layer = 5
+    scene.update(FIXED_STEP)
+
+    expect(scene.drawOrder).toEqual([second, first])
+  })
+
+  test('quem sobe de camada e volta recupera o lugar pela ordem de entrada', () => {
+    const scene = new Scene()
+    const first = scene.add(new Counter(0, 0))
+    const second = scene.add(new Counter(100, 0))
+
+    first.layer = 5
+    scene.update(FIXED_STEP)
+    expect(scene.drawOrder).toEqual([second, first])
+
+    first.layer = 0
+    scene.update(FIXED_STEP)
+    expect(scene.drawOrder).toEqual([first, second])
+  })
+
+  test('o empate segue a ordem de entrada também depois de outra entrar e outra sair', () => {
+    const scene = new Scene()
+    const first = scene.add(new Counter(0, 0))
+    const second = scene.add(new Counter(100, 0))
+    const third = scene.add(new Counter(200, 0))
+
+    second.layer = 5
+    scene.update(FIXED_STEP)
+    scene.remove(first)
+    const fourth = scene.add(new Counter(300, 0))
+    second.layer = 0
+    scene.update(FIXED_STEP)
+
+    expect(scene.drawOrder).toEqual([second, third, fourth])
+  })
+
+  test('quem morre sai do índice de desenho junto com a lista', () => {
+    const scene = new Scene()
+    const kept = scene.add(new Counter(0, 0))
+    const doomed = scene.add(new Counter(100, 0))
+    doomed.layer = -5
+
+    doomed.update = () => doomed.destroy()
+    scene.update(FIXED_STEP)
+
+    expect(scene.entities).toEqual([kept])
+    expect(scene.drawOrder).toEqual([kept])
+  })
+
+  test('remover fora do passo tira das duas listas', () => {
+    const scene = new Scene()
+    const kept = scene.add(new Counter(0, 0))
+    const dropped = scene.add(new Counter(100, 0))
+
+    scene.remove(dropped)
+
+    expect(scene.entities).toEqual([kept])
+    expect(scene.drawOrder).toEqual([kept])
+  })
+
+  test('entidade criada no passo entra no índice já ordenada', () => {
+    const scene = new Scene()
+    const parent = scene.add(new Counter(0, 0))
+    const child = new Counter(500, 0)
+    child.layer = -2
+
+    let added = false
+    parent.update = () => {
+      if (added) return
+      scene.add(child)
+      added = true
+    }
+
+    scene.update(FIXED_STEP)
+
+    expect(scene.drawOrder).toEqual([child, parent])
+  })
+})
+
+describe('desmonte da cena', () => {
+  test('dispose avisa cada entidade e esvazia as duas listas', () => {
+    const scene = new Scene()
+    const destroyed: Entity[] = []
+
+    const first = scene.add(new Counter(0, 0))
+    const second = scene.add(new Counter(100, 0))
+    first.onDestroy = () => destroyed.push(first)
+    second.onDestroy = () => destroyed.push(second)
+
+    const map = scene.add(new TileMap([[1]], { tileSize: 32 }))
+
+    scene.dispose()
+
+    expect(destroyed).toEqual([first, second])
+    expect(scene.entities).toEqual([])
+    expect(scene.drawOrder).toEqual([])
+    expect(scene.tileMap).toBeNull()
+    expect(scene.isSolid(0, 0)).toBe(false)
+    expect(map.alive).toBe(false)
+  })
+
+  test('dispose não chama onDestroy de quem saiu por remove', () => {
+    const scene = new Scene()
+    let destroyCalls = 0
+
+    const removed = scene.add(new Counter(0, 0))
+    removed.onDestroy = () => {
+      destroyCalls++
+    }
+    const trigger = scene.add(new Counter(100, 0))
+    trigger.update = () => {
+      throw new Error('falha no script')
+    }
+
+    // Um passo que lançou deixa a remoção pendente na cena, como no jogo real.
+    removed.update = () => scene.remove(removed)
+    expect(() => scene.update(FIXED_STEP)).toThrow('falha no script')
+
+    scene.dispose()
+
+    expect(destroyCalls).toBe(0)
+    expect(scene.entities).toEqual([])
+  })
+
+  test('dispose paga o onDestroy que ficou pendente de um passo que lançou', () => {
+    const scene = new Scene()
+    let destroyCalls = 0
+
+    const doomed = scene.add(new Counter(0, 0))
+    doomed.onDestroy = () => {
+      destroyCalls++
+    }
+
+    const thrower = scene.add(new Counter(100, 0))
+    thrower.update = () => {
+      doomed.destroy()
+      throw new Error('falha no script')
+    }
+
+    expect(() => scene.update(FIXED_STEP)).toThrow('falha no script')
+    expect(destroyCalls).toBe(0)
+
+    scene.dispose()
+    expect(destroyCalls).toBe(1)
+  })
+
+  test('entidade acrescentada dentro de um onDestroy também sai no dispose', () => {
+    const scene = new Scene()
+    const late = new Counter(500, 0)
+    let lateDestroyed = 0
+
+    const first = scene.add(new Counter(0, 0))
+    first.onDestroy = () => {
+      scene.add(late)
+    }
+    late.onDestroy = () => {
+      lateDestroyed++
+    }
+
+    scene.dispose()
+
+    expect(lateDestroyed).toBe(1)
+    expect(scene.entities).toEqual([])
+    expect(scene.drawOrder).toEqual([])
+  })
+
+  test('desmontar no meio do passo é erro, e o erro diz o que fazer', () => {
+    const scene = new Scene()
+    const entity = scene.add(new Counter(0, 0))
+    entity.update = () => scene.dispose()
+
+    expect(() => scene.update(FIXED_STEP)).toThrow('fora do update')
+  })
+})
+
+describe('o jogo visto pela cena', () => {
+  test('cena solta tem um jogo inerte, que não quebra o script', () => {
+    const scene = new Scene()
+    const entity = scene.add(new Entity(0, 0))
+
+    expect(entity.game.isPaused).toBe(false)
+    expect(() => entity.game.goToScene('fase-2')).not.toThrow()
+    expect(() => entity.game.restartScene()).not.toThrow()
+    expect(() => entity.game.quit()).not.toThrow()
+  })
+
+  test('a cena aceita o jogo de fora, e a entidade chega nele', () => {
+    const calls: string[] = []
+    const game = {
+      isPaused: false,
+      goToScene: (name: string) => calls.push(`goToScene:${name}`),
+      restartScene: () => calls.push('restartScene'),
+      pause: () => calls.push('pause'),
+      resume: () => calls.push('resume'),
+      quit: () => calls.push('quit'),
+    }
+
+    const scene = new Scene(undefined, undefined, undefined, game)
+    const entity = scene.add(new Entity(0, 0))
+
+    entity.game.goToScene('fase-2')
+    entity.game.pause()
+
+    expect(scene.game).toBe(game)
+    expect(calls).toEqual(['goToScene:fase-2', 'pause'])
+  })
+})
+
 describe('som da cena', () => {
   test('a entidade chega ao som sem ninguém ligar nada à mão', () => {
     const scene = new Scene()

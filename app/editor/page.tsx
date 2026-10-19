@@ -1,63 +1,47 @@
 'use client'
 
-import { useState } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 
-import { FOLDERS, blocksPathFor, scenePath } from '@/app/project/format'
-import { openProject } from '@/app/project/open'
-import { saveScene } from '@/app/project/save'
-import { readBlockSources, readScriptSources } from '@/app/project/scripts'
 import { projectStore } from '@/app/project/store'
 
 import { AssetPanel } from './AssetPanel'
 import { BlocksView } from './BlocksView'
 import { CodeEditor } from './CodeEditor'
 import { Console } from './Console'
-import { exportFailure, exportMessages } from './exportResult'
 import { Inspector } from './Inspector'
+import { MenuBar } from './MenuBar'
+import { createPauseWatch } from './pauseWatch'
 import { Play } from './Play'
 import { SceneTree } from './SceneTree'
 import { SceneView } from './SceneView'
-import { unsavedBlocks, unsavedParts, unsavedScripts, useEditor } from './store'
+import { unsavedBlocks, unsavedScripts, useEditor } from './store'
+import { Toolbar } from './Toolbar'
+import { exitGuard, warnsOnUnload } from './unsavedGuard'
 
-type Tab = 'scene' | 'code' | 'blocks'
+import type { ActionHooks, Tab } from './actions'
+import type { MenuState } from './commands'
 
-const BUTTON =
-  'rounded px-3 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40'
-
-const TAB = 'rounded px-3 py-1 text-sm'
-
-function TabButton({
-  active,
-  disabled,
-  onClick,
-  children,
-}: {
-  active: boolean
-  disabled: boolean
-  onClick: () => void
-  children: string
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className={`${TAB} ${active ? 'bg-neutral-700 text-neutral-100' : 'text-neutral-400 hover:text-neutral-200'} disabled:opacity-40`}
-    >
-      {children}
-    </button>
-  )
-}
-
-function describe(problem: unknown): string {
-  return problem instanceof Error ? problem.message : String(problem)
-}
+// No servidor não existe partida de que ler a pausa; até o jogo aparecer, vale a intenção
+// do clique. É função fixa para a hidratação não divergir do que o servidor pintou.
+const NO_GAME = (): boolean | null => null
 
 export default function EditorPage() {
   const [tab, setTab] = useState<Tab>('scene')
   const [playing, setPlaying] = useState(false)
+  const [paused, setPaused] = useState(false)
   const [busy, setBusy] = useState(false)
   const [exporting, setExporting] = useState(false)
+
+  // A ponte com a pausa do jogo nasce uma vez e vive enquanto a página viver: quem a liga à
+  // partida é o `Play`, e remontar a prévia não pode criar outra.
+  const [pauseWatch] = useState(createPauseWatch)
+
+  // A pausa de verdade é a do jogo, que muda sem passar pelo botão: a troca de cena solta o
+  // laço por dentro, e o script chama game.pause() quando quer. Vem pelo subscribe do próprio
+  // jogo, e só o quadro em que ela mudou chega até aqui. Sem partida, é `null`, e aí quem
+  // responde é a intenção do clique.
+  const livePaused = useSyncExternalStore(pauseWatch.subscribe, pauseWatch.read, NO_GAME)
+  const pausedNow = livePaused ?? paused
 
   const project = useEditor((state) => state.project)
   const root = useEditor((state) => state.root)
@@ -66,132 +50,77 @@ export default function EditorPage() {
   const blocksDirty = useEditor((state) => unsavedBlocks(state).length)
   const generation = useEditor((state) => state.generation)
   const openScript = useEditor((state) => state.openScript)
+  const messageCount = useEditor((state) => state.messages.length)
 
   const dirty = sceneDirty || scriptsDirty > 0 || blocksDirty > 0
 
-  const open = async () => {
-    const editor = useEditor.getState()
+  // Fechar a janela é a saída que não passa por botão nosso, e sem isto ela descartava a
+  // edição calada. O ouvinte entra uma vez e lê o store no momento do evento, em vez de
+  // depender de `dirty`: assinar de novo a cada tecla digitada no script seria trocar
+  // ouvinte dezenas de vezes por frase escrita. Quem decide se este ouvinte entra é o
+  // `warnsOnUnload`, e lá está dito por que no aplicativo ele fica de fora.
+  useEffect(() => {
+    if (!warnsOnUnload(window.stealthy !== undefined)) return
 
-    // Trocar de projeto joga fora o que não foi gravado, então quem decide é o usuário.
-    const parts = unsavedParts(editor)
-    const warning = `Há mudanças não salvas em ${parts.join(', ')}. Abrir outro projeto mesmo assim?`
+    const confirmExit = (event: BeforeUnloadEvent) => {
+      const guard = exitGuard(useEditor.getState())
+      if (!guard.blocked) return
 
-    if (parts.length > 0 && !window.confirm(warning)) return
-
-    setBusy(true)
-    try {
-      const store = projectStore()
-      const chosen = await store.pick()
-      if (chosen === null) return
-
-      const opened = await openProject(store, chosen)
-      const [assets, scripts, blocks] = await Promise.all([
-        store.list(FOLDERS.assets),
-        readScriptSources(store),
-        readBlockSources(store),
-      ])
-
-      editor.opened(opened, assets, scripts, blocks)
-      editor.log('info', `Projeto "${opened.project.name}" aberto em ${opened.root}.`)
-      setTab('scene')
-      setPlaying(false)
-    } catch (problem) {
-      // O projeto que já estava aberto continua aberto: falhar ao ler outro arquivo
-      // não pode fechar, e muito menos descartar, o trabalho em andamento.
-      editor.log('erro', describe(problem))
-    } finally {
-      setBusy(false)
+      event.preventDefault()
+      // O navegador mostra a frase dele, não a nossa; mas sem atribuir `returnValue` o
+      // Chrome não abre pergunta nenhuma. A frase fica para quem pode mostrá-la.
+      event.returnValue = guard.warning
     }
+
+    window.addEventListener('beforeunload', confirmExit)
+    return () => window.removeEventListener('beforeunload', confirmExit)
+  }, [])
+
+  // Começar ou parar uma partida devolve a intenção para "rodando", e é feito aqui, no mesmo
+  // evento, em vez de num efeito que corrigiria o estado depois. Estável porque o `Play` a
+  // recebe como alça do `quit()`, e alça que troca de identidade a cada render reinscreve o
+  // jogo sem motivo.
+  const changePlaying = useCallback((value: boolean) => {
+    setPlaying(value)
+    setPaused(false)
+  }, [])
+
+  // O jogo chamou quit(): a partida acabou, e a prévia sai da tela. Sem isto a barra
+  // continuava oferecendo Parar e Pausar para um laço que já tinha parado.
+  const quitPlaying = useCallback(() => changePlaying(false), [changePlaying])
+
+  // `paused` é só a intenção do clique, e serve enquanto não há partida de que ler — entre o
+  // Jogar e o primeiro quadro, por exemplo. Quem congela o jogo é o `apply`, e o lado do
+  // pedido sai do estado de verdade: entre dois cliques, o script ou uma troca de cena podem
+  // ter mexido na pausa, e aí inverter o clique anterior pediria o que já está valendo.
+  const hooks: ActionHooks = {
+    setBusy,
+    setTab,
+    setPlaying: changePlaying,
+    setExporting,
+    togglePaused: () => {
+      const next = !pausedNow
+      setPaused(next)
+      pauseWatch.apply(next)
+    },
   }
 
-  const save = async () => {
-    const editor = useEditor.getState()
-    const written = editor.scene
-    if (written === null || editor.sceneName === null) return
-
-    setBusy(true)
-    try {
-      const store = projectStore()
-
-      const waiting = unsavedScripts(editor)
-
-      for (const file of waiting) {
-        // O texto é lido antes da gravação e marcado depois dela, um arquivo por vez:
-        // falhar no terceiro não pode deixar os dois primeiros parecendo não salvos.
-        const source = editor.scripts[file]
-        await store.writeFile(file, source)
-        editor.scriptsSaved({ [file]: source })
-      }
-
-      if (waiting.length > 0) editor.log('info', `Gravado: ${waiting.join(', ')}.`)
-
-      // Os blocos são indexados pelo script; o arquivo gravado é o .blocos.json dele.
-      const assembled = unsavedBlocks(editor)
-
-      for (const script of assembled) {
-        const json = editor.blocks[script]
-        await store.writeFile(blocksPathFor(script), json)
-        editor.blocksSaved({ [script]: json })
-      }
-
-      if (assembled.length > 0) {
-        editor.log('info', `Gravado: ${assembled.map(blocksPathFor).join(', ')}.`)
-      }
-
-      const text = await saveScene(store, editor.sceneName, written, editor.rawScene)
-      editor.saved(text, written)
-      editor.log('info', `Gravado em ${scenePath(editor.sceneName)}.`)
-
-      if (store.kind === 'memory') {
-        editor.log(
-          'info',
-          'No navegador isto vive só enquanto a aba estiver aberta. Gravar em disco de verdade é no aplicativo.',
-        )
-      }
-    } catch (problem) {
-      editor.log('erro', describe(problem))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const exportGame = async () => {
-    const editor = useEditor.getState()
-    const bridge = window.stealthy
-    if (bridge === undefined) {
-      editor.log('info', 'Exportar o jogo é no aplicativo: o navegador não tem o que fazer aqui.')
-      return
-    }
-
-    // A pasta é montada do que está em disco: a pergunta vem antes de gastar os segundos da montagem.
-    const parts = unsavedParts(editor)
-    const warning = `Há mudanças não salvas em ${parts.join(', ')}. A pasta exportada terá o que está gravado em disco, sem elas. Exportar mesmo assim?`
-
-    if (parts.length > 0 && !window.confirm(warning)) return
-
-    // O rótulo muda antes da chamada, e sem esperar quadro de propósito: sem foco o navegador
-    // não entrega nenhum, e o fluxo que esperasse por pintura deixaria `busy` preso com
-    // trabalho só na memória. O seletor de pasta abre depois do `invoke` e espera o usuário,
-    // então o rótulo já está pintado muito antes de a montagem ocupar o processo principal.
-    setBusy(true)
-    setExporting(true)
-    try {
-      const outcome = await bridge.project.export()
-      for (const message of exportMessages(outcome)) {
-        editor.log(message.kind, message.text)
-      }
-    } catch (problem) {
-      // O canal levanta, em vez de devolver `problems`, quando não há projeto, quando a
-      // montagem não carrega ou para, e quando já há um pedido em voo.
-      editor.log('erro', exportFailure(problem))
-    } finally {
-      setBusy(false)
-      setExporting(false)
-    }
+  const menuState: MenuState = {
+    busy,
+    dirty,
+    playing,
+    exporting,
+    hasProject: project !== null,
+    storeKind: projectStore().kind,
+    tab,
+    paused: playing && pausedNow,
+    messageCount,
   }
 
   return (
     <main className="flex min-h-screen flex-col gap-4 bg-neutral-950 p-6 text-neutral-100">
+      <MenuBar state={menuState} hooks={hooks} />
+
       <header className="flex items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold tracking-tight">Editor</h1>
@@ -201,68 +130,7 @@ export default function EditorPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          {project !== null && (
-            <>
-              <div className="flex items-center gap-1 rounded bg-neutral-900 p-1">
-                <TabButton
-                  active={tab === 'scene'}
-                  disabled={playing}
-                  onClick={() => setTab('scene')}
-                >
-                  Cena
-                </TabButton>
-                <TabButton active={tab === 'code'} disabled={playing} onClick={() => setTab('code')}>
-                  Código
-                </TabButton>
-                <TabButton
-                  active={tab === 'blocks'}
-                  disabled={playing}
-                  onClick={() => setTab('blocks')}
-                >
-                  Blocos
-                </TabButton>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setPlaying(!playing)}
-                disabled={exporting}
-                className={`${BUTTON} bg-neutral-800 text-neutral-100 hover:bg-neutral-700`}
-              >
-                {playing ? 'Parar' : 'Jogar'}
-              </button>
-            </>
-          )}
-
-          <button
-            type="button"
-            onClick={save}
-            disabled={busy || !dirty}
-            className={`${BUTTON} bg-neutral-800 text-neutral-100 hover:bg-neutral-700`}
-          >
-            Salvar
-          </button>
-
-          <button
-            type="button"
-            onClick={exportGame}
-            disabled={busy || playing || project === null || projectStore().kind !== 'electron'}
-            title={playing ? 'Pare o jogo para exportar.' : undefined}
-            className={`${BUTTON} bg-neutral-800 text-neutral-100 hover:bg-neutral-700`}
-          >
-            {exporting ? 'Exportando…' : 'Exportar'}
-          </button>
-
-          <button
-            type="button"
-            onClick={open}
-            disabled={busy}
-            className={`${BUTTON} bg-emerald-500 text-neutral-950 hover:bg-emerald-400`}
-          >
-            Abrir projeto
-          </button>
-        </div>
+        <Toolbar state={menuState} hooks={hooks} />
       </header>
 
       {project === null ? (
@@ -271,7 +139,7 @@ export default function EditorPage() {
         <div className="grid flex-1 grid-cols-1 gap-4 lg:grid-cols-[1fr_20rem]">
           <div className="flex min-w-0 flex-col gap-4">
             {playing ? (
-              <Play key={generation} />
+              <Play key={generation} paused={paused} watch={pauseWatch} onQuit={quitPlaying} />
             ) : tab === 'scene' ? (
               <SceneView />
             ) : tab === 'code' ? (

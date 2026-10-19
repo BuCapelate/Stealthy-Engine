@@ -1,6 +1,6 @@
 import { moveAndCollide, overlaps } from './Collision'
 import { box } from './shapes'
-import { DEFAULT_ENTITY_COLOR, DEFAULT_HITBOX_SIZE } from './settings'
+import { DEFAULT_ENTITY_COLOR, DEFAULT_HITBOX_SIZE, DEFAULT_LAYER } from './settings'
 
 import type { Animation } from './Animation'
 import type { Save } from './Save'
@@ -10,6 +10,25 @@ import type { Collidable, InputState, Shape } from './types'
 
 /** Construtor de entidade, usado para buscar por tipo na cena. */
 export type EntityClass<T extends Entity = Entity> = abstract new (...args: never[]) => T
+
+/**
+ * O que a entidade enxerga do jogo: trocar de cena, pausar e terminar. É um contrato
+ * e não a classe Game, para a entidade não depender de quem manda no tempo.
+ */
+export interface EntityGame {
+  /** O jogo está pausado? */
+  readonly isPaused: boolean
+  /** Troca para a cena com este nome, ao fim do passo. */
+  goToScene(name: string): void
+  /** Recomeça a cena atual do zero, ao fim do passo. */
+  restartScene(): void
+  /** Congela o tempo do jogo sem desmontar a cena. */
+  pause(): void
+  /** Volta a andar depois de pause(). */
+  resume(): void
+  /** Encerra o jogo e devolve o controle a quem o hospeda. */
+  quit(): void
+}
 
 /**
  * O que a entidade enxerga da cena. Existe para a entidade depender de um contrato
@@ -24,6 +43,8 @@ export interface EntityScene {
   readonly sound: Sound
   /** O progresso do jogo, que sobrevive a fechar e abrir de novo. */
   readonly save: Save
+  /** O jogo que contém esta cena: trocar de cena, pausar e terminar. */
+  readonly game: EntityGame
   /** Coloca uma entidade na cena. */
   add<T extends Entity>(entity: T): T
   /** Tira uma entidade da cena sem disparar onDestroy. */
@@ -38,7 +59,7 @@ export interface EntityScene {
 
 /**
  * Qualquer coisa que existe na cena. Estenda para dar comportamento próprio,
- * sobrescrevendo update, onCollide e onDestroy.
+ * sobrescrevendo onStart, update, onCollide e onDestroy.
  */
 export class Entity implements Collidable {
   /** Posição horizontal em pixels de mundo. */
@@ -65,8 +86,14 @@ export class Entity implements Collidable {
   /** Entidades sem colisão são desenhadas, mas ignoradas na checagem de contato. */
   collidable = true
 
+  /** Camada de desenho: camada maior aparece por cima. Mudar reordena no próximo passo; com o jogo pausado, nada muda. */
+  layer: number = DEFAULT_LAYER
+
   /** Vira falso em destroy(); a cena remove entre passos, nunca durante o laço. */
   alive = true
+
+  /** Já começou? É verdadeiro depois que onStart rodou. Só leia; não zere. */
+  hasStarted = false
 
   /** A cena que contém esta entidade. Só existe depois de scene.add(). */
   scene!: EntityScene
@@ -80,6 +107,14 @@ export class Entity implements Collidable {
   get input(): InputState {
     return this.scene.input
   }
+
+  /** O jogo desta entidade: use para trocar de cena, pausar ou terminar. */
+  get game(): EntityGame {
+    return this.scene.game
+  }
+
+  /** Chamado uma vez, antes do primeiro update desta entidade, já com a cena montada. */
+  onStart(): void {}
 
   /** Chamado uma vez por passo fixo. O step vem em segundos. */
   update(step: number): void {

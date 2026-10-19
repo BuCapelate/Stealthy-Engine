@@ -66,11 +66,16 @@ export class Sound {
     this.music = null
   }
 
-  /** Cala tudo: música, efeitos ainda soando, e esquece os carregados. */
-  stopAll(): void {
+  /** Cala a música e os efeitos que ainda soam, mas mantém os sons carregados para tocar de novo. */
+  silence(): void {
     this.stopMusic()
     for (const voice of this.voices) voice.pause()
     this.voices.clear()
+  }
+
+  /** Cala tudo: música, efeitos ainda soando, e esquece os carregados. */
+  stopAll(): void {
+    this.silence()
     this.clips.clear()
   }
 }

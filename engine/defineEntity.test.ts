@@ -8,6 +8,8 @@ import { defineEntity } from './defineEntity'
 import { box } from './shapes'
 import { FIXED_STEP } from './settings'
 
+import type { EntityConfig } from './defineEntity'
+
 const Coin = defineEntity({
   hitbox: box(8, 8),
   value: 10,
@@ -102,6 +104,69 @@ describe('defineEntity', () => {
     expect(coin.taken).toBe(true)
     expect(scene.find(Coin)).toEqual([coin])
     expect(scene.find(Player)).toEqual([player])
+  })
+
+  test('onStart declarado no config roda uma vez, antes do update', () => {
+    const order: string[] = []
+    const Door = defineEntity({
+      hitbox: box(8, 8),
+      onStart() {
+        order.push('start')
+      },
+      update() {
+        order.push('update')
+      },
+    })
+
+    const scene = new Scene()
+    const door = scene.add(new Door(0, 0))
+
+    scene.update(FIXED_STEP)
+    scene.update(FIXED_STEP)
+
+    expect(door.hasStarted).toBe(true)
+    expect(order).toEqual(['start', 'update', 'update'])
+  })
+
+  test('todo gancho vai para o protótipo, e nenhum vira campo da instância', () => {
+    const Door = defineEntity({
+      hitbox: box(8, 8),
+      onStart() {},
+      update() {},
+      onCollide() {},
+      onDestroy() {},
+    })
+
+    const door = new Door()
+    const prototype = Object.getPrototypeOf(door) as object
+
+    // Gancho esquecido na lista HOOKS vira cópia da função por entidade: funciona, e
+    // some do protótipo. É este o sinal que o teste prende.
+    for (const hook of ['onStart', 'update', 'onCollide', 'onDestroy']) {
+      expect(Object.hasOwn(door, hook)).toBe(false)
+      expect(Object.hasOwn(prototype, hook)).toBe(true)
+    }
+  })
+
+  test('o config aceita onStart e layer pelo tipo, não só em tempo de execução', () => {
+    // Falha no tsc se onStart ou layer saírem de EntityConfig: o gancho precisa dos
+    // dois lugares, EntityConfig e HOOKS.
+    const config: EntityConfig = { layer: 3, onStart() {} }
+
+    expect(config.layer).toBe(3)
+    expect(typeof config.onStart).toBe('function')
+  })
+
+  test('a camada declarada no config manda na ordem de desenho', () => {
+    const Ground = defineEntity({ hitbox: box(16, 16), layer: -1 })
+    const Cloud = defineEntity({ hitbox: box(16, 16), layer: 2 })
+
+    const scene = new Scene()
+    const cloud = scene.add(new Cloud(0, 0))
+    const ground = scene.add(new Ground(0, 0))
+
+    expect(scene.drawOrder).toEqual([ground, cloud])
+    expect(scene.entities).toEqual([cloud, ground])
   })
 
   test('sem ganchos, a entidade fica parada e continua na cena', () => {

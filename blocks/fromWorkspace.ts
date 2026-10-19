@@ -1,6 +1,16 @@
 import { BlockError } from './generate'
 
-import type { BlockScript, Handler, Statement, Value, Variable } from './model'
+import type {
+  ArithmeticOperator,
+  BlockScript,
+  ComparisonOperator,
+  Condition,
+  Handler,
+  LogicOperator,
+  Statement,
+  Value,
+  Variable,
+} from './model'
 
 /**
  * Lê o que o Blockly salvou e devolve o modelo de blocos.
@@ -31,6 +41,39 @@ export interface SavedWorkspace {
 
 const UNREADABLE = 'o arquivo de blocos tem uma peça que não dá para ler.'
 
+/**
+ * Quantas peças podem estar encaixadas umas dentro das outras. Ninguém monta isso à mão;
+ * um arquivo que passa daqui foi gerado para estourar a pilha, e o erro tem de ser uma
+ * frase, porque só `BlockError` o editor sabe mostrar sem cair.
+ */
+const MAX_NESTING = 32
+
+const ARITHMETIC_OPERATORS = new Map<string, ArithmeticOperator>([
+  ['ADD', '+'],
+  ['MINUS', '-'],
+  ['MULTIPLY', '*'],
+  ['DIVIDE', '/'],
+])
+
+const COMPARISON_OPERATORS = new Map<string, ComparisonOperator>([
+  ['EQ', '==='],
+  ['NEQ', '!=='],
+  ['LT', '<'],
+  ['LTE', '<='],
+  ['GT', '>'],
+  ['GTE', '>='],
+])
+
+const LOGIC_OPERATORS = new Map<string, LogicOperator>([
+  ['AND', '&&'],
+  ['OR', '||'],
+])
+
+const BOOLEANS = new Map<string, boolean>([
+  ['TRUE', true],
+  ['FALSE', false],
+])
+
 /** Nome do bloco em português, para a mensagem de erro falar a língua da tela. */
 const LABELS: Record<string, string> = {
   stealthy_update: 'quando atualizar',
@@ -45,6 +88,13 @@ const LABELS: Record<string, string> = {
   stealthy_axis_speed: 'teclado',
   stealthy_save_set: 'guardar no save',
   stealthy_save_get: 'valor do save',
+  stealthy_if: 'se',
+  stealthy_if_else: 'se ... senão',
+  stealthy_compare: 'comparar',
+  stealthy_logic: 'e / ou',
+  stealthy_not: 'não',
+  stealthy_boolean: 'verdadeiro / falso',
+  stealthy_arithmetic: 'conta',
   math_number: 'número',
 }
 
@@ -100,7 +150,46 @@ function plugged(block: SavedBlock, input: string): SavedBlock {
   return inner
 }
 
-function toValue(block: SavedBlock): Value {
+/** Sobe um nível de encaixe, ou diz que o arquivo passou do que dá para ler. */
+function deeper(depth: number): number {
+  if (depth >= MAX_NESTING) {
+    throw new BlockError(
+      `há peças demais encaixadas umas dentro das outras (mais de ${MAX_NESTING} níveis). Separe em partes menores.`,
+    )
+  }
+  return depth + 1
+}
+
+/** A opção escolhida no dropdown, traduzida; opção que esta versão não conhece vira frase. */
+function choice<T>(block: SavedBlock, field: string, options: Map<string, T>): T {
+  const picked = textField(block, field)
+  const found = options.get(picked)
+  if (found === undefined) {
+    throw new BlockError(
+      `o bloco "${labelOf(block)}" tem uma opção que não existe: "${picked}". Escolha outra na própria peça.`,
+    )
+  }
+  return found
+}
+
+const CONDITION_TYPES = new Set([
+  'stealthy_compare',
+  'stealthy_logic',
+  'stealthy_not',
+  'stealthy_boolean',
+])
+
+const VALUE_TYPES = new Set([
+  'math_number',
+  'stealthy_get',
+  'stealthy_axis_speed',
+  'stealthy_save_get',
+  'stealthy_arithmetic',
+])
+
+function toValue(block: SavedBlock, depth: number): Value {
+  const inner = deeper(depth)
+
   switch (block.type) {
     case 'math_number':
       return { kind: 'number', value: numberField(block, 'NUM') }
@@ -128,15 +217,68 @@ function toValue(block: SavedBlock): Value {
         fallback: numberField(block, 'FALLBACK'),
       }
 
+    case 'stealthy_arithmetic':
+      return {
+        kind: 'arithmetic',
+        operator: choice(block, 'OP', ARITHMETIC_OPERATORS),
+        left: toValue(plugged(block, 'A'), inner),
+        right: toValue(plugged(block, 'B'), inner),
+      }
+
     default:
-      throw new BlockError(`o bloco "${labelOf(block)}" não cabe num buraco de número.`)
+      throw new BlockError(
+        CONDITION_TYPES.has(block.type)
+          ? `o bloco "${labelOf(block)}" é uma condição, e este buraco pede um número.`
+          : `o bloco "${labelOf(block)}" não cabe num buraco de número.`,
+      )
   }
 }
 
-function toStatement(block: SavedBlock): Statement {
+function toCondition(block: SavedBlock, depth: number): Condition {
+  const inner = deeper(depth)
+
+  switch (block.type) {
+    case 'stealthy_compare':
+      return {
+        kind: 'compare',
+        operator: choice(block, 'OP', COMPARISON_OPERATORS),
+        left: toValue(plugged(block, 'A'), inner),
+        right: toValue(plugged(block, 'B'), inner),
+      }
+
+    case 'stealthy_logic':
+      return {
+        kind: 'logic',
+        operator: choice(block, 'OP', LOGIC_OPERATORS),
+        left: toCondition(plugged(block, 'A'), inner),
+        right: toCondition(plugged(block, 'B'), inner),
+      }
+
+    case 'stealthy_not':
+      return { kind: 'not', operand: toCondition(plugged(block, 'BOOL'), inner) }
+
+    case 'stealthy_boolean':
+      return { kind: 'boolean', value: choice(block, 'BOOL', BOOLEANS) }
+
+    default:
+      throw new BlockError(
+        VALUE_TYPES.has(block.type)
+          ? `o bloco "${labelOf(block)}" é um número, e este buraco pede uma condição.`
+          : `o bloco "${labelOf(block)}" não cabe num buraco de condição.`,
+      )
+  }
+}
+
+function toStatement(block: SavedBlock, depth: number): Statement {
+  const inner = deeper(depth)
+
   switch (block.type) {
     case 'stealthy_move':
-      return { kind: 'move', x: toValue(plugged(block, 'X')), y: toValue(plugged(block, 'Y')) }
+      return {
+        kind: 'move',
+        x: toValue(plugged(block, 'X'), inner),
+        y: toValue(plugged(block, 'Y'), inner),
+      }
 
     case 'stealthy_destroy':
       return { kind: 'destroy' }
@@ -145,14 +287,14 @@ function toStatement(block: SavedBlock): Statement {
       return {
         kind: 'setVariable',
         name: textField(block, 'NAME'),
-        to: toValue(plugged(block, 'VALUE')),
+        to: toValue(plugged(block, 'VALUE'), inner),
       }
 
     case 'stealthy_change':
       return {
         kind: 'changeVariable',
         name: textField(block, 'NAME'),
-        by: toValue(plugged(block, 'BY')),
+        by: toValue(plugged(block, 'BY'), inner),
       }
 
     case 'stealthy_sound':
@@ -162,7 +304,17 @@ function toStatement(block: SavedBlock): Statement {
       return {
         kind: 'saveSet',
         key: textField(block, 'KEY').trim(),
-        value: toValue(plugged(block, 'VALUE')),
+        value: toValue(plugged(block, 'VALUE'), inner),
+      }
+
+    case 'stealthy_if':
+    case 'stealthy_if_else':
+      return {
+        kind: 'if',
+        condition: toCondition(plugged(block, 'IF'), inner),
+        body: toBody(blockAt(block.inputs?.DO), inner),
+        otherwise:
+          block.type === 'stealthy_if_else' ? toBody(blockAt(block.inputs?.ELSE), inner) : [],
       }
 
     default:
@@ -174,18 +326,18 @@ function toStatement(block: SavedBlock): Statement {
  * A pilha de ações a partir de um bloco, seguindo o que vem encaixado embaixo. Peça
  * desativada no meio é pulada, e as de baixo dela continuam valendo, como no Blockly.
  */
-function toBody(first: SavedBlock | undefined): Statement[] {
+function toBody(first: SavedBlock | undefined, depth: number): Statement[] {
   const body: Statement[] = []
 
   for (let block = first; block !== undefined; block = blockAt(block.next)) {
-    if (!isDisabled(block)) body.push(toStatement(block))
+    if (!isDisabled(block)) body.push(toStatement(block, depth))
   }
 
   return body
 }
 
 function toHandler(block: SavedBlock): Handler {
-  const body = toBody(blockAt(block.inputs?.DO))
+  const body = toBody(blockAt(block.inputs?.DO), 0)
 
   if (block.type === 'stealthy_update') return { kind: 'update', body }
 
