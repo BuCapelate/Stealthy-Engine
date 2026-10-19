@@ -24,6 +24,7 @@ Receitas com a API pública.
 5. [Comportamento com TypeScript](usando/05-scripts.md)
 6. [O editor, de ponta a ponta](usando/06-o-editor.md)
 7. [Save: guardar o progresso](usando/07-save.md)
+8. [Trocar de cena, encerrar e sortear](usando/08-trocar-de-cena-e-sorteio.md)
 
 ## Blocos
 

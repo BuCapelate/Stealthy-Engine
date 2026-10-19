@@ -42,7 +42,8 @@ export default class Menu extends Entity {
 ```
 
 `save.has(nome)` diz se há algo guardado. `save.remove(nome)` apaga um valor, e `save.clear()` apaga
-tudo, como num "novo jogo".
+tudo, como num "novo jogo" — inclusive a [chave que a engine guarda
+sozinha](#uma-chave-que-não-é-sua-stealthyrandom).
 
 ## Quando grava
 
@@ -60,6 +61,33 @@ Entre marcar e gravar passa meio segundo: é a espera que junta várias chamadas
 seguidas numa escrita só no disco, em vez de uma a cada quadro. Fechar o jogo antes desse meio
 segundo passar não perde nada, porque fechar também dispara a gravação do que ainda estava
 esperando.
+
+## Uma chave que não é sua: `stealthy.random`
+
+Quem abrir o `save.json` de um jogo que sorteia vai achar uma chave que não escreveu:
+
+```json
+{ "recorde": 12, "stealthy.random": 2847561903 }
+```
+
+É a engine. `stealthy.random` guarda a posição do sorteio do jogo (`game.random`, explicado em
+[Trocar de cena, encerrar e sortear](08-trocar-de-cena-e-sorteio.md#sorteio-reprodutível)), para o
+jogo seguir a mesma sequência ao abrir de novo, em vez de sortear tudo do começo. Ela é gravada
+quando o jogo troca de cena, em `quit()` e quando a partida para.
+
+O que saber sobre ela:
+
+- **Não mexa nela, e não use esse nome para guardar coisa sua.** O prefixo `stealthy.` é da
+  engine. Apagar ou trocar o número muda a sequência dos sorteios do jogo; o resto do progresso
+  não é afetado.
+- **Ela só aparece em jogo que sorteia de verdade.** Se nada foi sorteado desde que o jogo abriu,
+  a engine não toca no save por causa dela, e um jogo que nunca usa save nem sorteio não cria
+  arquivo nenhum.
+- **O estado guardado manda mais que a semente.** O jogo abre com a semente dele, mas se o save
+  já tem `stealthy.random`, a sequência continua dali. Sem a chave, o sorteio começa da semente.
+- **`save.clear()` leva a chave junto, e a engine não a ressuscita.** Num "novo jogo" que apaga
+  tudo, a primeira gravação seguinte não devolve o estado antigo; quando o jogo abrir de novo
+  sem a chave, o sorteio recomeça da semente, como numa partida nova.
 
 ## Onde fica
 
@@ -147,4 +175,6 @@ houver …**. Nos blocos, o save guarda números.
 
 ---
 
-Anterior: [06 — O editor, de ponta a ponta](06-o-editor.md) · Índice: [../INDICE.md](../INDICE.md)
+Anterior: [06 — O editor, de ponta a ponta](06-o-editor.md) · Próximo:
+[08 — Trocar de cena, encerrar e sortear](08-trocar-de-cena-e-sorteio.md) · Índice:
+[../INDICE.md](../INDICE.md)

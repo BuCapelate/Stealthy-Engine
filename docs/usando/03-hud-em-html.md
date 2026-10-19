@@ -50,8 +50,14 @@ A camada não recebe cliques por padrão, para o canvas continuar recebendo os s
 precise ser clicado pede isso de volta:
 
 ```tsx
-<button className="pointer-events-auto" onClick={...}>Pausar</button>
+<button className="pointer-events-auto" onClick={...}>Som</button>
 ```
+
+> **Aviso: hoje esta HUD só aparece na prévia do editor.** O jogo exportado monta o
+> `<GameCanvas>` sem filhos (`app/jogo/page.tsx`), então placar, menu ou botão escritos aqui não
+> aparecem no jogo que você distribui. Nada neste guia promete o conserto. Enquanto isso, não
+> deixe o jogo depender de um botão em HTML, em especial um que chame `pause()`: leia
+> [Pausar: leia o aviso antes de usar](08-trocar-de-cena-e-sorteio.md#pausar-leia-o-aviso-antes-de-usar).
 
 ## Elementos presos a uma entidade
 
@@ -80,11 +86,13 @@ import { useGameInstance } from '@/app/state'
 
 const jogo = useGameInstance<MeuJogo>()
 
-<button onClick={() => jogo.pause()}>Pausar</button>
+<button onClick={() => jogo.sound.play('moeda')}>Tocar</button>
 ```
 
-`pause` congela o jogo sem parar de desenhar. `resume` volta. Também dá para tocar um som daqui,
-com `jogo.sound.play('moeda')`.
+Daqui dá para tocar um som, com `jogo.sound.play('moeda')`. `pause` e `resume` também existem,
+mas **não ensinamos a pausa por botão**: o botão só existe na prévia do editor (veja o aviso
+acima), e quem pausa sem ter por onde despausar deixa o jogador preso. Antes de usar, leia o
+aviso da página [08](08-trocar-de-cena-e-sorteio.md#pausar-leia-o-aviso-antes-de-usar).
 
 ---
 

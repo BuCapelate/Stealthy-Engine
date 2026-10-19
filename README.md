@@ -20,6 +20,8 @@ npm install
 npm run dev        # editor no navegador, em http://localhost:3000
 npm run desktop    # editor na janela Electron
 npm run check      # typecheck, lint e testes; roda também no pre-commit
+npm run engine:empacotar  # instalador da própria engine, em dist/engine
+npm run engine:pasta      # o mesmo, mas em pasta, sem instalador
 ```
 
 Requisitos: Node 24 ou superior, npm e git.

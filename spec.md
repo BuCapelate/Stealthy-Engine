@@ -86,7 +86,7 @@ Ambas produzem uma classe. `defineEntity` monta uma classe por baixo dos panos, 
 modelo mental; a forma de função é apenas menos cerimônia.
 
 ```ts
-import { Entity, defineEntity, box, circle } from 'stealthy-engine'
+import { Entity, defineEntity, box, circle } from 'stealthy'
 
 export class Player extends Entity {
   hitbox = box(10, 6)
@@ -107,8 +107,18 @@ export const Coin = defineEntity({
 
 #### Ganchos da entidade
 
-Três, e só três: `update(step)`, `onCollide(other)` e `onDestroy()`. A criação fica no
-construtor, que a linguagem já oferece.
+Quatro: `onStart()`, `update(step)`, `onCollide(other)` e `onDestroy()`. A decisão de 2026-09-09
+dizia «três, e só três», sem o `onStart`; ela não vale mais.
+
+O construtor continua sendo o lugar de **configurar a entidade**: hitbox, cor, velocidade. O
+`onStart` é o lugar de **montar o que depende da cena**, como achar outras entidades com
+`this.scene.find`, porque quando o construtor roda a entidade ainda não foi posta na cena. Ele roda
+**uma vez**, antes do primeiro `update` da entidade, e `hasStarted` vira verdadeiro antes de ele ser
+chamado (`engine/Scene.ts`, `start`). Quem nasce dentro de um `update` recebe o `onStart` ainda
+nesse passo, antes dos contatos, e o `update` dela fica para o passo seguinte; quem nasce dentro de
+um `onCollide` entra inteira no passo seguinte. Em nenhum caso o `onStart` chega depois de um
+`onCollide` da própria entidade. Se o `onStart` mata a própria entidade, ela não recebe `update`.
+Entidade já morta (`alive === false`) não é iniciada.
 
 `destroy()` marca a entidade como morta. A cena remove entre passos, nunca no meio do laço.
 Essa regra vem do protótipo e evita o bug clássico de mexer no array durante a iteração.
@@ -167,12 +177,13 @@ for (const target of scene.overlapping(bomb)) {
 
 | Módulo | Responsabilidade | Origem |
 |---|---|---|
-| `GameLoop` | passo fixo; quando atualiza, quando desenha; pausa ao perder foco | `GameLoop.ts` |
+| `GameLoop` | passo fixo; quando atualiza, quando desenha; `pause`/`resume` (ver a pausa, em aberto, abaixo) | `GameLoop.ts` |
 | `Input` | teclado e mouse viram ações nomeadas | `Controls.ts` |
 | `Collision` | retângulo e círculo; movimento eixo a eixo; funções puras | `Collision.ts`, ampliado |
 | `Renderer` | pinta no Canvas 2D; só lê | `Renderer.ts`, generalizado |
-| `Scene` | lista de entidades, remoção entre passos, buscas | `World.ts`, generalizado |
-| `Entity` | classe base com `update`, `onCollide`, `onDestroy` | `types.ts` e `Player.ts` |
+| `Scene` | lista de entidades, remoção entre passos, buscas, ordem de desenho por camada | `World.ts`, generalizado |
+| `Entity` | classe base com `onStart`, `update`, `onCollide`, `onDestroy`; `layer`, `hasStarted`, `game` | `types.ts` e `Player.ts` |
+| `random` | sorteio com semente, repetível, com estado que cabe no save | novo |
 | `TileMap` | grade de tiles, resposta de parede, desenho | extraído de `World.ts` |
 | `Sprite` / `Animation` | folha de sprites, quadros, tempo por quadro | novo |
 | `Sound` | tocar efeito, tocar música em laço, volume, parar | novo |
@@ -208,6 +219,105 @@ vê. A engine continua sem conhecer React, Next nem Electron.
 
 O JSDoc de `SaveStorage.write` deixou de mandar engolir erro: **erro que escapa dali é registrado**,
 pelo mesmo canal, **e a mudança continua marcada para a gravação seguinte**.
+
+#### Trocar de cena, encerrar, pausar e sortear (registrado em 2026-10-19, PL-5-01 e PL-5-03)
+
+Superfície pública nova, toda exportada por `engine/index.ts`. Cada símbolo é conferido no módulo
+que o define:
+
+| Símbolo | Onde | O que é |
+|---|---|---|
+| `SceneLoader` | `Game.ts` (tipo) | `(name: string, scene: Scene) => void`: quem povoa a cena nova |
+| `Game.setSceneLoader(loader)` | `Game.ts` | registra o carregador; sem ele, trocar de cena é erro |
+| `Game.goToScene(name)` | `Game.ts` | pede a troca; nome vazio ou que não é texto lança na hora |
+| `Game.restartScene()` | `Game.ts` | `goToScene` com o nome de agora; lança se o jogo não sabe o nome |
+| `Game.sceneName` | `Game.ts` | o nome da cena de agora (`''` se o jogo não recebeu `sceneName`) |
+| `Game.quit()` | `Game.ts` | grava o save e chama `onQuit`; sem `onQuit`, chama `stop()` |
+| `Game.pause()`, `resume()`, `isPaused` | `Game.ts` | repassam à pausa do `GameLoop` (ver a pausa, abaixo) |
+| `Game.random` | `Game.ts` | o sorteio do jogo, um `Random` |
+| `GameOptions.sceneName`, `seed`, `onQuit` | `Game.ts` | nome da cena inicial, semente, gancho de encerrar |
+| `createRandom(seed)` e o tipo `Random` | `random.ts` | `next()`, `int(min, max)`, `getState()`, `setState(state)` |
+| `Entity.layer` | `Entity.ts` | camada de desenho; maior aparece por cima |
+| `Entity.hasStarted` | `Entity.ts` | verdadeiro depois do `onStart` |
+| `DEFAULT_LAYER` (0), `DEFAULT_SEED` (1) | `settings.ts` | os padrões das duas coisas acima |
+
+**O que a entidade enxerga do jogo é `EntityGame`** (`Entity.ts`), com seis membros e só eles:
+`isPaused`, `goToScene`, `restartScene`, `pause`, `resume` e `quit`. `sceneName`, `random` e
+`setSceneLoader` são de `Game`, não de `EntityGame`: de dentro de um script, `this.game.sceneName` e
+`this.game.random` não compilam. `Scene.game` leva o jogo à entidade, e uma `Scene` montada sem
+jogo recebe um que não faz nada (`NO_GAME`).
+
+**A troca de cena** (`Game.applyPendingScene`):
+
+- `goToScene` só guarda o nome. A troca roda **entre passos**, em dois pontos do quadro: antes do
+  `update` e no `afterFrame`. O segundo existe porque o `update` não roda com o jogo pausado, e
+  sem ele a troca pedida de uma pausa não aconteceria. Duas chamadas no mesmo passo: vale a última.
+- Desmonta a cena velha com `Scene.dispose()`, que chama `onDestroy` de cada entidade (e de quem
+  nasceu dentro de um `onDestroy`); `sound.silence()` cala o que toca sem esquecer os sons
+  carregados; a câmera solta o alvo e perde o limite manual; a pausa é desfeita, então **a cena
+  nova nasce andando**.
+- A cena nova é instalada **antes** de o carregador rodar, para que ele, lendo `game.scene`, veja a
+  nova. Depois do carregador, o estado do sorteio é anotado no save.
+- Erro do carregador, falta de carregador ou `onDestroy` que lança passam pelo canal `onError` do
+  laço, com o lugar em pt-BR. Um `onDestroy` que lança não cancela a troca.
+- Quem registra o carregador em `app/` é `ProjectGame` (`app/project/load.ts`), a partir das
+  cenas do `projeto.json`. Cena pedida que não está lá dá erro em pt-BR que nomeia a cena e lista as
+  que existem; `sceneName` do jogo vem do `startScene` do projeto.
+
+**Encerrar.** `quit()` grava o save **antes** de chamar o gancho, porque quem hospeda pode fechar a
+janela dentro dele. `onQuit` que lança passa pelo `onError`. Hoje só o editor registra o gancho
+(`Play.tsx`: para a prévia, escreve no console «O jogo chamou quit(): a prévia parou.» e mostra um
+aviso no lugar do canvas). **O jogo exportado não registra `onQuit`** (`app/jogo/page.tsx`), então
+nele `quit()` para o laço e deixa a janela aberta. Fechar o aplicativo a partir do jogo exportado
+é **não definido**.
+
+**Pausa: em aberto, e o estado de hoje é uma armadilha.** Fatos do código, sem promessa:
+
+- `engine/GameLoop.ts:85-91` roda o `update` só quando não está pausado. Com o jogo pausado nenhum
+  `update` de entidade roda, então **o script não consegue se despausar**: a tecla que chamaria
+  `resume()` nunca é lida. `game.pause()` chamado de dentro de um script congela sem volta.
+- Quem despausa hoje precisa estar fora da cena. No editor, a barra de Pausar/Continuar lê a
+  pausa real do jogo (`app/editor/pauseWatch.ts`) e despausa. No jogo exportado
+  `app/jogo/page.tsx` monta o `GameCanvas` **sem `children`**, que é o slot de HUD
+  (`app/state/GameCanvas.tsx`), então não há HTML por onde chamar `resume()`.
+- Trocar de cena despausa (acima), mas o pedido de troca também precisa vir de quem ainda roda.
+- O conserto planejado, aprovado pelo usuário em plano próprio, **move a pausa do `GameLoop` para
+  a `Scene`**. O desenho dele não está decidido aqui e esta seção não o antecipa.
+
+Até o conserto, a pausa não é recurso a ensinar: a página
+`docs/usando/08-trocar-de-cena-e-sorteio.md` a descreve só atrás de um aviso. **O exemplo
+`examples/duas-cenas` ainda pausa de dentro do `update`** (`entidades.ts`, no `Heroi`), a receita que este
+parágrafo descreve como armadilha, e será corrigido junto do `planos/PL-5-05-pausa-na-cena.md`.
+`Game.pause()`, `resume()` e `isPaused` existem e funcionam como o
+JSDoc diz; o que falta é o caminho de volta para o script.
+
+**Sorteio.** `createRandom(seed)` devolve um gerador de estado de 32 bits sem sinal (o passo do
+`mulberry32`): a mesma semente dá a mesma sequência. Semente que não é número finito lança; `int`
+exige inteiros com `min <= max` e inclui os dois extremos. `next()` e `int()` não alocam, para
+poderem rodar no `update`. `Game.random` nasce de `GameOptions.seed` (ou `DEFAULT_SEED`) e **o
+estado que está no save vence a semente**: carregar um save continua a sequência de onde parou.
+O `projeto.json` não tem campo de semente, logo `game.random` de um projeto do editor começa
+sempre em `DEFAULT_SEED`; um campo para isso é **não definido**.
+
+**Chave reservada do save: `stealthy.random`** (`engine/Game.ts`, `RANDOM_STATE_KEY`). É o estado do
+`game.random`, um número, e entra no contrato do arquivo de save: quem abre o `save.json` de um
+jogo que sorteou encontra essa chave que o jogo não escreveu. Regras:
+
+- Só é gravada quando o estado **mudou** desde a última marca. Jogo que nunca sorteia não cria
+  save nem chave por causa dela.
+- É escrita ao fim de uma troca de cena, em `quit()` e em `stop()`, e sai pelo mesmo caminho de
+  qualquer `save.set`.
+- Se a chave existia e sumiu por um `save.clear()` (um «novo jogo»), a engine **não a
+  ressuscita** com o estado já avançado: a partida nova recomeça na semente.
+- O prefixo `stealthy.` é a reserva: um jogo que guarde `random` por conta própria não colide.
+  Outras chaves com esse prefixo são **não definidas**.
+- O `createRandom` que o script cria por conta própria **não** vai ao save sozinho; quem quiser
+  continuidade guarda o `getState()` e devolve com `setState()`.
+
+**Camada de desenho.** `Entity.layer` (padrão `DEFAULT_LAYER`, 0) ordena o desenho: camada maior
+fica por cima, e dentro da mesma camada vale a ordem de entrada na cena. A ordem é mantida por
+inserção ordenada (`Scene.ts`, `insertIntoDrawOrder` e `sortDrawOrder`). Mudar `layer` reordena no passo seguinte; com o jogo
+pausado, nada muda.
 
 #### O que ficou deliberadamente de fora da Fase 1
 
@@ -501,7 +611,11 @@ Blocos não ganham execução própria.
   cópia falhar o jogo não grava por cima e tenta de novo na gravação seguinte. O BOM no começo do
   arquivo é aceito na leitura. Save aceito é JSON de objeto de até 1 MB, e o temporário da
   gravação leva o pid, para duas cópias do mesmo jogo não trocarem o save pela metade uma da
-  outra. Dentro do editor o save dura só a partida. Nos blocos, só números.
+  outra. Dentro do editor o save dura só a partida. Nos blocos, só números. **O arquivo de save tem
+  uma chave reservada, `stealthy.random`**, que é o estado do sorteio do jogo e que a engine, e não
+  o usuário, escreve; as regras dela estão em §3.3, «Trocar de cena, encerrar, pausar e sortear». O
+  `save.json` de um jogo que sorteia tem, portanto, uma chave que o jogo não gravou; ler o arquivo
+  não deve tratá-la como lixo.
 
 ## 8. Índice de pendências
 
@@ -526,7 +640,17 @@ Abertas, esperando decisão do dono do projeto:
 | 2026-09-13 | Limitar com política de segurança de conteúdo a rede que o jogo exportado alcança | §7 |
 | 2026-09-13 | Liberar tela cheia, captura do mouse e F11 no jogo exportado, se algum jogo precisar | §7 |
 
-As duas são da Fase 4 e não travam nada do que já está feito.
+As duas primeiras são da Fase 4 e não travam nada do que já está feito. **As cinco seguintes são
+achados da auditoria de 2026-10-08, registrados em 2026-10-19, sem solução decidida aqui.** A
+da pausa já tem plano próprio autorizado; as outras ainda não têm plano.
+
+| Desde | O que falta | Onde está descrita |
+|---|---|---|
+| 2026-10-19 | O **jogo exportado não tem slot de HUD**: `app/jogo/page.tsx` passa `GameCanvas` sem `children` (`app/state/GameCanvas.tsx` documenta `children` como HUD, menus e elementos ancorados). Nenhum jogo exportado pode ter menu, diálogo ou tela de fim de fase em HTML, que é o modelo do §3.2. É a mais grave das abertas | §3.2 e §3.3 |
+| 2026-10-19 | A **pausa do script é armadilha**: `engine/GameLoop.ts:85-91` pula o `update` pausado, e o script não se despausa. Plano próprio autorizado; a pausa sai do `GameLoop` e vai para a `Scene` | §3.3 |
+| 2026-10-19 | A **família `game` falta nos blocos**: `pause`, `goToScene`, `restartScene` e `quit` não aparecem em nenhum dos 10 arquivos de `blocks/` (testes inclusos). A troca de cena só existe em TypeScript, então a promessa dos dois caminhos segue quebrada por esse motivo, por motivo diferente do que o CLAUDE.md §1 descreve hoje | §6 |
+| 2026-10-19 | **O aviso de fechar a janela não existe no aplicativo**: `electron/main.cjs` não escuta `close` nem `will-prevent-unload`, então `warnsOnUnload(true)` devolve `false` (`app/editor/unsavedGuard.ts`) e quem digita um script e clica no X perde tudo calado; no navegador, é avisado | §3.5 |
+| 2026-10-19 | Fechar o aplicativo a partir do jogo exportado: o `onQuit` não é registrado em `app/jogo/page.tsx`, e `quit()` só para o laço | §3.3 |
 
 Cada pendência é fechada por decisão explícita do dono do projeto e registrada em
 [memory.md](memory.md) com data.

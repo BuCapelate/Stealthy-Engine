@@ -1,5 +1,13 @@
 # Stealthy Engine — Briefing e estado vivo
 
+- **Atualização de 2026-10-19: a Fase 5 está em execução, não em plano.** O `PL-5-01` (HUD e
+  executável), o `PL-5-02` (blocos com condicional) e o `PL-5-03` (trocar de cena) estão aprovados e
+  com código no working tree, **ainda não commitado**; o gate estava verde com 1046 testes em 55
+  arquivos quando a rodada de correção fechou. A auditoria de 2026-10-08 voltou BLOQUEADO e esta é a
+  volta 1 de no máximo 2. Decisões 103 a 105; abertas, em "Pendências abertas de 2026-10-19", na
+  seção Pendências: o jogo exportado sem slot de HUD, a família `game` fora dos blocos, a pausa do
+  script e o aviso de fechar a janela no aplicativo. O parágrafo do `PL-5-01` acima fica como foi
+  escrito; vale a data desta linha.
 > Lido em toda sessão via [CLAUDE.md](CLAUDE.md). Guarda o que não é derivável do código:
 > decisões com data, progresso, pendências. Manter curto; o que virou código sai daqui.
 
@@ -158,7 +166,7 @@ de decidir. O desenho resultante está em [spec.md §3.2 e §3.3](spec.md):
 | 25 | HTML se liga ao jogo de duas formas: hook seletor `useGame` para HUD, e `Anchored` para elemento que segue uma entidade |
 | 26 | Entidade se declara por classe que estende `Entity` **ou** por `defineEntity`. As duas produzem uma classe, para `instanceof` funcionar nas duas e existir um só modelo mental |
 | 27 | Cena guarda só entidades. `TileMap` é um objeto adicionado à cena, então jogo sem tiles não carrega o conceito |
-| 28 | Ganchos da entidade: `update`, `onCollide`, `onDestroy`. Criação no construtor; `destroy()` marca e a cena remove entre passos |
+| 28 | Ganchos da entidade: `update`, `onCollide`, `onDestroy`. Criação no construtor; `destroy()` marca e a cena remove entre passos. **Substituída pela 103, que acrescenta `onStart`** |
 | 29 | Sprites entram na Fase 1. Câmera fica para a Fase 2 |
 | 30 | Sem sistema de eventos. Referência direta, busca na cena e `onCollide` bastam; revisitar só se doer |
 | 31 | Áudio mínimo entra na Fase 1: efeito, música em laço, volume, parar |
@@ -345,6 +353,14 @@ agora existindo só na mensagem dele:
 | 100 | **O `FORMAT_VERSION` fica em 1** (`app/project/format.ts:12`). Campo **opcional** não quebra leitura antiga: projeto sem `icon` abre igual, e o `checkFormat` só recusa versão **maior** que a dele. Subir para 2 faria toda engine já distribuída recusar, com "Atualize a Stealthy Engine", um projeto cuja única novidade é ter ícone. A versão sobe quando a mudança **quebra** a leitura do que já existe, e esta não quebra |
 | 101 | **O que a casca do jogo carrega é cobrado por teste contra o `build.files`.** A linha `electron/safe-name.cjs` entrou em `build.files` porque a casca passou a carregá-la, e **sem ela todo jogo exportado morreria na abertura com `Cannot find module`** — defeito que só apareceria na máquina de quem joga. Quem pegou foi o **teste-guarda** que a onda anterior escreveu para esta classe exata, "tudo o que a casca do jogo carrega entra no pacote" (`tools/game-packaging.test.ts`): ele segue os `require` a partir de `electron/game-main.cjs` e do `game-preload.cjs`, e cobra cada arquivo achado contra os padrões positivos de `files`. **Pegou antes de qualquer jogo sair.** A regra que fica: arquivo novo que a casca do jogo passe a requerer entra no `files` na mesma mudança, e é o teste que avisa quem esquecer |
 | 102 | **A mensagem de erro de campo de nome diz a forma certa, menos em campo com regra cruzada.** `"icon": "assets/heroi.png"` é o palpite natural do autor, porque o arquivo está mesmo em `assets/`, e antes disso o projeto parava de abrir com uma frase que descrevia a barra e nunca o conserto; agora ela diz `escreva "heroi.png"`. **A sugestão nunca é um nome que a leitura seguinte recusaria**, e por isso `scenes` e `startScene` **não sugerem nada**: ali a regra é cruzada — pertencer à lista, não repetir outra cena —, e sugerir mandaria o autor de um erro para outro. Sem separador, ou sem sugestão que sirva, fica a frase de sempre, "não serve como nome de arquivo". Os casos estão travados em `app/project/validate.test.ts:133-201` |
+
+Decisões do `PL-5-03`, a troca de cena, **2026-10-19**:
+
+| # | Decisão |
+|---|---|
+| 103 | **A entidade tem quatro ganchos: `update(step)`, `onCollide(other)`, `onDestroy()` e `onStart()`. Substitui a decisão 28**, que listava três. `onStart(): void {}` (`engine/Entity.ts:117`) roda **uma vez por entidade, antes do primeiro `update` dela** — inclusive a criada no meio da partida, que é o caso que o construtor não resolve —, e `hasStarted` (`:95-96`) é a marca que a cena escreve e o usuário só lê. O motivo é a troca de cena: com uma cena só, montar no construtor bastava; com troca, a entidade que nasce depois do começo nunca se montaria. A `Scene` marca `hasStarted` **antes** de chamar `onStart` (`engine/Scene.ts:210-212`), para um `onStart` que mexe na cena não disparar o próprio gancho de novo. Na abertura desta rodada, `docs/usando/02-entidades.md` e `spec.md` ainda diziam «três ganchos» e «não existe `onStart`», e a Documentação os corrige na mesma rodada: se a divergência reaparecer, o código manda |
+| 104 | **A semente e o estado do sorteio vão ao save, na chave reservada `stealthy.random`** (`engine/Game.ts:17`, `RANDOM_STATE_KEY`). **O estado guardado manda mais que a semente** (`:102-104`): ao abrir, `random.setState` recebe o do save e só cai na semente se não houver chave, porque é o que faz carregar um save continuar a mesma sequência em vez de sortear tudo de novo — sem isso o determinismo, que o projeto declara como valor (§6 do `CLAUDE.md`), deixaria de valer justamente onde o jogador o percebe. Grava ao trocar de cena, em `quit()` e em `stop()` (`recordRandomState`, `:313`), **só quando o estado mudou desde a última marca**: jogo que nunca sorteia não cria arquivo de save só com esta chave. E `clear()` do save, num «novo jogo», não ressuscita a chave: a partida nova recomeça na semente. **Consequência para quem abre o `save.json`:** há uma chave que o usuário não escreveu, e, na abertura desta rodada, `docs/usando/07-save.md` ainda não a explicava |
+| 105 | **O `SceneLoader` é registrado por `setSceneLoader`, depois do `super()`, e não vem em `GameOptions`** (D6 do `planos/PL-5-03-trocar-de-cena.md`). O `ProjectGame` monta o `GameOptions` **dentro da lista de argumentos do `super()`**, e o carregador usa campos que só existem depois dele; um carregador em `GameOptions` teria de existir antes de o objeto que o produz existir. Confirmado em `app/project/load.ts:221` (`this.setSceneLoader(this.loadScene)`, com o comentário dizendo o porquê). A engine entrega a cena **em branco**, já ligada a `input`, `sound` e `save`, e o carregador só a povoa (D7): `engine/` continua sem saber que disco existe. Cena pedida que não está no `projeto.json` dá erro em pt-BR que **nomeia a cena e lista as que existem** (`app/project/load.ts:228-235`); chamar `goToScene` sem carregador registrado também (`engine/Game.ts:276-280`) |
 
 ## Notas técnicas a não esquecer
 
@@ -545,6 +561,14 @@ agora existindo só na mensagem dele:
   chamado **de fora** do passo passava a enfileirar em vez de destacar — a entidade continua na
   lista, quem só ia sair é marcado como morto, e sobre entidade já morta o `remove()` vira no-op que
   engole o `onDestroy` a que ela tinha direito.
+- **O teste-guarda de empacotamento funcionou, em 2026-10-19.** `tools/engine-packaging.test.ts`
+  pegou o `electron/editor-guards.cjs` faltando no `files` de `tools/electron-builder.engine.json`:
+  a casca da engine passou a carregá-lo e o arquivo não ia no pacote, defeito que faria **a engine
+  instalada nem abrir a janela**, e que `npm run dev` nunca mostraria, porque no desenvolvimento a
+  pasta inteira existe. É a mesma classe da decisão 101, e a prova de que o guarda escrito para o
+  jogo cobre também a engine. Hoje o `files` lista `editor-guards.cjs` e `editor-site.cjs`
+  (`tools/electron-builder.engine.json:13-14`). Registrado aqui porque a Documentação só cita o
+  teste; ele é de `tools/`.
 
 ## Pendências conhecidas do editor
 
@@ -748,12 +772,67 @@ Não travam a rodada 3, mas ficam registradas porque são perda silenciosa se es
 
 ## Pendências
 
-Índice em [spec.md §8](spec.md#8-índice-de-pendências): restam 2, as duas da Fase 4 — política de
+Índice em [spec.md §8](spec.md#8-índice-de-pendências): **7 abertas**. As duas da Fase 4 — política de
 segurança de conteúdo para a rede que o jogo exportado alcança, e liberar tela cheia, captura do
-mouse e F11 no jogo exportado, se algum jogo precisar, as duas descritas na §7 de lá. Também
+mouse e F11 no jogo exportado, se algum jogo precisar, descritas na §7 de lá — e as cinco achadas em
+2026-10-19, listadas na seção seguinte. As duas primeiras também
 aparecem em prosa acima, em [Pendências conhecidas do editor](#pendências-conhecidas-do-editor).
 O resto dessa lista em
 prosa são limites conhecidos que não entraram no índice do `spec.md`, e continuam valendo.
+
+### Pendências abertas de 2026-10-19
+
+Achados da auditoria de 2026-10-08 e da rodada de correção que a seguiu. **Nenhum tem conserto no
+diff desta rodada.** As pendências 1 a 4 abaixo já têm linha no índice do
+[spec.md §8](spec.md#8-índice-de-pendências) (`spec.md:649-653`), que traz também uma quinta linha,
+o `quit` do jogo exportado: o `onQuit` não é registrado em `app/jogo/page.tsx`, então `quit()` só
+para o laço. A 5 e a 6 são histórico, e não entram no índice. Cada uma diz o que está errado e onde;
+a solução de cada uma é plano próprio.
+
+1. **O jogo exportado não tem slot de HUD — a mais grave das abertas.** `app/jogo/page.tsx:190`
+   monta o `GameCanvas` **sem `children`**, e `app/state/GameCanvas.tsx:21` documenta `children`
+   como «HUD, menus e elementos ancorados, desenhados por cima do canvas». Consequência: nenhum jogo
+   exportado pode ter menu, diálogo ou tela de fim de fase em HTML, que é o modelo da §1 do
+   `CLAUDE.md` («HUD, menus, diálogos e telas em HTML/CSS por cima dele»). A prévia do editor tem a
+   barra; o executável não tem nada. Agrava as pendências 2 e 3: no exportado não há nem HTML por
+   onde chamar `resume()` ou `goToScene`.
+2. **A família `game` inteira falta nos blocos.** Busca por `pause|goToScene|restartScene|quit` nos
+   arquivos de `blocks/`: **zero em todos**, conferida de novo em 2026-10-19. O `PL-5-03` entregou a
+   troca de cena **só em TypeScript**, então a promessa dos dois caminhos segue quebrada — **por
+   motivo diferente do que a §1 do `CLAUDE.md` descreve hoje**, que ainda fala em falta de
+   condicional, comparação e aritmética (esses existem em `blocks/model.ts:33,52`, do `PL-5-02`). O que falta agora é a
+   alça do jogo: trocar de cena, recomeçar, encerrar, pausar, sorteio.
+3. **A pausa do script é armadilha.** `engine/GameLoop.ts:85-91` roda o `update` só fora da pausa, e
+   o `update` do passo é o que chama os scripts: com o jogo pausado nenhum script roda, nem para
+   ler a tecla que despausaria. `game.pause()` de dentro de uma entidade é congelamento sem volta;
+   hoje só a barra Pausar/Continuar do editor despausa (a barra de `app/editor/Toolbar.tsx`, ligada ao jogo por `app/editor/pauseWatch.ts`), e no exportado
+   não existe barra (pendência 1). **Plano próprio já autorizado pelo usuário**, movendo a pausa do
+   `GameLoop` para a `Scene`: [`planos/PL-5-05-pausa-na-cena.md`](planos/PL-5-05-pausa-na-cena.md), estado **aprovado na forma, aguarda aprovação do documento** (2026-10-19). **A escolha da Documentação:** `docs/usando/08-trocar-de-cena-e-sorteio.md`
+   documenta a pausa **com aviso em destaque** («Pausar: leia o aviso antes de usar», citação em
+   bloco no topo da seção: congelamento sem volta, só a barra do editor despausa, não pause de
+   dentro do script) e oferece os dois caminhos que funcionam hoje — cena de pausa por `goToScene`,
+   ou marca própria que o `update` das entidades respeita. Não há receita de `pause()` em script.
+   **O exemplo ainda ensina a armadilha:** `examples/duas-cenas/entidades.ts:27` chama
+   `this.game.pause()` de dentro do `update`, e a Documentação não pode tocar `examples/` nesta
+   cerca. `DuasCenas.ts:33` (`alternarPausa`, chamado pela HUD) é o uso correto.
+4. **O aviso de fechar a janela não existe no aplicativo.** `electron/main.cjs` não escuta `close`
+   nem `will-prevent-unload` (só `closed`, em `:197`, que roda depois de a janela fechar), então
+   `warnsOnUnload(true)` devolve `false` (`app/editor/unsavedGuard.ts:47-49`): quem digita um script
+   e clica no X **perde tudo calado**, enquanto no navegador o `beforeunload` avisa. O JSDoc de
+   `unsavedGuard.ts:39-45` foi corrigido nesta rodada para dizer a verdade, e já nomeia o conserto
+   (diálogo nativo do lado do Electron, reusando o `exitGuard`). O texto do usuário não deve
+   prometer aviso de fechar no aplicativo.
+5. **O `PL-5-04` voltou em impasse depois de 2 voltas** (CLAUDE.md §7), e a causa **não era o plano**:
+   era um defeito do `limpar()` de `.claude/workflows/planejamento.js` (`:264`), que apagava a §2
+   inteira quando o especialista abria a resposta respondendo à crítica. Consertado e provado nesta
+   rodada, com **5 casos executados**. O plano existe: [`planos/PL-5-04-exportar-na-engine-empacotada.md`](planos/PL-5-04-exportar-na-engine-empacotada.md), estado **rascunho, aguarda aprovação** (criado em 2026-10-19). É do chefe, e a
+   Documentação não o cria.
+6. **A auditoria de 2026-10-08 voltou BLOQUEADO:** 3 bloqueios, 9 importantes, 25 menores e 7
+   descartados pelo revisor base. Os 3 bloqueios e boa parte dos importantes e menores fecharam
+   nesta rodada de correção, **cada um com prova por reversão**, e vários foram reconferidos pelo
+   próprio chefe em vez de aceitos por relato (ver [[conferir-antes-de-repassar]]). O bloqueio 3 era
+   este: a documentação contradizia a API pública, e a equipe de Documentação nunca tinha sido
+   disparada. Os `menores` 21 e 22 fecham nos mesmos planos (`PL-5-01`, `PL-5-02` e `PL-5-03`).
 
 ## Lacunas para a engine ser completa (levantadas em 2026-10-01)
 
@@ -849,6 +928,27 @@ estiver no chão, pule". O levantamento acima registrou isto como "não existe b
    É a forma verdadeira da lacuna 1: tornar `Game.scene` mutável não basta sem abrir esse canal.
 6. **Não há `onStart`** — gancho que roda uma vez ao começar a cena. Hoje se vive sem, porque há uma
    cena só; **no dia em que a troca de cena existir passa a ser obrigatório**, e sai de graça.
+   **Fechada em 2026-10-19:** `onStart(): void {}` em `engine/Entity.ts:117` e `hasStarted` em
+   `:95-96`; a `Scene` o chama antes do primeiro `update` da entidade, inclusive a criada no meio
+   da partida (`engine/Scene.ts:159,211-212`). Decisão 103.
+
+   **O que mais desta lista fechou na mesma rodada, 2026-10-19, conferido no código um por um:**
+   - **A.1, trocar de cena:** `scene` virou getter (`engine/Game.ts:161`) e há um só caminho de
+     troca, `goToScene` (`:211`), mais `restartScene` (`:219`), `sceneName` (`:166`) e
+     `setSceneLoader` (`:206`).
+   - **A.2, ordem de desenho:** `Entity.layer` (`engine/Entity.ts:90`), com o `Renderer` percorrendo
+     `scene.drawOrder` (`engine/Renderer.ts:62,139`), índice **separado** de `scene.entities`
+     (`engine/Scene.ts:41`), então a ordem do `update` não mudou.
+   - **B.4, aleatório com semente:** `engine/random.ts` (`createRandom`, exportado em
+     `engine/index.ts:21`) e `game.random` (`engine/Game.ts:65`). Decisão 104.
+   - **Lacuna 5 desta reavaliação, a alça no `Game`:** `EntityScene.game` (`engine/Entity.ts:47`)
+     devolve o contrato `EntityGame` (`:18-31`), com `isPaused`, `goToScene`, `restartScene`,
+     `pause`, `resume` e `quit`. **Fechou o acesso, não a armadilha:** a pausa chamada de dentro do
+     script não tem volta, e está em "Pendências abertas de 2026-10-19", abaixo.
+
+   **O que NÃO fechou:** `sceneName` e `random` **não** estão no `EntityGame`, então
+   `this.game.sceneName` e `this.game.random` não compilam dentro do script de uma entidade; e nada
+   disso tem peça em blocos.
 
 Mais um, o mais barato da lista inteira: **a câmera não tem atraso nem zona morta**
 (`Camera.centerOn`, `Camera.ts:44`). Quatro multiplicações por quadro, ~10 linhas, e é o que mais

@@ -3,6 +3,26 @@
 O editor abre uma pasta de projeto e mostra tudo o que ela tem. Nada é escondido: cada painel
 mexe num arquivo que você pode abrir num editor de texto qualquer.
 
+## Onde ficam os comandos
+
+No alto da janela há duas barras que oferecem **os mesmos comandos**: a barra de menu e, logo
+abaixo do título, a barra de ferramentas. Escolha a que achar mais à mão; o botão cinza de uma é
+cinza na outra, pelo mesmo motivo.
+
+| Menu | Itens |
+|---|---|
+| **Arquivo** | Abrir projeto…, Salvar, Exportar jogo…, Fechar projeto |
+| **Jogo** | Jogar (ou Parar), Pausar (ou Continuar) |
+| **Exibir** | Cena, Código, Blocos, Limpar console |
+
+A barra de ferramentas tem Abrir, Salvar, as três abas, Jogar, Pausar e Exportar. Fechar o
+projeto e limpar o console ficam só no menu.
+
+**Item cinza diz por quê.** Passe o mouse sobre ele: a dica explica o que falta, por exemplo
+"Abra um projeto para salvar.", "Não há mudanças para salvar." ou "Só dá para pausar com o jogo
+rodando. Aperte Jogar primeiro.". Enquanto o editor está lendo ou gravando, os itens que mexeriam
+no projeto ficam cinza com "Espere o trabalho em andamento terminar.".
+
 ## Abrir
 
 **Abrir projeto** pede a pasta. Ela precisa ter um `projeto.json` na raiz. A partir daí o editor
@@ -11,7 +31,9 @@ lê a cena inicial, os assets e os scripts.
 Se algum arquivo estiver quebrado, o console diz **qual arquivo e onde**, em português, e o
 projeto que estava aberto continua aberto.
 
-## As duas abas
+**Fechar projeto** volta ao editor vazio. Com trabalho não salvo, ele pergunta antes.
+
+## As três abas
 
 **Cena** mostra a fase parada, do jeito que está no arquivo. Clicar seleciona, arrastar move.
 Nada se mexe sozinho: o que você vê é o desenho, não o jogo.
@@ -19,8 +41,14 @@ Nada se mexe sozinho: o que você vê é o desenho, não o jogo.
 **Código** abre os arquivos de `scripts/`. É o editor do VS Code por baixo, então autocomplete,
 erro de tipo e a documentação de cada símbolo da engine aparecem enquanto você escreve.
 
+**Blocos** monta o script aberto na aba Código arrastando peças, e escreve o TypeScript por
+você. Veja [Montando com blocos](../blocos/01-montando-com-blocos.md).
+
 À direita, em qualquer aba: a lista da cena, o inspetor da entidade selecionada, os assets e o
 console.
+
+Sem projeto aberto as abas ficam cinza ("Abra um projeto para ver este painel."), e **com o jogo
+rodando também**: "Pare o jogo para trocar de painel.".
 
 ## Escrever e ver
 
@@ -30,12 +58,36 @@ console.
 A partida é um retrato de quando você mandou jogar: editar durante o jogo muda o arquivo, mas
 não o que está rodando. Pare e jogue de novo para ver.
 
-**Pausar** congela sem descartar a partida. **Parar** volta para a aba em que você estava.
+**Parar** volta para a aba em que você estava.
+
+**Pausar** congela sem descartar a partida, e o mesmo botão passa a se chamar **Continuar**. O
+rótulo não é um palpite sobre o último clique: ele lê a pausa de verdade do jogo. Se o jogo trocou
+de cena (a cena nova começa andando) ou foi pausado por dentro, a barra acompanha, e o clique
+seguinte faz o que o rótulo diz. Só dá para pausar com o jogo rodando.
+
+Pausar de dentro do script tem uma armadilha: o script não roda com o jogo pausado, então ele
+não consegue se despausar, e só o botão Continuar salva a partida. No jogo exportado esse botão
+não existe. Os detalhes estão em [Pausar: leia o aviso antes de
+usar](08-trocar-de-cena-e-sorteio.md#pausar-leia-o-aviso-antes-de-usar).
+
+**Quando o jogo se encerra sozinho.** Se o script chama `quit()`, a prévia **para** e o console
+registra "O jogo chamou quit(): a prévia parou." Não é defeito nem congelamento: o editor não tem
+janela de jogo para fechar, então ele faz o que o `quit()` pede da forma que cabe aqui. Os botões
+voltam a oferecer Jogar. Mais sobre o `quit()` em [Trocar de cena, encerrar e
+sortear](08-trocar-de-cena-e-sorteio.md#encerrar-o-jogo).
+
+Se o jogo pedir uma cena que não está no `projeto.json`, a prévia para e o console diz o nome
+pedido e as cenas que existem.
 
 ## Salvar
 
 O ponto amarelo na aba do arquivo, e o "não salvo" no cabeçalho, dizem o que ainda está só na
-memória. **Salvar** grava a cena e os scripts alterados.
+memória. **Salvar** grava a cena, os scripts e os arquivos de blocos alterados, e fica cinza
+quando não há o que gravar.
+
+**Fechar a janela do aplicativo ainda não avisa de trabalho não salvo.** No navegador, fechar a
+aba com trabalho pendente abre uma pergunta; no aplicativo essa pergunta não existe, e o que
+estava só na memória se perde calado. Salve antes de fechar.
 
 O editor só escreve o que ele sabe editar: qualquer campo que você tenha escrito à mão nos
 arquivos e que o editor ainda não conheça passa intacto.

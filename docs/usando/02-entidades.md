@@ -1,14 +1,14 @@
 # 02 — Entidades
 
 Entidade é qualquer coisa que existe na cena: o jogador, um inimigo, uma moeda, uma bala. Ela tem
-posição, uma forma de colisão e três ganchos. Só três.
+posição, uma forma de colisão e quatro ganchos. Só quatro.
 
 ## Os dois jeitos de declarar
 
 **Como classe**, quando a entidade tem estado e comportamento próprios:
 
 ```ts
-import { Entity, box } from '@/engine'
+import { Entity, box } from 'stealthy'
 
 export class Inimigo extends Entity {
   hitbox = box(10, 6)
@@ -23,7 +23,7 @@ export class Inimigo extends Entity {
 **Com `defineEntity`**, quando é algo simples e a classe seria cerimônia:
 
 ```ts
-import { defineEntity, circle } from '@/engine'
+import { defineEntity, circle } from 'stealthy'
 
 export const Moeda = defineEntity({
   hitbox: circle(5),
@@ -34,15 +34,62 @@ export const Moeda = defineEntity({
 As duas produzem uma classe de verdade. `new Moeda(x, y)` funciona, e `outro instanceof Moeda`
 também. Não existem dois modelos mentais, só duas formas de escrever o mesmo.
 
-## Os três ganchos
+## Os quatro ganchos
 
 | Gancho | Quando |
 |---|---|
+| `onStart()` | uma vez, antes do primeiro `update` desta entidade, com a cena já povoada |
 | `update(step)` | uma vez por passo fixo |
 | `onCollide(outro)` | quando esta entidade encosta em outra |
 | `onDestroy()` | quando ela sai da cena por `destroy()` |
 
-Criar é o construtor, que a linguagem já dá de graça. Não existe `onStart`.
+Criar é o construtor, que a linguagem já dá de graça. O `onStart` não o substitui: ele cuida do
+que **depende da cena**, e no construtor a entidade ainda não está nela. Dentro do construtor,
+`this.scene` não existe; dentro do `onStart`, existe, e as outras entidades que nasceram junto
+com esta já estão lá.
+
+```ts
+import { Entity } from 'stealthy'
+
+import Heroi from './Heroi'
+
+export default class Inimigo extends Entity {
+  alvo: Heroi | null = null
+
+  onStart(): void {
+    this.alvo = this.scene.find(Heroi)[0] ?? null
+  }
+
+  update(step: number): void {
+    if (this.alvo === null) return
+
+    this.move(Math.sign(this.alvo.x - this.x) * 20 * step, 0)
+  }
+}
+```
+
+É assim que o inimigo criado no meio da partida acha o herói sem depender da ordem em que as
+duas coisas entraram na cena. Se o `onStart` chamar `destroy()`, a entidade não recebe `update`
+naquele passo.
+
+Quem entra na cena no meio de um passo, por `scene.add` dentro de um `update`, monta o `onStart`
+no mesmo passo, **antes** da checagem de contatos: o `onStart` nunca chega depois de um
+`onCollide` da própria entidade. O primeiro `update` dela fica para o passo seguinte.
+
+`hasStarted` diz se o `onStart` já rodou. É para ler; não o zere à mão, ou o gancho roda de novo.
+
+Com `defineEntity`, o gancho é uma chave como as outras:
+
+```ts
+import { defineEntity } from 'stealthy'
+
+export const Torre = defineEntity({
+  alcance: 0,
+  onStart() {
+    this.alcance = 120
+  },
+})
+```
 
 ```ts
 export class Inimigo extends Entity {
@@ -111,6 +158,22 @@ const Fumaca = defineEntity({
 `visible` tira do desenho; `collidable` tira da checagem de contato. Uma entidade invisível
 continua recebendo `update` e continua colidindo: é assim que se faz zona de gatilho, região de
 dano e ponto de entrada de fase. No editor ela aparece na lista da cena, marcada como invisível.
+
+## Quem aparece por cima: `layer`
+
+Toda entidade tem uma camada de desenho, `layer`, que começa em 0. A camada **maior** aparece por
+cima; na mesma camada, vale a ordem em que as entidades entraram na cena.
+
+```ts
+import { defineEntity, circle } from 'stealthy'
+
+export const Sombra = defineEntity({ hitbox: circle(6), layer: -1 }) // fica por baixo
+export const Copa = defineEntity({ hitbox: circle(12), layer: 10 }) // fica por cima
+```
+
+Mudar `layer` no meio da partida vale: a cena reordena no passo seguinte. Com o jogo pausado, o
+passo não corre e nada muda. `layer` só decide o **desenho**; quem colide com quem não depende
+dela.
 
 ## Buscar outras entidades
 

@@ -188,15 +188,22 @@ na primeira vez e `{"aberturas":2}` na segunda, com a janela fechada entre as du
 - [x] Nome do desinstalador (`4b99e99`)
 - [x] Ícone do jogo no `projeto.json` (`3cde27f`): nome de arquivo dentro de `assets/`, e vira o
       ícone do executável e da janela
+- [x] Empacotamento da **engine**, fora do botão e fora do jogo (2026-10-19, PL-5-01):
+      `npm run engine:empacotar` monta o editor e gera o instalador da engine em `dist/engine`
+      (`npm run vendor && npm run build && electron-builder --config tools/electron-builder.engine.json`);
+      `npm run engine:pasta` faz o mesmo com `--dir`, e gera a pasta sem instalador. A
+      configuração é testada (`tools/engine-packaging.test.ts`); **a execução dos dois não está
+      provada neste repositório**
 
 **A Fase 4 NÃO está fechada, e "Rodada 3 pronta" não quer dizer "Fase 4 fechada".** Dois motivos,
 e qualquer um basta:
 
-1. **Nada no repositório invoca o electron-builder.** Ele é só uma `devDependency` no
-   `package.json`; nenhum script do `package.json` e nenhum arquivo de `tools/` o executa. A
-   configuração do empacotamento existe e é testada, mas **nenhum instalador, nenhuma pasta
-   empacotada e nenhum `.tar.gz` foi gerado a partir dela**. O botão Exportar monta a pasta com
-   `site` e `dados`; gerar o executável ou o instalador é um passo que ainda não existe.
+1. **O jogo ainda não sai com executável nem instalador.** O electron-builder só é invocado por
+   scripts da **engine** (`engine:empacotar` e `engine:pasta`, acima); nenhum script do
+   `package.json` e nenhum arquivo de `tools/` o executa para um **jogo**. A configuração do
+   empacotamento do jogo existe e é testada, mas **nenhum instalador, nenhuma pasta empacotada e
+   nenhum `.tar.gz` de jogo foi gerado a partir dela**. O botão Exportar monta a pasta com `site`
+   e `dados`; gerar o executável ou o instalador do jogo é um passo que ainda não existe.
 2. **Falta a prova humana**, que é o entregável da fase, logo abaixo (PL-4-10, §8). Nenhum teste
    automático alcança isso.
 
