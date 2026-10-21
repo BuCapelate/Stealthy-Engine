@@ -1,5 +1,10 @@
 # Stealthy Engine — Briefing e estado vivo
 
+- **Atualização de 2026-10-21: o código do `PL-5-01` e do `PL-5-02` está commitado (`8e64444`), e a
+  frase «ainda não commitado» da linha seguinte vale só para o que ela diz do `PL-5-03`, que não foi
+  reconferido aqui.** Ganharam decisões numeradas, que não tinham: 106 a 111 (`PL-5-01`, a casca do
+  editor e a superfície de segurança) e 112 a 115 (`PL-5-02`, os blocos com condicional). Duas
+  pendências novas, 7 e 8, sobre a CSP e a ponte do jogo exportado; são 8 abertas.
 - **Atualização de 2026-10-19: a Fase 5 está em execução, não em plano.** O `PL-5-01` (HUD e
   executável), o `PL-5-02` (blocos com condicional) e o `PL-5-03` (trocar de cena) estão aprovados e
   com código no working tree, **ainda não commitado**; o gate estava verde com 1046 testes em 55
@@ -284,6 +289,17 @@ Esquema da empresa revisto pelo `PL-4-04`, **2026-09-22/23**, no lugar das decis
 | 90 | Durante plano aprovado a escrita é liberada **por caminho**, nunca `Edit`/`Write` secos, mais `npx tsc --noEmit` e `npx vitest run`. Seguem pedindo confirmação `npm install`, commit, push, o resto do `npx` e `node -e`; e ficam fora do `allow` `CLAUDE.md`, `.claude/**`, `package.json`, `package-lock.json`, `.gitignore`, o gate e `public/monaco/**` |
 | 91 | O esquema da empresa é conferido por `npm run empresa:check` (`tools/check-empresa.mjs`): frontmatter dos agentes, permissões e caminhos de hook, disparo seco dos três workflows, agente chamado que existe, cabeçalho e títulos do plano, frases do esquema antigo e a divisão deste arquivo. Documento de harness não tem gate próprio; este é o substituto |
 
+Uso da cadeia curta (decisão 85) em **2026-10-21**: o chefe corrigiu o aviso de
+`docs/usando/03-hud-em-html.md`, que **esta mesma rodada havia escrito errado** no commit
+`1daa18b`. Ele dizia «hoje esta HUD só aparece na prévia do editor» — falso, e falso para o lado
+otimista: `app/editor/Play.tsx:256` monta o `GameCanvas` sem `children` igual ao
+`app/jogo/page.tsx:190`, então **nenhum projeto de usuário tem HUD em casca nenhuma**. E a página
+ensina `import … from '@/app/state'`, que o `ModuleRegistry` não resolve — ela descreve como a HUD
+é escrita *dentro deste repositório*, não num projeto. O aviso novo diz as duas coisas e que o
+modelo vai mudar. Texto de doc, um arquivo, sem mudança de comportamento. Achado pelo
+`stealthy-jogos-arquiteto`, consultado sobre a HUD do jogo exportado, e conferido pelo chefe nos
+três pontos antes de aceitar. O conserto da página inteira é o P-07 do `PL-5-08`.
+
 Uso da cadeia curta (decisão 85) em **2026-09-25**: o chefe corrigiu duas linhas de comentário em
 `engine/Scene.ts`, que explicavam o `try/finally` do passo pelo bug errado — diziam que a marca
 presa fazia "`sweep()` não rodar e `onDestroy` nunca chegar", e o `sweep()` é chamado dentro do
@@ -361,6 +377,34 @@ Decisões do `PL-5-03`, a troca de cena, **2026-10-19**:
 | 103 | **A entidade tem quatro ganchos: `update(step)`, `onCollide(other)`, `onDestroy()` e `onStart()`. Substitui a decisão 28**, que listava três. `onStart(): void {}` (`engine/Entity.ts:117`) roda **uma vez por entidade, antes do primeiro `update` dela** — inclusive a criada no meio da partida, que é o caso que o construtor não resolve —, e `hasStarted` (`:95-96`) é a marca que a cena escreve e o usuário só lê. O motivo é a troca de cena: com uma cena só, montar no construtor bastava; com troca, a entidade que nasce depois do começo nunca se montaria. A `Scene` marca `hasStarted` **antes** de chamar `onStart` (`engine/Scene.ts:210-212`), para um `onStart` que mexe na cena não disparar o próprio gancho de novo. Na abertura desta rodada, `docs/usando/02-entidades.md` e `spec.md` ainda diziam «três ganchos» e «não existe `onStart`», e a Documentação os corrige na mesma rodada: se a divergência reaparecer, o código manda |
 | 104 | **A semente e o estado do sorteio vão ao save, na chave reservada `stealthy.random`** (`engine/Game.ts:17`, `RANDOM_STATE_KEY`). **O estado guardado manda mais que a semente** (`:102-104`): ao abrir, `random.setState` recebe o do save e só cai na semente se não houver chave, porque é o que faz carregar um save continuar a mesma sequência em vez de sortear tudo de novo — sem isso o determinismo, que o projeto declara como valor (§6 do `CLAUDE.md`), deixaria de valer justamente onde o jogador o percebe. Grava ao trocar de cena, em `quit()` e em `stop()` (`recordRandomState`, `:313`), **só quando o estado mudou desde a última marca**: jogo que nunca sorteia não cria arquivo de save só com esta chave. E `clear()` do save, num «novo jogo», não ressuscita a chave: a partida nova recomeça na semente. **Consequência para quem abre o `save.json`:** há uma chave que o usuário não escreveu, e, na abertura desta rodada, `docs/usando/07-save.md` ainda não a explicava |
 | 105 | **O `SceneLoader` é registrado por `setSceneLoader`, depois do `super()`, e não vem em `GameOptions`** (D6 do `planos/PL-5-03-trocar-de-cena.md`). O `ProjectGame` monta o `GameOptions` **dentro da lista de argumentos do `super()`**, e o carregador usa campos que só existem depois dele; um carregador em `GameOptions` teria de existir antes de o objeto que o produz existir. Confirmado em `app/project/load.ts:221` (`this.setSceneLoader(this.loadScene)`, com o comentário dizendo o porquê). A engine entrega a cena **em branco**, já ligada a `input`, `sound` e `save`, e o carregador só a povoa (D7): `engine/` continua sem saber que disco existe. Cena pedida que não está no `projeto.json` dá erro em pt-BR que **nomeia a cena e lista as que existem** (`app/project/load.ts:228-235`); chamar `goToScene` sem carregador registrado também (`engine/Game.ts:276-280`) |
+
+Decisões do `PL-5-01`, a engine como aplicativo e a superfície de segurança da casca do editor,
+**executadas em 2026-10-19 e registradas aqui em 2026-10-21**. O plano está commitado (`8e64444`) e
+até agora não tinha decisão numerada: a auditoria apontou isso duas vezes, em 2026-10-08 e em
+2026-10-19, e a equipe de Documentação só foi disparada depois. Tudo abaixo foi conferido no código
+em 2026-10-21; se divergir dele, o código manda:
+
+| # | Decisão |
+|---|---|
+| 106 | **A engine empacotada serve a interface por um esquema próprio privilegiado, `stealthy-editor`, com host único `editor`** (`electron/editor-site.cjs:23,26`; página inicial `START_PAGE`, `:41`, que é `/editor` e não a raiz). O motivo não é gosto: `app/editor/monaco.ts` pede `/monaco/vs` e `/types/stealthy` por caminho absoluto, e em `file://` a barra do começo cai na raiz do disco. O esquema é registrado em `electron/main.cjs:24`, **no mesmo array** do `stealthy-asset`, porque `registerSchemesAsPrivileged` chamada duas vezes **substitui** a lista e o `stealthy-asset` perderia o privilégio — o sprite da prévia pararia de desenhar sem erro no console. O `protocol.handle` só existe no pacote (`main.cjs:138` e `:219`); em dev quem serve é o Next. Host que não seja `editor` é recusado antes de tocar no disco (`respondToSiteRequest`, `editor-site.cjs:217-221`), e o caminho passa pela mesma cerca `findFile` da casca do jogo, um lugar só para conferir `..` e caminho absoluto |
+| 107 | **A lista de permissões do navegador é vazia, e nega por padrão pelos DOIS handlers** (`electron/editor-guards.cjs:19`, `ALLOWED_PERMISSIONS`; ligação em `:48-51`). `setPermissionRequestHandler` responde ao pedido assíncrono e `setPermissionCheckHandler` à consulta síncrona: ligar um só deixa metade da superfície aberta. **O detalhe que importa é ser padrão-nega, e não uma lista de recusadas:** permissão que o Chromium inventar amanhã também cai, sem ninguém lembrar de acrescentá-la a uma lista. O motivo de existir é o da §1 do `CLAUDE.md`: o projeto viaja entre usuários, a engine empacotada roda o script de um projeto que pode ser de outra pessoa, e a resposta padrão do Electron a um pedido de permissão **não** é negar. Nada do que o navegador pergunta — câmera, microfone, localização, notificação, área de transferência, MIDI, tela cheia, trava do ponteiro — é usado pelo editor; uma exceção futura entra nomeada nessa lista |
+| 108 | **O guarda de navegação liga em três eventos, `will-navigate`, `will-frame-navigate` e `will-redirect`, e os três usam a MESMA função** (`editor-guards.cjs:31`, `NAVIGATION_EVENTS`; função `keepInsideEditor`, `:53-58`). `will-navigate` não dispara para quadro filho, e o redirecionamento acontece depois dele: ligado só nele, um `iframe` da página ou um 302 sai do site sem passar pelo guarda. Uma função só para os três é o que impede os eventos de divergirem. Só a janela do editor é guardada aqui; a do jogo exportado tem guarda próprio (`electron/game-main.cjs:259-270`) |
+| 109 | **A comparação do guarda é por protocolo e host, nunca por origem** (`editor-site.cjs:64`, `isSameSite`; chamada em `editor-guards.cjs:35`). Sob esquema próprio a origem é a string `"null"`: comparar origem faria `stealthy-asset://` e qualquer outro esquema próprio passarem pelo guarda como se fossem o site. Endereço que não é URL é recusado. A mesma função decide também **quem recebe a política de rede** (`networkPolicyResponse`, `editor-guards.cjs:102`), para a casca não assinar resposta de origem que passar pela sessão |
+| 110 | **A política de segurança de conteúdo (CSP) vale nos dois modos de abrir o editor: engine empacotada e `npm run desktop`.** No pacote, ela entra no cabeçalho de toda página `.html` servida pelo esquema próprio (`editor-site.cjs:108` `contentPolicy`, `:128` `CONTENT_SECURITY_POLICY`, `:185` `withContentPolicy`); só documento leva política, porque em `.js` e `.css` o cabeçalho não vale nada. Em `npm run desktop` as páginas vêm do servidor do Next, que não manda política nenhuma, e sem isto o script de projeto de outra pessoa — avaliado por `new Function` no mesmo realm da página — ficaria com a rede inteira à disposição. **A política de dev é a do pacote mais UMA folga, dita por nome:** `connect-src` ganha `ws://` do host da própria página, o socket de recarga do Next, que é de loopback (`editor-site.cjs:163` `developmentContentPolicy`; travado em `electron/editor-site.test.ts:370-460`). **Quem decide é o endereço da janela, dentro do guarda, e não um sinalizador de dev:** `guardNetworkPolicy` (`editor-guards.cjs:115`) devolve `false` e não liga nada quando o endereço não é `http:` em `127.0.0.1` ou `localhost`, e o `main.cjs:174` o chama **sem `if (isDev)`**. Dois avisos para quem mexer: o `onHeadersReceived` do Electron aceita **UM** ouvinte por sessão, e o segundo substitui o primeiro em silêncio, então cabeçalho novo entra no mesmo ouvinte; e `'unsafe-inline'` e `'unsafe-eval'` em `script-src` **não são folga, são requisito do que já roda** (o `next build` grava `<script>` sem nonce em `editor.html`, e o script do usuário é avaliado por `new Function`), então não são para apertar sem plano |
+| 111 | **O que a CSP NÃO fecha, e sem o que o registro da 110 mentiria: `window.open` não passa por `connect-src` nenhum.** O `setWindowOpenHandler` do `main.cjs` (`:191-200`) entrega ao navegador do sistema todo endereço de protocolo permitido (`SAFE_EXTERNAL_PROTOCOLS`, `:12`: `http:`, `https:` e `mailto:`) e responde `deny` à janela. **O caminho de janela nova fica por fora da política**, então a CSP **não vale como cerca de vazamento**: um script que queira mandar dado para fora pode abrir um endereço com ele na URL. Fechar isso é assunto de **plano próprio**, e **esta decisão não decide como**. A política também não cobre o jogo exportado, que não manda CSP nenhuma — pendência 7, abaixo |
+
+Decisões do `PL-5-02`, blocos com condicional, **executadas em 2026-10-19 e registradas aqui em
+2026-10-21**. É o mesmo caso do bloco acima: plano commitado (`8e64444`) sem decisão numerada. **Mudança
+em `blocks/generate.ts` e `blocks/model.ts` é significativa pela §7 do `CLAUDE.md`**, e até agora
+estava registrada só no `docs/` do usuário e no histórico do plano — quem fosse mexer no gerador não
+achava onde se decidiu a recusa do divisor zero nem a regra de parênteses:
+
+| # | Decisão |
+|---|---|
+| 112 | **Os blocos têm sete peças novas e duas categorias novas na caixa. Substitui a decisão 58** («o conjunto inicial é o mínimo do pega-moedas»), que fica como registro do que se decidiu em 2026-09-10. As peças: `se` e `se/senão` (`stealthy_if` e `stealthy_if_else`, este com `else if` na geração), `comparar`, `e/ou`, `não`, `verdadeiro/falso` e `conta` com as quatro operações. Na caixa (`blocks/definitions.ts:309,322`) entram **Lógica**, com as seis primeiras, e **Contas**, com `conta` e o número. No modelo, `Statement` ganha `if` com `body` e `otherwise` (`blocks/model.ts:52`), `Value` ganha `arithmetic` (`:26`) e nasce o tipo `Condition` (`:31-39`: `compare`, `logic`, `not`, `boolean`) — `Value` é sempre número e não contém condição, por isso as varreduras do gerador têm uma função para cada. O motivo é o da §1 do `CLAUDE.md`: sem condicional, comparação nem conta, os blocos não expressavam regra nenhuma e a promessa de serem caminho de verdade até o fim era falsa |
+| 113 | **Parêntese só onde sem ele o sentido mudaria.** Sai de uma tabela de níveis no gerador (`blocks/generate.ts:353`, `LEVEL`: `or` 1, `and` 2, comparação 3, aditivo 4, multiplicativo 5, unário 6, átomo 7) e de mais nada: aparece quando o de dentro se cola mais frouxo que o de fora (`valueOperand` `:387`, `conditionOperand` `:429`), nunca por desconfiança — parêntese sobrando é código que ninguém escreveria, e faltando é código que compila dizendo outra coisa. **O lado direito pede um nível acima do esquerdo** (`rightOf`, `:375`), porque a associatividade é para a esquerda e `a - (b - c)` não é `a - b - c`: o empate à direita continua pedindo parêntese. Dos dois lados de uma comparação nunca sai parêntese, porque conta se cola mais forte (`this.vida - 1 < 0`). E no movimento, `perSecond` (`:463`) trata o valor como lado esquerdo de uma multiplicação: `this.vida / 2 * step` sai sem parêntese e só `(this.vida + 1) * step` ganha um |
+| 114 | **O `se` sai como alguém o escreveria: `else if` em vez de `else` com outro bloco, e nenhum bloco vazio** (`ifToCode` `blocks/generate.ts:544`, `elseToCode` `:524`, `negate` `:512`). Um `se` sozinho dentro do senão vira `else if`; ramo que não gera linha nenhuma nunca vira bloco vazio; só com o senão, a condição vira o contrário dela (`if (!pronto)`), sem o `!!` que ninguém escreveria. `elseToCode` é função à parte **por custo**: gerar o senão para saber se está vazio e gerá-lo outra vez para encadear o `else if` dobraria o trabalho a cada nível, e uma cadeia de `senão se` custaria 2^n. Cada nó é gerado uma única vez |
+| 115 | **O gerador recusa uma peça `conta` dividindo por um 0 escrito na peça.** Dividir por zero dá `Infinity`: a entidade sai da tela e nada no jogo reclama. A varredura é `dividesByZero` (`blocks/generate.ts:214`), com `dividesByZeroInCondition` (`:227`) e `dividesByZeroIn` (`:241`) para entrar em condição e dentro de `se`, em qualquer profundidade; é chamada em `validate` (`:307`) e a frase é «`<Script>`: uma peça "conta" está dividindo por 0; troque o divisor por um número diferente de zero.» (`:308`), travada em `blocks/generate.test.ts:1204`. **Só o zero escrito é recusado, e é de propósito:** divisor que é variável, teclado ou valor do save só se conhece rodando, e recusá-lo na montagem travaria jogo que funciona. Usa o mesmo `isZero` (`:458`) que `perSecond` consulta, para as duas respostas nunca se contradizerem. A frase chega na montagem, enquanto a peça ainda está na frente de quem errou |
 
 ## Notas técnicas a não esquecer
 
@@ -772,11 +816,14 @@ Não travam a rodada 3, mas ficam registradas porque são perda silenciosa se es
 
 ## Pendências
 
-Índice em [spec.md §8](spec.md#8-índice-de-pendências): **7 abertas**. As duas da Fase 4 — política de
-segurança de conteúdo para a rede que o jogo exportado alcança, e liberar tela cheia, captura do
-mouse e F11 no jogo exportado, se algum jogo precisar, descritas na §7 de lá — e as cinco achadas em
-2026-10-19, listadas na seção seguinte. As duas primeiras também
-aparecem em prosa acima, em [Pendências conhecidas do editor](#pendências-conhecidas-do-editor).
+**8 abertas**, das quais **7 estão no índice** do [spec.md §8](spec.md#8-índice-de-pendências): as duas
+da Fase 4 — política de segurança de conteúdo para a rede que o jogo exportado alcança, e liberar tela
+cheia, captura do mouse e F11 no jogo exportado, se algum jogo precisar, descritas na §7 de lá — e as
+cinco achadas em 2026-10-19, listadas na seção seguinte. **A oitava, a ponte estreita do jogo
+exportado (pendência 8, abaixo), ainda não tem linha no índice**: foi registrada em 2026-10-21 no
+§3.5 do `spec.md` e aqui, e a linha no §8 fica para o chefe, porque o `spec.md` estava fora da cerca
+desta edição. A pendência 7 não soma: é a primeira das duas da Fase 4, já contada. As duas primeiras
+também aparecem em prosa acima, em [Pendências conhecidas do editor](#pendências-conhecidas-do-editor).
 O resto dessa lista em
 prosa são limites conhecidos que não entraram no índice do `spec.md`, e continuam valendo.
 
@@ -784,10 +831,12 @@ prosa são limites conhecidos que não entraram no índice do `spec.md`, e conti
 
 Achados da auditoria de 2026-10-08 e da rodada de correção que a seguiu. **Nenhum tem conserto no
 diff desta rodada.** As pendências 1 a 4 abaixo já têm linha no índice do
-[spec.md §8](spec.md#8-índice-de-pendências) (`spec.md:649-653`), que traz também uma quinta linha,
+[spec.md §8](spec.md#8-índice-de-pendências), que traz também uma quinta linha,
 o `quit` do jogo exportado: o `onQuit` não é registrado em `app/jogo/page.tsx`, então `quit()` só
-para o laço. A 5 e a 6 são histórico, e não entram no índice. Cada uma diz o que está errado e onde;
-a solução de cada uma é plano próprio.
+para o laço. A 5 e a 6 são histórico, e não entram no índice. **As pendências 7 e 8 entraram em
+2026-10-21**, achadas ao conferir a superfície de segurança da casca (decisões 106 a 111): a 7 tem
+linha no índice, a de 2026-09-13, e a 8 não tem. Cada uma diz o que está errado e onde; a solução
+de cada uma é plano próprio, e **nenhuma está proposta aqui**.
 
 1. **O jogo exportado não tem slot de HUD — a mais grave das abertas.** `app/jogo/page.tsx:190`
    monta o `GameCanvas` **sem `children`**, e `app/state/GameCanvas.tsx:21` documenta `children`
@@ -833,6 +882,25 @@ a solução de cada uma é plano próprio.
    próprio chefe em vez de aceitos por relato (ver [[conferir-antes-de-repassar]]). O bloqueio 3 era
    este: a documentação contradizia a API pública, e a equipe de Documentação nunca tinha sido
    disparada. Os `menores` 21 e 22 fecham nos mesmos planos (`PL-5-01`, `PL-5-02` e `PL-5-03`).
+7. **O jogo exportado não tem política de segurança de conteúdo nenhuma, e é ele quem roda script de
+   terceiro (achada em 2026-10-21).** `electron/game-main.cjs` tem **zero** ocorrências de
+   `Content-Security` (conferido por busca), enquanto a casca do editor passou a mandar uma
+   (decisão 110). O jogo exportado roda o script do projeto na máquina de quem joga, e o projeto
+   pode ter vindo de outra pessoa (§1 do `CLAUDE.md`). **Não é pendência nova:** é a de 2026-09-13,
+   «limitar com política de segurança de conteúdo a rede que o jogo exportado alcança», que já está
+   no índice do `spec.md` e em prosa em «Pendências conhecidas do editor», registrada de novo aqui
+   com o arquivo. O que a casca do jogo **já** faz (`game-main.cjs:259-270`) é negar toda
+   permissão, prender a navegação nos três eventos e negar `window.open`; rede de saída, não. Há um
+   rascunho, [`planos/PL-5-07-csp-no-jogo-exportado.md`](planos/PL-5-07-csp-no-jogo-exportado.md),
+   estado **rascunho, aguarda aprovação** (2026-10-21), que é do chefe. Esta nota descreve o estado
+   e não propõe o conserto.
+8. **A ponte do jogo exportado é estreita: expõe só `save` (achada em 2026-10-21).**
+   `electron/game-preload.cjs` expõe um único objeto, `stealthyGame.save`, com `read` (síncrono,
+   texto JSON) e `write` (texto JSON), sem caminho nenhum vindo do jogo; quem decide onde o save mora
+   é a casca. Registrada como **lacuna e não como recurso**, por dois lados: é o que limita hoje o
+   que o script de terceiro alcança da máquina — com a pendência 7 aberta, é a estreiteza da ponte
+   que segura a exposição, não uma política —, e é também o limite de qualquer coisa do sistema que um
+   jogo precise e hoje não tem canal. **Sem linha no índice do `spec.md` §8** ainda. Esta nota descreve o estado e não propõe nada.
 
 ## Lacunas para a engine ser completa (levantadas em 2026-10-01)
 

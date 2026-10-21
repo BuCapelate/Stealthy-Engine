@@ -372,6 +372,49 @@ Canais previstos, todos validando a raiz antes de tocar em disco:
 No navegador, sem Electron, o editor cai num armazenamento em memória, para `npm run dev`
 continuar servindo ao trabalho de interface. Salvar de verdade só existe no app.
 
+**A casca do editor tem guarda próprio (registrado em 2026-10-19, PL-5-01).** A frase «a janela
+só carrega a origem própria» ficou pequena para o que a casca faz hoje, então vai escrito aqui. Na
+engine empacotada quem serve a interface é um **esquema próprio privilegiado**, `stealthy-editor`,
+com **host único** `editor` — qualquer outro host é recusado antes de tocar no disco
+(`electron/editor-site.cjs`). Ele existe porque `app/editor/monaco.ts` pede `/monaco/vs` e
+`/types/stealthy` por caminho absoluto, e em `file://` a barra do começo cai na raiz do disco. As
+**permissões são uma lista vazia**, e a resposta padrão é negar, pelos **dois** handlers —
+`setPermissionRequestHandler`, que responde ao pedido assíncrono, e `setPermissionCheckHandler`,
+que responde à consulta síncrona; ligar só um deixaria metade da superfície aberta
+(`electron/editor-guards.cjs`). O detalhe que importa é a forma: por ser **padrão-nega**, e não
+uma lista de recusadas, **permissão que o Chromium acrescentar no futuro também cai**, sem ninguém
+mexer no código. A **navegação é presa em três eventos** — `will-navigate`,
+`will-frame-navigate` e `will-redirect` —, os três com a mesma função, porque `will-navigate` não
+dispara para quadro filho e o redirecionamento acontece depois dele: só com ele, um `iframe` ou um
+302 sairia do site sem passar pelo guarda. A comparação é por **protocolo e host, nunca por
+origem**, porque sob esquema próprio a origem é a string `"null"`, e comparar origem faria
+`stealthy-asset://` e qualquer outro esquema próprio passarem.
+
+**A política de segurança de conteúdo vale nos dois modos de abrir o editor.** Na engine
+empacotada ela entra na resposta do esquema próprio; em `npm run desktop`, quem serve as páginas é
+o servidor do Next, que não manda política nenhuma, e aí ela entra no cabeçalho da resposta. A de
+desenvolvimento é **a mesma do pacote mais uma única folga, dita por nome**: `connect-src` ganha o
+`ws://` do host da própria página, que é o socket de recarga do Next, de loopback. **Quem decide
+é o endereço da janela, dentro do guarda, e não um sinalizador de dev** — host que não é loopback
+não recebe cabeçalho nenhum. O alvo da política é o script do projeto, que pela §1 do CLAUDE.md
+pode ter vindo de outra pessoa e é avaliado por `new Function` no mesmo realm da página:
+`connect-src` sem a internet fecha `fetch`, `XMLHttpRequest` e WebSocket para fora, e
+`frame-src 'none'` fecha a página remota embutida. `'unsafe-inline'` e `'unsafe-eval'` não são
+folga de conveniência: são requisito do que já roda — os `<script>` sem nonce que o `next build`
+grava e o `new Function` do registro de módulos.
+
+**O que a política NÃO fecha, e sem o que este registro mentiria.** `window.open` não passa por
+`connect-src` nenhum, e o `setWindowOpenHandler` do `main.cjs` entrega endereço `http:`/`https:`
+ao navegador do sistema. **O caminho de janela nova fica por fora da política**, logo ela não vale
+como cerca de vazamento, e fechá-lo é assunto de plano próprio — não há decisão aqui.
+
+**Duas lacunas da casca do jogo exportado, registradas junto para não parecerem resolvidas.**
+`electron/game-main.cjs` **não manda política de segurança de conteúdo nenhuma**, e é justamente
+ele que roda script de terceiro na máquina de quem joga; a pendência está na lista de abertas do
+§8 desde 2026-09-13, e segue sem solução decidida. O que limita a exposição hoje não é política, é
+a estreiteza da ponte: `electron/game-preload.cjs` expõe **só** `save`, com `read` e `write` de
+texto JSON e sem caminho nenhum vindo do jogo. Nada aqui decide como fechar as duas.
+
 ## 4. Formato de projeto do usuário (Fase 2) — Decidido em 2026-09-09
 
 Um jogo é uma **pasta**, em texto legível, para dar para versionar no git, trocar um sprite pelo
@@ -510,7 +553,41 @@ uma invariante nossa é o tipo de troca que este projeto não faz.
 **Conjunto inicial: o mínimo do exemplo (Decidido em 2026-09-10).** O que basta para refazer o
 pega-moedas: `update`, ler tecla, mover com colisão, quando encostar, destruir, variável e som.
 Nada além. Ver o gerador funcionando de ponta a ponta vale mais que trinta blocos que ninguém
-usou ainda.
+usou ainda. *(Substituído em 2026-10-19, no parágrafo abaixo. Este fica como registro do que se
+decidiu e por quê; o conjunto de hoje é o do parágrafo seguinte.)*
+
+**Conjunto de hoje: condicional, comparação e conta (Decidido em
+2026-10-19, PL-5-02; substitui o conjunto inicial acima).** Sem condicional, comparação nem
+conta os blocos não expressavam regra nenhuma, e a promessa de serem um caminho de verdade até o
+fim ficava falsa. O conjunto do exemplo continua todo lá, e ganhou **sete peças**: `se`,
+`se/senão`, `comparar`, `e/ou`, `não`, `verdadeiro/falso` e `conta` (soma, subtração,
+multiplicação e divisão). Na caixa entram em duas categorias novas, **Lógica** (as seis primeiras)
+e **Contas** (`conta` e o número), em `blocks/definitions.ts`. No modelo, `blocks/model.ts`, o
+`Statement` ganha `if` com `body` e `otherwise`, o `Value` ganha `arithmetic`, e nasce o tipo
+`Condition`, com `compare`, `logic`, `not` e `boolean`: condição não é valor, e o encaixe de uma no
+buraco da outra é conferido pelo tipo do buraco (`Boolean` ou `Number`) no Blockly.
+
+Duas regras de geração ficam decididas aqui, porque quem mexer em `blocks/generate.ts` as quebra
+sem perceber:
+
+- **Parêntese só onde muda o sentido.** Sai da tabela `LEVEL` e de mais nada: o de dentro ganha
+  parêntese quando se cola mais frouxo que o de fora. O lado direito de um operador pede um nível
+  acima do esquerdo, porque a associatividade é para a esquerda e `a - (b - c)` não é `a - b - c`.
+  Conta dentro de comparação nunca ganha parêntese (`this.vida - 1 < 0`), e `(this.vida + 1) * step`
+  ganha só o necessário. Parêntese sobrando é código que ninguém escreveria à mão, e faltando é
+  código que compila dizendo outra coisa. Na mesma linha de legibilidade, um `se` sozinho dentro do
+  senão sai como `else if`, ramo que não gera nada nunca vira bloco vazio, e `se` só com senão sai
+  como `if (!condição)`, sem `!!` (`elseToCode`, `ifToCode` e `negate`).
+- **Dividir por um 0 escrito na peça é recusado na montagem.** A varredura `dividesByZero`, com
+  `dividesByZeroInCondition` e `dividesByZeroIn`, anda por qualquer profundidade, inclusive dentro
+  de `se` e de condição, e `validate` falha com uma frase que diz o script e o que trocar. Dividir
+  por zero dá `Infinity`: a entidade sai da tela e nada no jogo reclama. **Só o zero escrito é
+  visível:** divisor que é variável, teclado ou valor do save só se conhece rodando, e recusá-lo na
+  montagem travaria jogo que funciona.
+
+Isto fecha a falta de condicional, comparação e aritmética. **Não fecha a promessa inteira:** a
+família `game` (pausar, trocar de cena, reiniciar e encerrar) segue sem bloco, e está na tabela de
+abertas do §8.
 
 **Como o TS gerado roda:** pelo mesmo caminho de qualquer script, o registro de módulos do §5.
 Blocos não ganham execução própria.
@@ -632,6 +709,7 @@ Fechadas, e onde cada uma virou decisão escrita:
 | 2026-09-24 | Identidade por jogo (`appId`/`productName`) e pasta de save própria de cada jogo, revisando a decisão 77 | §7 |
 | 2026-09-26 | Identidade do jogo por `id` estável no `projeto.json`, e o canal de erro do laço por `onError` | §3.3, §4 e §7 |
 | 2026-10-06 | Ícone do jogo por `icon` no `projeto.json`, como nome de asset e com o formato em 1 | §4 |
+| 2026-10-19 | Condicional, comparação e conta nos blocos, com a regra de parêntese e a recusa de divisor 0 escrito na peça; **substitui o conjunto inicial de 2026-09-10** (a linha dele acima fica como histórico) | §6 |
 
 Abertas, esperando decisão do dono do projeto:
 

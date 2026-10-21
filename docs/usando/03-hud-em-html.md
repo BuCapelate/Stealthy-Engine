@@ -53,10 +53,16 @@ precise ser clicado pede isso de volta:
 <button className="pointer-events-auto" onClick={...}>Som</button>
 ```
 
-> **Aviso: hoje esta HUD só aparece na prévia do editor.** O jogo exportado monta o
-> `<GameCanvas>` sem filhos (`app/jogo/page.tsx`), então placar, menu ou botão escritos aqui não
-> aparecem no jogo que você distribui. Nada neste guia promete o conserto. Enquanto isso, não
-> deixe o jogo depender de um botão em HTML, em especial um que chame `pause()`: leia
+> **Aviso: não escreva a HUD do seu jogo ainda. Nada desta página funciona num projeto.**
+> Duas razões, e as duas valem tanto no editor quanto no jogo exportado: o `<GameCanvas>` é
+> montado sem filhos nas duas cascas (`app/editor/Play.tsx` e `app/jogo/page.tsx`), e o
+> `import ... from '@/app/state'` que os exemplos daqui usam **não existe para um projeto** — o
+> seu script resolve `stealthy` e caminho relativo, e mais nada. Esta página descreve como a HUD
+> é escrita *dentro deste repositório*, não como você a escreve no seu jogo.
+>
+> **O modelo está mudando**, para uma API que o seu script alcança, e esta página será reescrita
+> quando ela existir. Até lá, não deixe o jogo depender de um botão em HTML — em especial um que
+> chame `pause()`, que hoje congela a partida sem volta: leia
 > [Pausar: leia o aviso antes de usar](08-trocar-de-cena-e-sorteio.md#pausar-leia-o-aviso-antes-de-usar).
 
 ## Elementos presos a uma entidade
