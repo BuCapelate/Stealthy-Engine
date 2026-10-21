@@ -5,7 +5,14 @@
   reconferido aqui.** Ganharam decisões numeradas, que não tinham: 106 a 111 (`PL-5-01`, a casca do
   editor e a superfície de segurança) e 112 a 115 (`PL-5-02`, os blocos com condicional). Duas
   pendências novas, 7 e 8, sobre a CSP e a ponte do jogo exportado; são 8 abertas.
-- **Atualização de 2026-10-19: a Fase 5 está em execução, não em plano.** O `PL-5-01` (HUD e
+- **Correção de 2026-10-21: não existe Fase 5, e a Fase 4 não fechou.** A linha abaixo, de
+  2026-10-19, chamou os `PL-5-*` de «Fase 5» por causa do prefixo do identificador; o prefixo é só
+  numeração de plano, e os cinco planos da faixa dizem isso em letras. A Fase 4 segue aberta, como
+  o `CLAUDE.md` §8 marca e o commit `5d4c126` já dizia: o empacotador da engine não funciona
+  (`PL-5-04`), o jogo exportado não tem política de rede (`PL-5-07`) e nenhum projeto de usuário
+  tem HUD em casca nenhuma (`PL-5-08`). Era uma divergência de quatro registros, apontada pela
+  auditoria de 2026-10-19; os outros três — `CLAUDE.md`, `plan.md` e os planos — estavam certos.
+- **Atualização de 2026-10-19 (a frase «Fase 5» desta linha está corrigida acima):** o `PL-5-01` (HUD e
   executável), o `PL-5-02` (blocos com condicional) e o `PL-5-03` (trocar de cena) estão aprovados e
   com código no working tree, **ainda não commitado**; o gate estava verde com 1046 testes em 55
   arquivos quando a rodada de correção fechou. A auditoria de 2026-10-08 voltou BLOQUEADO e esta é a
