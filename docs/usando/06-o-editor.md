@@ -124,6 +124,16 @@ o `id`. Por isso o arquivo pode aparecer alterado, no controle de versão ou num
 mesmo que você não tenha mexido nele. Esse `id` é o que separa o save deste jogo do de outro, e
 ele não muda mais: veja [Save](07-save.md#onde-fica).
 
+**No jogo exportado, `fetch` para fora falha.** Um `fetch` para um endereço de fora dá erro de
+política de segurança no console. O mesmo vale para `XMLHttpRequest`, WebSocket e imagem, som,
+script ou fonte vindos de fora: o jogo só carrega o que está na pasta dele. O motivo é que um jogo
+exportado pode rodar na máquina de outra pessoa. Isso **não** quer dizer que a rede está toda
+fechada: a política não cobre tudo, então não conte com ela como garantia de segurança.
+
+Na prévia (**Jogar**) do aplicativo, `fetch`, `XMLHttpRequest` e WebSocket para fora também são
+barrados. **No navegador, a prévia não bloqueia nada**: um `fetch` para fora funciona ali e falha
+depois de exportado, então teste no aplicativo.
+
 ## Quando algo dá errado
 
 O console é o primeiro lugar para olhar. Ele recebe:

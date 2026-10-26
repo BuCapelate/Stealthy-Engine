@@ -14,6 +14,7 @@ import path from 'node:path'
 
 import layout from '../app/project/layout.json'
 import gameFiles from '../electron/game-files.cjs'
+import gameSite from '../electron/game-site.cjs'
 
 import { EDITOR_ONLY, SITE_SOURCE, buildExportFolder, isEditorOnly } from './build-export.mjs'
 
@@ -188,8 +189,8 @@ describe('o que a pasta montada leva', () => {
       expect(existsSync(path.join(output, layout.gameSiteFolder, entry))).toBe(false)
     }
 
-    // Pela mesma regra da casca, que deixa navegar para qualquer caminho do host: quem recebe o
-    // jogo e chegar na raiz ou no /index não pode achar a tela de desenvolvimento da engine.
+    // A casca só navega para a página do jogo (`isGamePage`), mas o pedido de arquivo é servido
+    // pelo nome: quem pedir a raiz ou o /index não pode achar a tela de desenvolvimento da engine.
     const inGame = (page: string) => gameFiles.findFile(path.join(output, layout.gameSiteFolder), page)
     expect(inGame('index')).toBeNull()
     expect(inGame('404')).toBeNull()
@@ -206,7 +207,8 @@ describe('o que a pasta montada leva', () => {
       expect(existsSync(path.join(site, entry))).toBe(true)
       expect(existsSync(path.join(output, layout.gameSiteFolder, entry))).toBe(false)
       // Tirar da pasta é o que basta, porque é pelo nome que a casca o serviria: o endereço
-      // `stealthy-game://jogo/__next._full.txt` passa pelo `isGameAddress` e cai no `findFile`.
+      // `stealthy-game://jogo/__next._full.txt` não navega (`isGamePage`), mas como pedido de
+      // arquivo cai no `findFile`.
       expect(inGame(entry)).toBeNull()
     }
 
@@ -274,9 +276,7 @@ describe('a amarra com a casca do jogo', () => {
   })
 
   test('a página que a casca abre é a que a montagem exige que exista', () => {
-    const startPage = shell.match(/const START_PAGE = `([^`]+)`/)?.[1]
-
-    expect(startPage).toBe('${SCHEME}://${HOST}/' + layout.gamePage)
+    expect(new URL(gameSite.START_PAGE).pathname).toBe('/' + layout.gamePage)
   })
 })
 

@@ -101,6 +101,14 @@ JavaScript gerado a partir do seu script, e o número que apareceria seria o del
 
 Se o jogo não começa, o console é o primeiro lugar para olhar.
 
+## Rede
+
+No jogo exportado, `fetch`, `XMLHttpRequest` e WebSocket para fora falham com um erro de política
+de segurança no console, e o jogo só carrega arquivos da própria pasta. É assim porque o jogo pode
+ir parar na máquina de outra pessoa. A prévia no aplicativo segue a regra para essas três; **no
+navegador a prévia não bloqueia**, e um `fetch` que funciona ali falha depois de exportado. Veja
+[Exportar](06-o-editor.md#exportar).
+
 ## O que "parar" desfaz
 
 Parar o jogo desliga o laço, solta o teclado e cala o som. O que a engine não conhece continua

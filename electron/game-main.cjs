@@ -8,18 +8,15 @@ const { appIdForLog, isSafeAppId } = require('./game-app-id.cjs')
 const { DATA_PREFIX, pathFromUrl, resolveRequest } = require('./game-files.cjs')
 const { decideInstance } = require('./game-instance-lock.cjs')
 const { chooseSaveFolder, createSaveWriter, readLatestSave } = require('./game-save.cjs')
+const { SCHEME, START_PAGE, isGamePage, respondToGameRequest } = require('./game-site.cjs')
 const { windowOptionsFromText } = require('./game-window-options.cjs')
 
 /**
  * A casca do jogo exportado. Separada da do editor de propósito: aqui não existe canal
- * de disco, pasta de projeto nem permissão de dispositivo. Do disco, o jogo lê só, e só
- * para leitura, o que veio junto com ele, e grava só o próprio save. A rede continua ao
- * alcance, como numa página.
+ * de disco, pasta de projeto nem permissão de dispositivo. Do disco, o jogo lê o que veio
+ * junto com ele e grava só o próprio save. A política de segurança da página, e o que ela
+ * restringe e deixa de fora, estão em `game-site.cjs`.
  */
-
-const SCHEME = 'stealthy-game'
-const HOST = 'jogo'
-const START_PAGE = `${SCHEME}://${HOST}/jogo`
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -173,29 +170,16 @@ function registerSaveChannels(isGameWindow) {
 }
 
 function registerGameProtocol(folders) {
-  protocol.handle(SCHEME, (request) => {
-    const url = new URL(request.url)
-    if (url.host !== HOST) return new Response('', { status: 404 })
-
-    const relative = pathFromUrl(url.pathname)
-    if (relative === null) return new Response('Endereço inválido.', { status: 400 })
-
-    const file = resolveRequest(folders, relative)
-    if (file === null) {
-      return new Response(`Arquivo não encontrado no jogo: ${relative}`, { status: 404 })
-    }
-    return net.fetch(pathToFileURL(file).toString())
-  })
-}
-
-/** O endereço é uma página do próprio jogo? A origem não serve: para esquema próprio é "null". */
-function isGameAddress(address) {
-  try {
-    const url = new URL(address)
-    return url.protocol === `${SCHEME}:` && url.host === HOST
-  } catch {
-    return false
-  }
+  protocol.handle(SCHEME, (request) =>
+    respondToGameRequest({
+      address: request.url,
+      resolveFile: (pathname) => {
+        const relative = pathFromUrl(pathname)
+        return relative === null ? null : { relative, file: resolveRequest(folders, relative) }
+      },
+      fetchFile: (file) => net.fetch(pathToFileURL(file).toString()),
+    }),
+  )
 }
 
 /**
@@ -262,7 +246,7 @@ function createWindow(folders) {
   window.once('ready-to-show', () => window.show())
 
   const keepInsideGame = (event) => {
-    if (!isGameAddress(event.url)) event.preventDefault()
+    if (!isGamePage(event.url)) event.preventDefault()
   }
   window.webContents.on('will-navigate', keepInsideGame)
   window.webContents.on('will-frame-navigate', keepInsideGame)
