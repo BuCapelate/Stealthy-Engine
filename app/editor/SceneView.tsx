@@ -240,7 +240,7 @@ export function SceneView() {
       onPointerMove={onPointerMove}
       onPointerUp={release}
       onPointerCancel={release}
-      className="w-full touch-none rounded border border-neutral-800 bg-neutral-900"
+      className="w-full touch-none border border-pane-border bg-app-bg"
       style={{ imageRendering: 'pixelated' }}
     />
   )

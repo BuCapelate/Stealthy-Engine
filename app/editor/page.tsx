@@ -15,7 +15,7 @@ import { Play } from './Play'
 import { SceneTree } from './SceneTree'
 import { SceneView } from './SceneView'
 import { unsavedBlocks, unsavedScripts, useEditor } from './store'
-import { Toolbar } from './Toolbar'
+import { EditorTabs, Toolbar } from './Toolbar'
 import { exitGuard, warnsOnUnload } from './unsavedGuard'
 
 import type { ActionHooks, Tab } from './actions'
@@ -118,43 +118,64 @@ export default function EditorPage() {
   }
 
   return (
-    <main className="flex min-h-screen flex-col gap-4 bg-neutral-950 p-6 text-neutral-100">
-      <MenuBar state={menuState} hooks={hooks} />
+    <main className="flex min-h-screen flex-col bg-app-bg text-text">
+      <h1 className="sr-only">Editor</h1>
+      <header className="flex items-center justify-between gap-4 border-b border-pane-border bg-pane px-3 py-1">
+        <MenuBar state={menuState} hooks={hooks} />
 
-      <header className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">Editor</h1>
-          <p className="text-sm text-neutral-400">
-            {project === null ? 'Nenhum projeto aberto.' : `${project.name} · ${root}`}
-            {dirty && <span className="text-amber-400"> · não salvo</span>}
-          </p>
-        </div>
-
-        <Toolbar state={menuState} hooks={hooks} />
+        <p className="flex min-w-0 items-center gap-2 text-xs text-text-muted">
+          <span className="truncate" title={project === null ? undefined : `${project.name} · ${root}`}>
+            {project === null ? 'Nenhum projeto aberto' : `${project.name} · ${root}`}
+          </span>
+          {dirty && (
+            <>
+              <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-warning" />
+              <span className="shrink-0 text-xs text-warning">não salvo</span>
+            </>
+          )}
+        </p>
       </header>
 
+      <div className="border-b border-pane-border bg-pane px-3 py-2">
+        <Toolbar state={menuState} hooks={hooks} />
+      </div>
+
       {project === null ? (
-        <Console />
+        <>
+          <div className="border-b border-pane-border bg-pane px-3 py-1">
+            <EditorTabs state={menuState} hooks={hooks} />
+          </div>
+          <Console />
+        </>
       ) : (
-        <div className="grid flex-1 grid-cols-1 gap-4 lg:grid-cols-[1fr_20rem]">
-          <div className="flex min-w-0 flex-col gap-4">
-            {playing ? (
-              <Play key={generation} paused={paused} watch={pauseWatch} onQuit={quitPlaying} />
-            ) : tab === 'scene' ? (
-              <SceneView />
-            ) : tab === 'code' ? (
-              <CodeEditor />
-            ) : (
-              // A chave remonta o painel ao trocar de script ou de projeto: quem manda no
-              // script é decidido ao abrir, e precisa ser decidido de novo.
-              <BlocksView key={`${generation}:${openScript ?? ''}`} />
-            )}
-            <Console />
+        <div className="grid flex-1 grid-cols-1 lg:grid-cols-[1fr_20rem]">
+          <div className="flex min-w-0 flex-col border-pane-border lg:border-r">
+            <div className="border-b border-pane-border bg-pane px-3 py-1">
+              <EditorTabs state={menuState} hooks={hooks} />
+            </div>
+            <div
+              className={`flex min-h-0 min-w-0 flex-1 flex-col ${!playing && tab !== 'scene' ? '*:flex-1' : ''}`}
+            >
+              {playing ? (
+                <Play key={generation} paused={paused} watch={pauseWatch} onQuit={quitPlaying} />
+              ) : tab === 'scene' ? (
+                <SceneView />
+              ) : tab === 'code' ? (
+                <CodeEditor />
+              ) : (
+                // A chave remonta o painel ao trocar de script ou de projeto: quem manda no
+                // script é decidido ao abrir, e precisa ser decidido de novo.
+                <BlocksView key={`${generation}:${openScript ?? ''}`} />
+              )}
+            </div>
+            <div className="h-44 shrink-0 overflow-auto">
+              <Console />
+            </div>
           </div>
 
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col divide-y divide-pane-border">
             {playing && (
-              <p className="rounded border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+              <p className="rounded border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
                 O jogo é um retrato de quando você mandou jogar. Editar aqui muda o arquivo, mas
                 não a partida em andamento: pare e jogue de novo para ver.
               </p>

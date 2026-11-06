@@ -19,7 +19,11 @@ export type BlocklyApi = typeof Blockly
 /** Onde os ícones e sons do Blockly moram, servidos pelo Next. */
 const MEDIA = '/blockly/media/'
 
+/** Nome do tema escuro das áreas de trabalho. */
+const DARK_THEME_NAME = 'stealthy-dark'
+
 let pending: Promise<BlocklyApi> | null = null
+let darkTheme: Blockly.Theme | undefined
 
 /** Carrega o Blockly, já em pt-BR e com as peças registradas. Uma vez só. */
 export function loadBlockly(): Promise<BlocklyApi> {
@@ -43,6 +47,27 @@ async function importBlockly(): Promise<BlocklyApi> {
   return blockly
 }
 
+function defineDarkTheme(blockly: BlocklyApi): Blockly.Theme {
+  // Os hexadecimais são os de app/globals.css, porque o Blockly não lê variável CSS.
+  // A base Classic mantém as cores das peças.
+  return blockly.Theme.defineTheme(DARK_THEME_NAME, {
+    name: DARK_THEME_NAME,
+    base: blockly.Themes.Classic,
+    componentStyles: {
+      workspaceBackgroundColour: '#111317',
+      toolboxBackgroundColour: '#1a1c20',
+      toolboxForegroundColour: '#e2e2e8',
+      flyoutBackgroundColour: '#1e2024',
+      flyoutForegroundColour: '#e2e2e8',
+      flyoutOpacity: 0.95,
+      scrollbarColour: '#bbcabf',
+      scrollbarOpacity: 0.3,
+      insertionMarkerColour: '#e2e2e8',
+      insertionMarkerOpacity: 0.3,
+    },
+  })
+}
+
 /** Abre uma área de trabalho dentro do elemento, com a caixa de peças da engine. */
 export function openWorkspace(
   blockly: BlocklyApi,
@@ -52,6 +77,7 @@ export function openWorkspace(
     toolbox: TOOLBOX,
     media: MEDIA,
     renderer: 'zelos',
+    theme: (darkTheme ??= defineDarkTheme(blockly)),
     trashcan: true,
     zoom: { controls: true, startScale: 0.9 },
     // Sem som: o clique de cada peça encaixada distrai mais do que ajuda quem começa.

@@ -1,7 +1,37 @@
 @import "tailwindcss";
 
+:root {
+  --app-bg: #111317;
+  --pane: #1a1c20;
+  --pane-raised: #1e2024;
+  --pane-border: #232730;
+  --text: #e2e2e8;
+  --text-muted: #bbcabf;
+  --accent: #10b981;
+  --accent-text: #111317;
+  --warning: #f59e0b;
+  --field: #0e1013;
+  --field-border: #1f232b;
+  --danger: #fca5a5;
+}
+
+@theme inline {
+  --color-app-bg: var(--app-bg);
+  --color-pane: var(--pane);
+  --color-pane-raised: var(--pane-raised);
+  --color-pane-border: var(--pane-border);
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+  --color-accent: var(--accent);
+  --color-accent-text: var(--accent-text);
+  --color-warning: var(--warning);
+  --color-field: var(--field);
+  --color-field-border: var(--field-border);
+  --color-danger: var(--danger);
+}
+
 html,
 body {
   height: 100%;
-  background: #0a0a0a;
+  background: var(--app-bg);
 }

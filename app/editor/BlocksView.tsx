@@ -173,7 +173,7 @@ export function BlocksView() {
 
   if (start.script === null) {
     return (
-      <p className="rounded border border-neutral-800 bg-neutral-900 px-3 py-2 text-sm text-neutral-400">
+      <p className="rounded border border-pane-border bg-pane px-3 py-2 text-sm text-text-muted">
         Este projeto ainda não tem script. Os blocos aparecem aqui quando um script tem um
         arquivo <code>.blocos.json</code> ao lado dele.
       </p>
@@ -182,7 +182,7 @@ export function BlocksView() {
 
   if (!hasBlocks) {
     return (
-      <p className="rounded border border-neutral-800 bg-neutral-900 px-3 py-2 text-sm text-neutral-400">
+      <p className="rounded border border-pane-border bg-pane px-3 py-2 text-sm text-text-muted">
         Este script foi escrito à mão, e não tem blocos. Os blocos aparecem aqui quando o script
         tem um arquivo <code>.blocos.json</code> ao lado dele.
       </p>
@@ -192,14 +192,14 @@ export function BlocksView() {
   return (
     <section className="flex min-h-96 flex-col gap-2">
       {ownership !== 'blocks' && (
-        <p className="flex items-center justify-between gap-3 rounded border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+        <p className="flex items-center justify-between gap-3 rounded border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
           <span>{NOTICES[ownership]}</span>
           <button
             type="button"
             onClick={reconnect}
             // Com a montagem incompleta não há código para escrever, então nem oferece.
             disabled={problem !== null}
-            className="shrink-0 rounded bg-amber-500/20 px-2 py-1 text-amber-100 hover:bg-amber-500/30 disabled:opacity-40"
+            className="shrink-0 rounded bg-warning/20 px-2 py-1 text-warning hover:bg-warning/30 disabled:opacity-40"
           >
             Voltar a usar os blocos
           </button>
@@ -207,19 +207,19 @@ export function BlocksView() {
       )}
 
       {problem !== null && (
-        <p className="rounded border border-neutral-700 bg-neutral-900 px-3 py-2 text-xs text-neutral-300">
+        <p className="rounded border border-pane-border bg-pane px-3 py-2 text-xs text-text-muted">
           As peças ainda não geram código: {problem}
         </p>
       )}
 
       {status === 'failed' ? (
-        <p className="rounded border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+        <p className="rounded border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger">
           Os blocos não carregaram. O console abaixo diz o motivo.
         </p>
       ) : (
         <div
           ref={host}
-          className="min-h-96 flex-1 overflow-hidden rounded border border-neutral-800"
+          className="min-h-96 flex-1 overflow-hidden rounded border border-pane-border"
         />
       )}
     </section>

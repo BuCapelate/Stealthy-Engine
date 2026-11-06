@@ -13,7 +13,7 @@ export function MenuBar({ state, hooks }: { state: MenuState; hooks: ActionHooks
   const [openMenu, setOpenMenu] = useState<string | null>(null)
 
   return (
-    <nav className="relative flex items-center gap-1" aria-label="Menu">
+    <nav className="relative flex items-center gap-1 text-text" aria-label="Menu">
       {openMenu !== null && (
         <button
           type="button"
@@ -31,7 +31,7 @@ export function MenuBar({ state, hooks }: { state: MenuState; hooks: ActionHooks
             aria-haspopup="menu"
             aria-expanded={openMenu === menu.id}
             onClick={() => setOpenMenu(openMenu === menu.id ? null : menu.id)}
-            className={`rounded px-3 py-1 text-sm ${openMenu === menu.id ? 'bg-neutral-700 text-neutral-100' : 'text-neutral-300 hover:bg-neutral-800'}`}
+            className={`rounded px-3 py-0.5 text-sm ${openMenu === menu.id ? 'bg-pane-raised text-text' : 'text-text-muted hover:bg-pane-raised'}`}
           >
             {menu.label}
           </button>
@@ -39,7 +39,7 @@ export function MenuBar({ state, hooks }: { state: MenuState; hooks: ActionHooks
           {openMenu === menu.id && (
             <ul
               role="menu"
-              className="absolute left-0 top-full mt-1 flex min-w-48 flex-col rounded border border-neutral-800 bg-neutral-900 py-1 shadow-lg"
+              className="absolute left-0 top-full mt-1 flex min-w-48 flex-col rounded border border-pane-border bg-pane py-1 shadow-lg"
             >
               {menu.commands.map((command) => (
                 <li key={command.id} role="none">
@@ -53,9 +53,9 @@ export function MenuBar({ state, hooks }: { state: MenuState; hooks: ActionHooks
                       setOpenMenu(null)
                       runCommand(command.id, state.playing, hooks)
                     }}
-                    className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-neutral-200 hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+                    className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-text hover:bg-pane-raised disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
                   >
-                    <span className="w-3 text-emerald-400">{command.checked ? '•' : ''}</span>
+                    <span className="w-3 text-accent">{command.checked ? '•' : ''}</span>
                     {command.label}
                   </button>
                 </li>

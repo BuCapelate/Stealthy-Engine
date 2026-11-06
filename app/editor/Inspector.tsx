@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
 
 import { DEFAULT_ENTITY_COLOR, DEFAULT_HITBOX_SIZE } from '@/engine'
 import { useEditor, useSelected } from './store'
@@ -9,7 +9,7 @@ import type { EntityData, ShapeData } from '@/app/project/format'
 import type { ReactNode } from 'react'
 
 const FIELD =
-  'w-full rounded border border-neutral-700 bg-neutral-900 px-2 py-1 text-sm text-neutral-100 outline-none focus:border-emerald-500'
+  'w-full rounded border border-field-border bg-field px-2 py-1 text-sm text-text outline-none focus:border-accent'
 
 /** Raio padrão de um círculo novo: metade da caixa padrão, para o tamanho bater. */
 const DEFAULT_RADIUS = DEFAULT_HITBOX_SIZE / 2
@@ -17,7 +17,28 @@ const DEFAULT_RADIUS = DEFAULT_HITBOX_SIZE / 2
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="grid grid-cols-[6rem_1fr] items-center gap-2">
-      <span className="text-xs text-neutral-400">{label}</span>
+      <span className="text-xs text-text-muted">{label}</span>
+      {children}
+    </label>
+  )
+}
+
+function Pair({ title, children }: { title: string; children: ReactNode }) {
+  const titleId = useId()
+  return (
+    <div role="group" aria-labelledby={titleId} className="flex flex-col gap-1">
+      <span id={titleId} className="text-xs font-semibold text-text-muted">
+        {title}
+      </span>
+      <div className="grid grid-cols-2 gap-2">{children}</div>
+    </div>
+  )
+}
+
+function Stacked({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="flex flex-col gap-1">
+      <span className="text-xs text-text-muted">{label}</span>
       {children}
     </label>
   )
@@ -88,17 +109,17 @@ function ShapeFields({
       </Row>
 
       {shape.kind === 'box' ? (
-        <>
-          <Row label="Largura">
+        <Pair title="Tamanho">
+          <Stacked label="Largura">
             <NumberField value={shape.width} onChange={(width) => onChange({ ...shape, width })} />
-          </Row>
-          <Row label="Altura">
+          </Stacked>
+          <Stacked label="Altura">
             <NumberField
               value={shape.height}
               onChange={(height) => onChange({ ...shape, height })}
             />
-          </Row>
-        </>
+          </Stacked>
+        </Pair>
       ) : (
         <Row label="Raio">
           <NumberField value={shape.radius} onChange={(radius) => onChange({ ...shape, radius })} />
@@ -134,18 +155,20 @@ function Fields({ entity }: { entity: EntityData }) {
         />
       </Row>
 
-      <Row label="X">
-        <NumberField value={entity.x} onChange={(x) => edit(entity.id, { x })} />
-      </Row>
-      <Row label="Y">
-        <NumberField value={entity.y} onChange={(y) => edit(entity.id, { y })} />
-      </Row>
+      <Pair title="Posição">
+        <Stacked label="X">
+          <NumberField value={entity.x} onChange={(x) => edit(entity.id, { x })} />
+        </Stacked>
+        <Stacked label="Y">
+          <NumberField value={entity.y} onChange={(y) => edit(entity.id, { y })} />
+        </Stacked>
+      </Pair>
 
       <Row label="Cor">
         <div className="flex items-center gap-2">
           <input
             type="color"
-            className="h-7 w-9 rounded border border-neutral-700 bg-neutral-900"
+            className="h-7 w-9 rounded border border-field-border bg-field"
             // Sem cor no arquivo, o balde mostra a mesma que o canvas pinta.
             value={entity.color ?? DEFAULT_ENTITY_COLOR}
             onChange={(event) => edit(entity.id, { color: event.currentTarget.value })}
@@ -165,7 +188,7 @@ function Fields({ entity }: { entity: EntityData }) {
       <Row label="Visível">
         <input
           type="checkbox"
-          className="h-4 w-4 justify-self-start accent-emerald-500"
+          className="h-4 w-4 justify-self-start accent-accent"
           checked={entity.visible ?? true}
           onChange={(event) => {
             const marked = event.currentTarget.checked
@@ -186,7 +209,7 @@ function Fields({ entity }: { entity: EntityData }) {
         onChange={(hitbox) => edit(entity.id, { hitbox })}
       />
 
-      <p className="mt-1 text-xs text-neutral-500">
+      <p className="mt-1 text-xs text-text-muted">
         id <span className="font-mono">{entity.id}</span>
         {entity.sprite !== undefined && ` · sprite ${entity.sprite.asset}`}
         {entity.script !== undefined && ` · script ${entity.script}`}
@@ -203,11 +226,11 @@ export function Inspector() {
   const selected = useSelected()
 
   return (
-    <section className="flex flex-col gap-2 rounded border border-neutral-800 bg-neutral-900 p-3">
-      <h2 className="text-sm font-semibold text-neutral-200">Inspetor</h2>
+    <section className="flex flex-col gap-2 px-3 py-2">
+      <h2 className="text-xs font-semibold uppercase tracking-wide text-text-muted">Inspetor</h2>
 
       {selected === null ? (
-        <p className="text-xs text-neutral-500">Clique numa entidade da cena.</p>
+        <p className="text-xs text-text-muted">Clique numa entidade da cena.</p>
       ) : (
         <Fields entity={selected} />
       )}

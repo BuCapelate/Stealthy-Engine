@@ -8,27 +8,27 @@ export function Console() {
   const clearMessages = useEditor((state) => state.clearMessages)
 
   return (
-    <section className="flex min-h-24 flex-col gap-2 rounded border border-neutral-800 bg-neutral-900 p-3">
+    <section className="flex min-h-24 flex-col gap-2 px-3 py-2">
       <header className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-neutral-200">Console</h2>
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-text-muted">Console</h2>
         <button
           type="button"
           onClick={clearMessages}
           disabled={messages.length === 0}
-          className="text-xs text-neutral-400 hover:text-neutral-200 disabled:opacity-40"
+          className="text-xs text-text-muted hover:text-text disabled:opacity-40"
         >
           Limpar
         </button>
       </header>
 
       {messages.length === 0 ? (
-        <p className="text-xs text-neutral-500">Nada por enquanto.</p>
+        <p className="text-xs text-text-muted">Nada por enquanto.</p>
       ) : (
         <ul className="flex max-h-40 flex-col gap-1 overflow-y-auto font-mono text-xs">
           {messages.map((message) => (
             <li
               key={message.id}
-              className={message.kind === 'erro' ? 'text-red-300' : 'text-neutral-300'}
+              className={message.kind === 'erro' ? 'text-danger' : 'text-text'}
             >
               {message.text}
             </li>

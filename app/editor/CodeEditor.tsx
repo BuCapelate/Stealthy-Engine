@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 
-import { loadMonaco, teachEngine, uriFor } from './monaco'
+import { EDITOR_THEME, loadMonaco, teachEngine, uriFor } from './monaco'
 import { unsavedScripts, useEditor } from './store'
 
 import type * as Monaco from 'monaco-editor'
@@ -75,7 +75,7 @@ export function CodeEditor() {
       const start = state.openScript
       const created = monaco.editor.create(div, {
         model: start === null ? null : monaco.editor.getModel(uriFor(monaco, start)),
-        theme: 'vs-dark',
+        theme: EDITOR_THEME,
         // O painel muda de tamanho com a janela, e o Monaco não descobre sozinho.
         automaticLayout: true,
         minimap: { enabled: false },
@@ -128,7 +128,7 @@ export function CodeEditor() {
 
   if (files.length === 0) {
     return (
-      <p className="rounded border border-neutral-800 bg-neutral-900 px-3 py-2 text-sm text-neutral-400">
+      <p className="rounded border border-pane-border bg-pane px-3 py-2 text-sm text-text-muted">
         Este projeto não tem script ainda. Crie um arquivo em <code>scripts/</code> e aponte a
         entidade para ele pelo campo <code>script</code>.
       </p>
@@ -136,8 +136,8 @@ export function CodeEditor() {
   }
 
   return (
-    <section className="flex min-h-96 flex-col rounded border border-neutral-800 bg-neutral-900">
-      <div className="flex flex-wrap items-center gap-1 border-b border-neutral-800 p-2">
+    <section className="flex min-h-96 flex-col rounded border border-pane-border bg-pane">
+      <div className="flex flex-wrap items-center gap-1 border-b border-pane-border p-2">
         {files.map((file) => (
           <button
             key={file}
@@ -145,18 +145,18 @@ export function CodeEditor() {
             onClick={() => useEditor.getState().openScriptFile(file)}
             className={`rounded px-2 py-1 text-xs ${
               file === openScript
-                ? 'bg-neutral-700 text-neutral-100'
-                : 'text-neutral-400 hover:text-neutral-200'
+                ? 'bg-accent/10 text-accent'
+                : 'text-text-muted hover:text-text'
             }`}
           >
             {file.replace(/^scripts\//, '')}
-            {unsaved.includes(file) && <span className="text-amber-400"> •</span>}
+            {unsaved.includes(file) && <span className="text-warning"> •</span>}
           </button>
         ))}
       </div>
 
       {status === 'failed' ? (
-        <p className="p-3 text-sm text-red-300">
+        <p className="p-3 text-sm text-danger">
           O editor de código não carregou. O console abaixo diz o motivo.
         </p>
       ) : (

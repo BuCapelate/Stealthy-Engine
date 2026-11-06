@@ -72,6 +72,8 @@ function loadScript(src: string): Promise<void> {
   })
 }
 
+export const EDITOR_THEME = 'stealthy-escuro'
+
 let pending: Promise<MonacoApi> | null = null
 
 /** Carrega o Monaco. Chamar várias vezes devolve a mesma carga. */
@@ -90,6 +92,30 @@ export function loadMonaco(): Promise<MonacoApi> {
 
     const api = amdWindow().monaco
     if (api === undefined) throw new Error('O editor de código não terminou de carregar.')
+
+    // O Monaco não lê variável CSS: as cores abaixo são as de app/globals.css, algumas com transparência.
+    api.editor.defineTheme(EDITOR_THEME, {
+      base: 'vs-dark',
+      inherit: true,
+      rules: [],
+      colors: {
+        'editor.background': '#0e1013',
+        'editorGutter.background': '#0e1013',
+        'editor.lineHighlightBackground': '#e2e2e80a',
+        'editor.lineHighlightBorder': '#00000000',
+        'editor.selectionBackground': '#10b98133',
+        'editor.inactiveSelectionBackground': '#10b9811f',
+        'editorLineNumber.foreground': '#bbcabf80',
+        'editorLineNumber.activeForeground': '#bbcabf',
+        'editorCursor.foreground': '#10b981',
+        'editorSuggestWidget.background': '#1a1c20',
+        'editorSuggestWidget.border': '#232730',
+        'editorWidget.background': '#1a1c20',
+        'editorWidget.border': '#232730',
+        'editorHoverWidget.background': '#1a1c20',
+        'editorHoverWidget.border': '#232730',
+      },
+    })
 
     return api
   })()

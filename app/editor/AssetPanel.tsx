@@ -16,31 +16,31 @@ export function AssetPanel() {
   const assetUrl = useEditor((state) => state.assetUrl)
 
   return (
-    <section className="flex flex-col gap-2 rounded border border-neutral-800 bg-neutral-900 p-3">
-      <h2 className="text-sm font-semibold text-neutral-200">Assets</h2>
+    <section className="flex flex-col gap-2 px-3 py-2">
+      <h2 className="text-xs font-semibold uppercase tracking-wide text-text-muted">Assets</h2>
 
       {assets.length === 0 ? (
-        <p className="text-xs text-neutral-500">A pasta assets/ está vazia.</p>
+        <p className="text-xs text-text-muted">A pasta assets/ está vazia.</p>
       ) : (
-        <ul className="grid grid-cols-3 gap-2">
+        <ul className="flex flex-col gap-1">
           {assets.map((name) => (
-            <li key={name} className="flex flex-col items-center gap-1">
-              <div className="flex h-12 w-full items-center justify-center rounded border border-neutral-800 bg-neutral-950">
+            <li key={name} className="flex items-center gap-2">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded border border-field-border bg-field">
                 {isImage(name) && assetUrl !== null ? (
                   // eslint-disable-next-line @next/next/no-img-element -- asset local do projeto, sem otimização do Next
                   <img
                     src={assetUrl(assetPath(name))}
                     alt={name}
-                    className="max-h-10 max-w-full"
+                    className="max-h-7 max-w-7"
                     style={{ imageRendering: 'pixelated' }}
                   />
                 ) : (
-                  <span className="text-xs text-neutral-600">arquivo</span>
+                  <span className="text-[10px] text-text-muted">
+                    {(name.split('.').pop() ?? '').slice(0, 4).toUpperCase()}
+                  </span>
                 )}
               </div>
-              <span className="w-full truncate text-center text-[11px] text-neutral-400">
-                {name}
-              </span>
+              <span className="min-w-0 flex-1 truncate text-xs text-text">{name}</span>
             </li>
           ))}
         </ul>

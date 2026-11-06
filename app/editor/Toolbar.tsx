@@ -7,9 +7,9 @@ import type { ActionHooks } from './actions'
 import type { Command, CommandId, MenuState } from './commands'
 
 const BUTTON =
-  'rounded px-3 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40'
-const NEUTRAL = `${BUTTON} bg-neutral-800 text-neutral-100 hover:bg-neutral-700`
-const PRIMARY = `${BUTTON} bg-emerald-500 text-neutral-950 hover:bg-emerald-400`
+  'rounded px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40'
+const NEUTRAL = `${BUTTON} bg-pane-raised text-text hover:bg-pane-border`
+const PRIMARY = `${BUTTON} bg-accent text-accent-text hover:opacity-90`
 const TAB = 'rounded px-3 py-1 text-sm disabled:cursor-not-allowed disabled:opacity-40'
 
 /** A barra de ferramentas. Rótulo, `disabled` e `title` vêm de `commands.ts`, os mesmos do menu. */
@@ -33,6 +33,31 @@ export function Toolbar({ state, hooks }: { state: MenuState; hooks: ActionHooks
     )
   }
 
+  return (
+    <div
+      className="grid grid-cols-3 items-center gap-2"
+      role="toolbar"
+      aria-label="Ferramentas"
+    >
+      <div className="flex items-center gap-2 justify-self-start">
+        {button('open', NEUTRAL)}
+        {button('save', NEUTRAL)}
+      </div>
+
+      <div className="flex items-center gap-2 justify-self-center">
+        {button('play', PRIMARY)}
+        {button('pause', NEUTRAL)}
+      </div>
+
+      <div className="flex items-center gap-2 justify-self-end">{button('export', NEUTRAL)}</div>
+    </div>
+  )
+}
+
+/** As abas do editor: Cena, Código e Blocos, montadas pelos mesmos comandos da barra. */
+export function EditorTabs({ state, hooks }: { state: MenuState; hooks: ActionHooks }) {
+  const list = menus(state)
+
   const tab = (id: CommandId) => {
     const command = findCommand(list, id)
 
@@ -45,7 +70,7 @@ export function Toolbar({ state, hooks }: { state: MenuState; hooks: ActionHooks
         onClick={() => runCommand(id, state.playing, hooks)}
         disabled={command.disabled}
         title={command.title}
-        className={`${TAB} ${command.checked ? 'bg-neutral-700 text-neutral-100' : 'text-neutral-400 hover:text-neutral-200'}`}
+        className={`${TAB} ${command.checked ? 'border-b-2 border-accent bg-pane-raised text-accent' : 'border-b-2 border-transparent text-text-muted hover:text-text'}`}
       >
         {command.short}
       </button>
@@ -53,19 +78,10 @@ export function Toolbar({ state, hooks }: { state: MenuState; hooks: ActionHooks
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Ferramentas">
-      {button('open', PRIMARY)}
-      {button('save', NEUTRAL)}
-
-      <div className="flex items-center gap-1 rounded bg-neutral-900 p-1" role="tablist">
-        {tab('tab-scene')}
-        {tab('tab-code')}
-        {tab('tab-blocks')}
-      </div>
-
-      {button('play', NEUTRAL)}
-      {button('pause', NEUTRAL)}
-      {button('export', NEUTRAL)}
+    <div className="flex items-center gap-1" role="tablist">
+      {tab('tab-scene')}
+      {tab('tab-code')}
+      {tab('tab-blocks')}
     </div>
   )
 }
