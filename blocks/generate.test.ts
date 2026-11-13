@@ -8,6 +8,7 @@ import type {
   BlockScript,
   ComparisonOperator,
   Condition,
+  KeyState,
   LogicOperator,
   Statement,
   Value,
@@ -1290,6 +1291,148 @@ describe('dividir por zero é recusado antes de a entidade sumir', () => {
     // `0 / this.vida` é zero, e não Infinity: o numerador nunca foi o problema.
     expect(updating([setTo('vida', math('/', number(0), variable('vida')))])).toContain(
       '0 / this.vida',
+    )
+  })
+})
+
+describe('a família do jogo e a condição de tecla', () => {
+  const key = (action: string, state: KeyState = 'pressed'): Condition => ({
+    kind: 'key',
+    action,
+    state,
+  })
+  const goTo = (scene: string): Statement => ({ kind: 'goToScene', scene })
+  const updating = (body: Statement[], variables: BlockScript['variables'] = []) =>
+    generate(script([{ kind: 'update', body }], variables))
+
+  const messageOf = (run: () => unknown): string => {
+    try {
+      run()
+    } catch (problem) {
+      expect(problem).toBeInstanceOf(BlockError)
+      return (problem as Error).message
+    }
+    throw new Error('esperava um BlockError, e passou')
+  }
+
+  test('recomeçar a cena num "quando encostar" sai como na documentação', () => {
+    const code = generate({
+      name: 'Espinho',
+      variables: [],
+      handlers: [{ kind: 'collide', target: null, body: [{ kind: 'restartScene' }] }],
+    })
+
+    expect(code).toBe(
+      [
+        `import { Entity } from 'stealthy'`,
+        ``,
+        `export default class Espinho extends Entity {`,
+        `  onCollide(): void {`,
+        `    this.game.restartScene()`,
+        `  }`,
+        `}`,
+        ``,
+      ].join('\n'),
+    )
+    expect(problemsIn(code), code).toEqual([])
+  })
+
+  test('ir para a cena num "quando atualizar" não declara o passo', () => {
+    const code = updating([goTo('fase-2')])
+
+    expect(code).toContain('  update(): void {\n    this.game.goToScene(\'fase-2\')\n  }')
+    expect(code).not.toContain('step')
+    expect(problemsIn(code), code).toEqual([])
+  })
+
+  test('encerrar o jogo gera this.game.quit()', () => {
+    const code = updating([{ kind: 'quit' }])
+
+    expect(code).toContain('    this.game.quit()\n')
+    expect(problemsIn(code), code).toEqual([])
+  })
+
+  test('o apóstrofo no nome da cena sai escapado', () => {
+    const code = updating([goTo("l'ultima")])
+
+    expect(code).toContain("this.game.goToScene('l\\'ultima')")
+    expect(problemsIn(code), code).toEqual([])
+  })
+
+  test('os três estados da tecla geram os três métodos', () => {
+    const states: Array<[KeyState, string]> = [
+      ['pressed', 'wasPressed'],
+      ['held', 'isHeld'],
+      ['released', 'wasReleased'],
+    ]
+
+    for (const [state, method] of states) {
+      const code = updating([branch(key('confirmar', state), [{ kind: 'quit' }])])
+      expect(code, code).toContain(`if (this.input.${method}('confirmar')) {`)
+      expect(problemsIn(code), code).toEqual([])
+    }
+  })
+
+  test('não + tecla sai sem parêntese', () => {
+    const text = conditionToCode(not(key('x', 'held')))
+
+    expect(text).toBe("!this.input.isHeld('x')")
+    expect(problemsIn(classAround(text)), text).toEqual([])
+  })
+
+  test('tecla e comparação saem sem parêntese', () => {
+    const text = conditionToCode(logic('&&', key('a'), compare('>', variable('vida'), number(0))))
+
+    expect(text).toBe("this.input.wasPressed('a') && this.vida > 0")
+    expect(problemsIn(classAround(text)), text).toEqual([])
+  })
+
+  const emptyScene = 'Coisa: a peça "ir para a cena" está sem o nome da cena.'
+  const emptyKey = 'Coisa: a peça "tecla" está sem o nome da tecla.'
+
+  test('cena vazia é recusada, também só com espaços', () => {
+    expect(messageOf(() => updating([goTo('')]))).toBe(emptyScene)
+    expect(messageOf(() => updating([goTo('   ')]))).toBe(emptyScene)
+  })
+
+  test('cena vazia é recusada no corpo e no senão de um se', () => {
+    expect(messageOf(() => updating([branch(literal(true), [goTo('')])]))).toBe(emptyScene)
+    expect(messageOf(() => updating([branch(literal(true), [], [goTo('')])]))).toBe(emptyScene)
+  })
+
+  test('cena vazia é recusada no "quando encostar" também', () => {
+    const run = () => generate(script([{ kind: 'collide', target: null, body: [goTo('')] }]))
+    expect(messageOf(run)).toBe(emptyScene)
+  })
+
+  test('tecla vazia é recusada em qualquer profundidade da condição', () => {
+    const conditions: Condition[] = [
+      key(''),
+      key('  '),
+      not(key('')),
+      logic('&&', key(''), compare('>', variable('vida'), number(0))),
+      logic('||', compare('>', variable('vida'), number(0)), not(key(''))),
+    ]
+    const vida: BlockScript['variables'] = [{ name: 'vida', value: 1 }]
+
+    for (const condition of conditions) {
+      const body = [branch(condition, [{ kind: 'quit' }])]
+      expect(messageOf(() => updating(body, vida))).toBe(emptyKey)
+    }
+  })
+
+  test('tecla vazia é recusada dentro do corpo e do senão de outro se', () => {
+    const empty = branch(key(''), [{ kind: 'quit' }])
+
+    expect(messageOf(() => updating([branch(literal(true), [empty])]))).toBe(emptyKey)
+    expect(messageOf(() => updating([branch(literal(true), [], [empty])]))).toBe(emptyKey)
+  })
+
+  test('variável usada num se com condição de tecla continua conferida', () => {
+    const body = [branch(key('a'), [{ kind: 'setVariable', name: 'fantasma', to: number(1) }])]
+
+    expect(messageOf(() => updating(body))).toBe(
+      'Coisa: a variável "fantasma" é usada, mas não foi criada.',
     )
   })
 })

@@ -20,6 +20,7 @@ const COLOURS = {
   save: 60,
   logic: 260,
   math: 90,
+  game: 290,
 } as const
 
 /** As peças, na ordem em que aparecem na caixa de ferramentas. */
@@ -263,6 +264,52 @@ export const BLOCK_DEFINITIONS = [
     colour: COLOURS.math,
     tooltip: 'Soma, subtrai, multiplica ou divide dois números.',
   },
+  {
+    type: 'stealthy_key',
+    message0: 'tecla %1 %2',
+    args0: [
+      { type: 'field_input', name: 'ACTION', text: 'confirmar' },
+      {
+        type: 'field_dropdown',
+        name: 'STATE',
+        options: [
+          ['foi apertada', 'PRESSED'],
+          ['está segurada', 'HELD'],
+          ['foi solta', 'RELEASED'],
+        ],
+      },
+    ],
+    inputsInline: true,
+    output: 'Boolean',
+    colour: COLOURS.input,
+    tooltip:
+      'Pergunta por uma ação do teclado, pelo nome que ela tem no projeto.json: se acabou de ser apertada, se está segurada ou se acabou de ser solta.',
+  },
+  {
+    type: 'stealthy_go_to_scene',
+    message0: 'ir para a cena %1',
+    args0: [{ type: 'field_input', name: 'SCENE', text: 'fase-2' }],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOURS.game,
+    tooltip: 'Troca para outra cena do projeto, pelo nome dela. A troca acontece no fim do passo.',
+  },
+  {
+    type: 'stealthy_restart_scene',
+    message0: 'recomeçar a cena',
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOURS.game,
+    tooltip: 'Começa a cena de agora outra vez, do zero, no fim do passo.',
+  },
+  {
+    type: 'stealthy_quit',
+    message0: 'encerrar o jogo',
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOURS.game,
+    tooltip: 'Grava o save e encerra o jogo.',
+  },
 ]
 
 /** A caixa de onde se arrastam as peças, por categoria. */
@@ -316,6 +363,7 @@ export const TOOLBOX = {
         { kind: 'block', type: 'stealthy_logic' },
         { kind: 'block', type: 'stealthy_not' },
         { kind: 'block', type: 'stealthy_boolean' },
+        { kind: 'block', type: 'stealthy_key' },
       ],
     },
     {
@@ -340,6 +388,16 @@ export const TOOLBOX = {
       contents: [
         { kind: 'block', type: 'stealthy_save_set' },
         { kind: 'block', type: 'stealthy_save_get' },
+      ],
+    },
+    {
+      kind: 'category',
+      name: 'Jogo',
+      colour: String(COLOURS.game),
+      contents: [
+        { kind: 'block', type: 'stealthy_go_to_scene' },
+        { kind: 'block', type: 'stealthy_restart_scene' },
+        { kind: 'block', type: 'stealthy_quit' },
       ],
     },
   ],

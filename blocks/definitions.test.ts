@@ -137,3 +137,32 @@ describe('a caixa de ferramentas', () => {
     }
   })
 })
+
+describe('a família do jogo e a tecla', () => {
+  test('os estados da tecla são contrato do arquivo salvo e não mudam', () => {
+    expect(dropdownValues('stealthy_key', 'STATE')).toEqual(['PRESSED', 'HELD', 'RELEASED'])
+  })
+
+  test('a tecla devolve condição', () => {
+    expect(definitionOf('stealthy_key').output).toBe('Boolean')
+  })
+
+  test('a tecla encaixa no se, mas não no buraco de número', () => {
+    const workspace = new Blockly.Workspace()
+    const key = workspace.newBlock('stealthy_key')
+    const when = workspace.newBlock('stealthy_if')
+    const move = workspace.newBlock('stealthy_move')
+
+    expect(fits(when, 'IF', key)).toBe(true)
+    expect(fits(move, 'X', key)).toBe(false)
+    workspace.dispose()
+  })
+
+  test('a caixa oferece a tecla e as três ações do jogo', () => {
+    const offered = toolboxBlocks(TOOLBOX).map((block) => block.type as string)
+
+    for (const type of ['stealthy_key', 'stealthy_go_to_scene', 'stealthy_restart_scene', 'stealthy_quit']) {
+      expect(offered).toContain(type)
+    }
+  })
+})

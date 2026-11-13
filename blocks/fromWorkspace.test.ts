@@ -752,3 +752,63 @@ describe('o limite de encaixe protege o editor do arquivo de terceiro', () => {
     expect(fromWorkspace(updateWith(tail!), 'Coisa').handlers[0].body).toHaveLength(500)
   })
 })
+
+describe('a família do jogo e a tecla', () => {
+  const bodyOf = (saved: SavedWorkspace) => fromWorkspace(saved, 'Coisa').handlers[0].body
+  const keyOf = (fields: Record<string, unknown>) =>
+    raw('stealthy_key', { ACTION: 'confirmar', STATE: 'PRESSED', ...fields })
+  const conditionOf = (saved: SavedWorkspace) => {
+    const statement = bodyOf(saved)[0]
+    return statement.kind === 'if' ? statement.condition : undefined
+  }
+
+  test('ir para a cena lê o nome, sem o espaço das pontas', () => {
+    expect(bodyOf(updateWith(raw('stealthy_go_to_scene', { SCENE: '  fase-2 ' })))).toEqual([
+      { kind: 'goToScene', scene: 'fase-2' },
+    ])
+  })
+
+  test('recomeçar a cena e encerrar o jogo viram ações sem campo', () => {
+    expect(bodyOf(updateWith(raw('stealthy_restart_scene')))).toEqual([{ kind: 'restartScene' }])
+    expect(bodyOf(updateWith(raw('stealthy_quit')))).toEqual([{ kind: 'quit' }])
+  })
+
+  test.each([
+    ['PRESSED', 'pressed'],
+    ['HELD', 'held'],
+    ['RELEASED', 'released'],
+  ])('a tecla %s vira %s, com o nome da ação aparado', (option, state) => {
+    expect(conditionOf(ifOn(keyOf({ ACTION: ' pular ', STATE: option })))).toEqual({
+      kind: 'key',
+      action: 'pular',
+      state,
+    })
+  })
+
+  test('estado de tecla que esta versão não conhece vira frase', () => {
+    expect(() => fromWorkspace(ifOn(keyOf({ STATE: 'DOUBLE' })), 'Coisa')).toThrow(
+      'o bloco "tecla" tem uma opção que não existe: "DOUBLE". Escolha outra na própria peça.',
+    )
+  })
+
+  test('tecla num buraco de número diz que é uma condição', () => {
+    expect(() => fromWorkspace(setTo(keyOf({})), 'Coisa')).toThrow(
+      'o bloco "tecla" é uma condição, e este buraco pede um número.',
+    )
+  })
+
+  test('ir para a cena sem o campo da cena diz o que falta', () => {
+    expect(() => fromWorkspace(updateWith(raw('stealthy_go_to_scene')), 'Coisa')).toThrow(
+      'falta preencher o campo do bloco "ir para a cena".',
+    )
+  })
+
+  test('peça nova desativada é pulada', () => {
+    const quit = raw('stealthy_quit')
+    quit.disabledReasons = ['MANUALLY_DISABLED']
+    const restart = raw('stealthy_restart_scene')
+    quit.next = { block: restart }
+
+    expect(bodyOf(updateWith(quit))).toEqual([{ kind: 'restartScene' }])
+  })
+})

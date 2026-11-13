@@ -1,6 +1,6 @@
 import { Entity } from '@/engine'
 
-import type { ArithmeticOperator, BlockScript, Condition, Handler, Statement, Value } from './model'
+import type { ArithmeticOperator, BlockScript, Condition, Handler, KeyState, Statement, Value } from './model'
 
 /**
  * Transforma blocos no TypeScript que o jogo roda.
@@ -129,6 +129,7 @@ function readsOfCondition(condition: Condition): string[] {
     case 'not':
       return readsOfCondition(condition.operand)
     case 'boolean':
+    case 'key':
       return []
   }
 }
@@ -178,6 +179,7 @@ function saveKeysOfCondition(condition: Condition): string[] {
     case 'not':
       return saveKeysOfCondition(condition.operand)
     case 'boolean':
+    case 'key':
       return []
   }
 }
@@ -233,6 +235,7 @@ function dividesByZeroInCondition(condition: Condition): boolean {
     case 'not':
       return dividesByZeroInCondition(condition.operand)
     case 'boolean':
+    case 'key':
       return false
   }
 }
@@ -272,6 +275,39 @@ function writesStep(body: readonly Statement[]): boolean {
   })
 }
 
+/** Se uma condição tem uma peça "tecla" sem nome, em qualquer profundidade. */
+function hasEmptyKey(condition: Condition): boolean {
+  switch (condition.kind) {
+    case 'key':
+      return condition.action.trim() === ''
+    case 'logic':
+      return hasEmptyKey(condition.left) || hasEmptyKey(condition.right)
+    case 'not':
+      return hasEmptyKey(condition.operand)
+    case 'compare':
+    case 'boolean':
+      return false
+  }
+}
+
+/** A frase do primeiro nome vazio numa ação, inclusive dentro de um `se`, ou null se não há. */
+function emptyNameIn(statement: Statement): string | null {
+  switch (statement.kind) {
+    case 'goToScene':
+      return statement.scene.trim() === '' ? 'a peça "ir para a cena" está sem o nome da cena' : null
+    case 'if': {
+      if (hasEmptyKey(statement.condition)) return 'a peça "tecla" está sem o nome da tecla'
+      for (const inner of [...statement.body, ...statement.otherwise]) {
+        const problem = emptyNameIn(inner)
+        if (problem !== null) return problem
+      }
+      return null
+    }
+    default:
+      return null
+  }
+}
+
 /** Confere tudo antes de gerar, para nenhum nome ruim chegar ao arquivo. */
 function validate(script: BlockScript): void {
   const nameProblem =
@@ -300,6 +336,11 @@ function validate(script: BlockScript): void {
     // O save recusa chave vazia na hora de jogar; aqui a frase chega antes, na montagem.
     if (handler.body.flatMap(saveKeysOf).some((key) => key.trim() === '')) {
       fail('um bloco de save está sem nome')
+    }
+
+    for (const statement of handler.body) {
+      const emptyName = emptyNameIn(statement)
+      if (emptyName !== null) fail(emptyName)
     }
 
     // Dividir por zero dá Infinity: a entidade sai da tela e nada no jogo reclama. Aqui
@@ -421,8 +462,15 @@ function levelOfCondition(condition: Condition): number {
     case 'not':
       return LEVEL.unary
     case 'boolean':
+    case 'key':
       return LEVEL.atom
   }
+}
+
+const KEY_METHOD: Record<KeyState, string> = {
+  pressed: 'wasPressed',
+  held: 'isHeld',
+  released: 'wasReleased',
 }
 
 /** Uma condição como operando, entre parênteses só quando sem eles o sentido mudaria. */
@@ -451,6 +499,8 @@ export function conditionToCode(condition: Condition): string {
       return `!${conditionOperand(condition.operand, LEVEL.unary)}`
     case 'boolean':
       return String(condition.value)
+    case 'key':
+      return `this.input.${KEY_METHOD[condition.state]}(${quote(condition.action)})`
   }
 }
 
@@ -494,6 +544,12 @@ function statementToCode(statement: Statement, column: number): string[] {
       return [`this.scene.sound.play(${quote(statement.name)})`]
     case 'saveSet':
       return [`this.scene.save.set(${quote(statement.key)}, ${valueToCode(statement.value)})`]
+    case 'goToScene':
+      return [`this.game.goToScene(${quote(statement.scene)})`]
+    case 'restartScene':
+      return ['this.game.restartScene()']
+    case 'quit':
+      return ['this.game.quit()']
     case 'if':
       return ifToCode(statement, column)
   }

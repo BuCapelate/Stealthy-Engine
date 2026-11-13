@@ -27,6 +27,9 @@ export type Value =
   /** O número guardado no save, ou `fallback` quando ainda não há. */
   | { kind: 'saveGet'; key: string; fallback: number }
 
+/** Em que momento a tecla conta: no passo em que desce, enquanto segura, ou no passo em que sobe. */
+export type KeyState = 'pressed' | 'held' | 'released'
+
 /** Uma pergunta de sim ou não, para encaixar no buraco de um `if` ou de outra condição. */
 export type Condition =
   /** Compara dois números. */
@@ -37,6 +40,8 @@ export type Condition =
   | { kind: 'not'; operand: Condition }
   /** Sempre verdadeiro ou sempre falso. */
   | { kind: 'boolean'; value: boolean }
+  /** A tecla (pelo nome da ação) no estado pedido. */
+  | { kind: 'key'; action: string; state: KeyState }
 
 /** Uma ação, das que se empilham dentro de um gancho. */
 export type Statement =
@@ -48,6 +53,12 @@ export type Statement =
   | { kind: 'playSound'; name: string }
   /** Guarda um número no save, que sobrevive a fechar o jogo. */
   | { kind: 'saveSet'; key: string; value: Value }
+  /** Troca para a cena de nome `scene`. */
+  | { kind: 'goToScene'; scene: string }
+  /** Recomeça a cena de agora. */
+  | { kind: 'restartScene' }
+  /** Encerra o jogo. */
+  | { kind: 'quit' }
   /** Roda `body` quando a condição vale e `otherwise` quando não; qualquer um pode ser vazio. */
   | { kind: 'if'; condition: Condition; body: Statement[]; otherwise: Statement[] }
 

@@ -6,6 +6,7 @@ import type {
   ComparisonOperator,
   Condition,
   Handler,
+  KeyState,
   LogicOperator,
   Statement,
   Value,
@@ -69,6 +70,12 @@ const LOGIC_OPERATORS = new Map<string, LogicOperator>([
   ['OR', '||'],
 ])
 
+const KEY_STATES = new Map<string, KeyState>([
+  ['PRESSED', 'pressed'],
+  ['HELD', 'held'],
+  ['RELEASED', 'released'],
+])
+
 const BOOLEANS = new Map<string, boolean>([
   ['TRUE', true],
   ['FALSE', false],
@@ -95,6 +102,10 @@ const LABELS: Record<string, string> = {
   stealthy_not: 'não',
   stealthy_boolean: 'verdadeiro / falso',
   stealthy_arithmetic: 'conta',
+  stealthy_go_to_scene: 'ir para a cena',
+  stealthy_restart_scene: 'recomeçar a cena',
+  stealthy_quit: 'encerrar o jogo',
+  stealthy_key: 'tecla',
   math_number: 'número',
 }
 
@@ -177,6 +188,7 @@ const CONDITION_TYPES = new Set([
   'stealthy_logic',
   'stealthy_not',
   'stealthy_boolean',
+  'stealthy_key',
 ])
 
 const VALUE_TYPES = new Set([
@@ -260,6 +272,13 @@ function toCondition(block: SavedBlock, depth: number): Condition {
     case 'stealthy_boolean':
       return { kind: 'boolean', value: choice(block, 'BOOL', BOOLEANS) }
 
+    case 'stealthy_key':
+      return {
+        kind: 'key',
+        action: textField(block, 'ACTION').trim(),
+        state: choice(block, 'STATE', KEY_STATES),
+      }
+
     default:
       throw new BlockError(
         VALUE_TYPES.has(block.type)
@@ -306,6 +325,15 @@ function toStatement(block: SavedBlock, depth: number): Statement {
         key: textField(block, 'KEY').trim(),
         value: toValue(plugged(block, 'VALUE'), inner),
       }
+
+    case 'stealthy_go_to_scene':
+      return { kind: 'goToScene', scene: textField(block, 'SCENE').trim() }
+
+    case 'stealthy_restart_scene':
+      return { kind: 'restartScene' }
+
+    case 'stealthy_quit':
+      return { kind: 'quit' }
 
     case 'stealthy_if':
     case 'stealthy_if_else':

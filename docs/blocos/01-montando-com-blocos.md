@@ -50,9 +50,14 @@ moeda é montada em blocos.
 | não … | Vira a condição do avesso. |
 | verdadeiro / falso | Uma condição que vale sempre o que você escolheu. |
 | … + … (e -, ×, ÷) | Faz a conta de dois números. Encaixa em qualquer lugar que pede um número. |
+| tecla … foi apertada / está segurada / foi solta | Responde sim ou não sobre uma ação do teclado, pelo nome que ela tem no `projeto.json`. Encaixa no buraco do "se". |
+| ir para a cena … | Troca para outra cena do projeto, pelo nome dela. A troca acontece no fim do passo. |
+| recomeçar a cena | Começa a cena de agora outra vez, do zero, no fim do passo. |
+| encerrar o jogo | Grava o save e encerra o jogo. |
 
-As seis primeiras peças novas moram na categoria **Lógica** da caixa de ferramentas, e a conta, na
-categoria **Contas**, junto do número solto.
+Cada família mora na sua categoria da caixa de ferramentas. **Lógica** tem o "se", o "se/senão", a
+comparação, o "e"/"ou", o "não", o "verdadeiro/falso" e a tecla. **Contas** tem a conta, junto do
+número solto. **Jogo** tem ir para a cena, recomeçar a cena e encerrar o jogo.
 
 ## Decidir e calcular
 
@@ -149,6 +154,58 @@ variável, o teclado ou um valor do save, ninguém sabe o número até o jogo ro
 passa. Se esse valor for 0 na hora, a conta dá um resultado sem sentido (`Infinity`, ou `NaN` se for 0 ÷ 0) e nada reclama.
 Quando a divisão pode chegar a zero, proteja-a com um "se" que confira o divisor antes.
 
+## Trocar de cena, recomeçar e encerrar
+
+A categoria **Jogo** tem três peças: "ir para a cena …", "recomeçar a cena" e "encerrar o jogo". Elas
+se encaixam em qualquer lugar onde cabe uma ação, e quase sempre ficam dentro de um "se". A peça
+"tecla …", da categoria **Lógica**, é a pergunta que costuma abri-lo.
+
+Um menu simples:
+
+```
+quando atualizar
+  se  tecla confirmar foi apertada  então
+        ir para a cena fase-1
+      senão
+        se  tecla sair foi apertada  então
+          encerrar o jogo
+```
+
+gera
+
+```ts
+import { Entity } from 'stealthy'
+
+export default class Menu extends Entity {
+  update(): void {
+    if (this.input.wasPressed('confirmar')) {
+      this.game.goToScene('fase-1')
+    } else if (this.input.wasPressed('sair')) {
+      this.game.quit()
+    }
+  }
+}
+```
+
+O `else if` do código sai sozinho quando o "senão" tem só um "se" dentro, como em "Decidir e calcular". Não existe peça "senão se" na caixa.
+
+A tecla tem três estados, que geram `wasPressed` (foi apertada), `isHeld` (está segurada) e
+`wasReleased` (foi solta). O nome que você digita é o da **ação**, a que está em `keys` no
+`projeto.json`, e não o da tecla do teclado. Um nome que não está lá nunca dispara, e nada avisa.
+
+O que acontece quando a peça roda:
+
+- A troca de cena e o recomeço acontecem no **fim do passo**. As peças que estão embaixo dela
+  ainda rodam neste passo.
+- A cena nova chega em branco; a [página 08](../usando/08-trocar-de-cena-e-sorteio.md) conta o que
+  a povoa.
+- Um nome de cena que não existe é apontado pela engine ao rodar, com o nome pedido e as cenas que
+  existem.
+- "Encerrar o jogo" grava o save antes de sair.
+
+Nome de cena vazio e nome de tecla vazio são recusados na montagem, com uma frase que diz qual peça
+está sem nome.
+
 ## Quando algo falta
 
 Peça com buraco vazio não gera código. A aba mostra o que falta, e o `.ts` continua como estava
@@ -164,15 +221,16 @@ Peça desativada, pelo menu do botão direito, fica cinza e não gera código.
 
 ## O que ainda não dá
 
-- **A família do jogo inteira.** Não há peça para trocar de cena, recomeçar a cena, encerrar o
-  jogo nem pausar, e também não há peça de sorteio. Isso só existe em TypeScript: veja [Trocar de
-  cena, encerrar e sortear](../usando/08-trocar-de-cena-e-sorteio.md). Um jogo de mais de uma
-  cena, em blocos, ainda não fecha.
+- **Pausar e sortear.** Não há peça para pausar o jogo nem para sortear um número. Isso só existe
+  em TypeScript: veja [Trocar de cena, encerrar e sortear](../usando/08-trocar-de-cena-e-sorteio.md).
+- Escolher a cena e a tecla de uma lista: hoje se digita o nome.
+- Tecla com nome que não está no `projeto.json` nunca dispara, e nada avisa.
 - Começar um script novo em blocos pelo editor.
 - Escolher o outro script de uma lista, no "quando encostar": por enquanto o nome é digitado.
 - Andar na diagonal na mesma velocidade de andar reto. Com as peças de hoje, a diagonal sai mais
   rápida; em TypeScript isso se corrige, como faz o herói do exemplo.
 
-O que **mudou** em relação a antes: condicional, comparação e conta agora existem, então os blocos
-já expressam uma regra de jogo. O que falta é o resto da engine ao alcance das peças, e este
-documento não promete quando chega.
+O que **mudou** em relação a antes: condição, comparação e conta existem, e agora também trocar de
+cena, recomeçar a cena, encerrar o jogo e a tecla. Os blocos já expressam uma regra de jogo e um
+jogo de mais de uma cena. O que falta é o resto da engine ao alcance das peças, e este documento
+não promete quando chega.

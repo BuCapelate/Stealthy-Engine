@@ -5,6 +5,7 @@ import { generate } from '@/blocks'
 import { loadCompiler } from './compile'
 import { ModuleRegistry } from './ModuleRegistry'
 
+import type { EntityGame } from '@/engine'
 import type { BlockScript, Value } from '@/blocks'
 import type { EntityMaker } from './load'
 
@@ -188,5 +189,128 @@ describe('dois scripts que filtram um pelo outro', () => {
 
     expect(player.moedas).toBe(1)
     expect(piece.alive).toBe(false)
+  })
+})
+
+describe('o jogo em blocos', () => {
+  const door: BlockScript = {
+    name: 'Porta',
+    variables: [],
+    handlers: [{ kind: 'collide', target: null, body: [{ kind: 'goToScene', scene: 'fase-2' }] }],
+  }
+
+  const spike: BlockScript = {
+    name: 'Espinho',
+    variables: [],
+    handlers: [{ kind: 'collide', target: null, body: [{ kind: 'restartScene' }] }],
+  }
+
+  const menu: BlockScript = {
+    name: 'Menu',
+    variables: [],
+    handlers: [
+      {
+        kind: 'update',
+        body: [
+          {
+            kind: 'if',
+            condition: { kind: 'key', action: 'confirmar', state: 'pressed' },
+            body: [{ kind: 'goToScene', scene: 'fase-1' }],
+            otherwise: [
+              {
+                kind: 'if',
+                condition: { kind: 'key', action: 'sair', state: 'pressed' },
+                body: [{ kind: 'quit' }],
+                otherwise: [],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  }
+
+  function fakeGame() {
+    return {
+      isPaused: false,
+      goToScene: vi.fn(),
+      restartScene: vi.fn(),
+      pause: vi.fn(),
+      resume: vi.fn(),
+      quit: vi.fn(),
+    } satisfies EntityGame
+  }
+
+  function pressedInput(pressed: Set<string>) {
+    return { ...heldInput(new Set()), wasPressed: (action: string) => pressed.has(action) }
+  }
+
+  /** Uma entidade qualquer, na mesma posição, para o script encostar nela. */
+  function touchedScene(game: EntityGame, Maker: EntityMaker) {
+    const scene = new Scene(undefined, undefined, undefined, game)
+    scene.add(new Maker(100, 100))
+    const other = new Entity(100, 100)
+    other.hitbox = box(10, 10)
+    scene.add(other)
+    return scene
+  }
+
+  test('compila sem nenhum problema', () => {
+    expect(registryFor(door, spike, menu).check()).toEqual([])
+  })
+
+  test('encostar na porta vai para a outra cena', () => {
+    const Porta = registryFor(door).loadDefault('scripts/Porta.ts') as EntityMaker
+    const game = fakeGame()
+
+    touchedScene(game, Porta).update(FIXED_STEP)
+
+    expect(game.goToScene).toHaveBeenCalledTimes(1)
+    expect(game.goToScene).toHaveBeenCalledWith('fase-2')
+  })
+
+  test('encostar no espinho recomeça a cena', () => {
+    const Espinho = registryFor(spike).loadDefault('scripts/Espinho.ts') as EntityMaker
+    const game = fakeGame()
+
+    touchedScene(game, Espinho).update(FIXED_STEP)
+
+    expect(game.restartScene).toHaveBeenCalled()
+    expect(game.goToScene).not.toHaveBeenCalled()
+  })
+
+  describe('o menu', () => {
+    function menuWith(pressed: Set<string>) {
+      const Menu = registryFor(menu).loadDefault('scripts/Menu.ts') as EntityMaker
+      const game = fakeGame()
+      const scene = new Scene(pressedInput(pressed), undefined, undefined, game)
+      scene.add(new Menu(0, 0))
+      return { scene, game }
+    }
+
+    test('confirmar vai para a fase 1 e não encerra', () => {
+      const { scene, game } = menuWith(new Set(['confirmar']))
+      scene.update(FIXED_STEP)
+
+      expect(game.goToScene).toHaveBeenCalledWith('fase-1')
+      expect(game.quit).not.toHaveBeenCalled()
+    })
+
+    test('sair encerra o jogo e não troca de cena', () => {
+      const { scene, game } = menuWith(new Set(['sair']))
+      scene.update(FIXED_STEP)
+
+      expect(game.quit).toHaveBeenCalledTimes(1)
+      expect(game.goToScene).not.toHaveBeenCalled()
+    })
+
+    test('sem nada apertado, nada acontece', () => {
+      const { scene, game } = menuWith(new Set())
+      scene.update(FIXED_STEP)
+
+      expect(game.goToScene).not.toHaveBeenCalled()
+      expect(game.restartScene).not.toHaveBeenCalled()
+      expect(game.quit).not.toHaveBeenCalled()
+    })
   })
 })
