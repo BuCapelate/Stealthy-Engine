@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
-import { actionAvailability, closeProjectAction } from './actions'
+import { actionAvailability, closeProjectAction, exportGameAction } from './actions'
 import { useEditor } from './store'
 
 import type { ProjectFile, SceneFile } from '@/app/project/format'
@@ -178,5 +178,78 @@ describe('closeProjectAction', () => {
 
     expect(asked).toHaveLength(0)
     expect(spy.calls).toEqual([])
+  })
+})
+
+describe('exportGameAction', () => {
+  type Outcome = { exportDir: string; problems: string[]; artifacts: string[] } | null
+
+  const run = async (result: () => Promise<Outcome>, lines: string[] = []) => {
+    const calls: string[] = []
+    let listener: (line: string) => void = () => undefined
+    vi.stubGlobal('window', {
+      confirm: () => true,
+      stealthy: {
+        project: {
+          export: async () => {
+            for (const line of lines) listener(line)
+            return result()
+          },
+          onPackageProgress: (callback: (line: string) => void) => {
+            listener = callback
+            calls.push('listen')
+            return () => calls.push('unlisten')
+          },
+        },
+      },
+    })
+    await exportGameAction({
+      setBusy: (busy) => calls.push(`busy:${busy}`),
+      setExporting: (exporting) => calls.push(`exporting:${exporting}`),
+    })
+    return { calls, texts: useEditor.getState().messages.map((message) => message.text) }
+  }
+
+  beforeEach(() => useEditor.getState().clearMessages())
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    useEditor.getState().clearMessages()
+  })
+
+  test('só a pasta: a mensagem de sempre, e a escuta desliga', async () => {
+    const { calls, texts } = await run(async () => ({ exportDir: '/s', problems: [], artifacts: [] }))
+
+    expect(texts).toHaveLength(1)
+    expect(texts[0]).toContain('Pasta de exportação pronta em /s')
+    expect(calls).toEqual(['busy:true', 'exporting:true', 'listen', 'unlisten', 'busy:false', 'exporting:false'])
+  })
+
+  test('jogo pronto: as linhas de progresso vão ao console antes da mensagem final', async () => {
+    const { texts } = await run(
+      async () => ({ exportDir: '/s', problems: [], artifacts: ['/s/jogo-pronto/win-unpacked'] }),
+      ['empacotando', 'quase'],
+    )
+
+    expect(texts.slice(0, 2)).toEqual(['empacotando', 'quase'])
+    expect(texts[2]).toContain('/s/jogo-pronto/win-unpacked')
+    expect(texts[2]).toContain('15 minutos')
+  })
+
+  test('erro do empacotamento aparece em pt-BR e libera os botões', async () => {
+    const { calls, texts } = await run(async () => {
+      throw new Error("Error invoking remote method 'project:export': Error: Gerar o jogo: faltou espaço em disco.")
+    })
+
+    expect(texts).toEqual(['Gerar o jogo: faltou espaço em disco.'])
+    expect(useEditor.getState().messages[0].kind).toBe('erro')
+    expect(calls.slice(-3)).toEqual(['unlisten', 'busy:false', 'exporting:false'])
+  })
+
+  test('cancelar não é erro', async () => {
+    const { texts } = await run(async () => null)
+
+    expect(texts).toEqual(['Exportação cancelada.'])
+    expect(useEditor.getState().messages[0].kind).toBe('info')
   })
 })

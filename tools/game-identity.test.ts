@@ -2,7 +2,14 @@ import { describe, expect, test } from 'vitest'
 
 import packaging from '../package.json'
 
-import { GAME_ID, gameIdentity } from './game-identity.mjs'
+import { APP_ID_PREFIX } from '../electron/game-app-id.cjs'
+
+import {
+  FALLBACK_APP_ID,
+  FALLBACK_PRODUCT_NAME,
+  GAME_ID,
+  gameIdentity,
+} from './game-identity.mjs'
 
 /**
  * A identidade de cada jogo exportado nasce aqui, e este módulo não tinha teste próprio: o que
@@ -47,13 +54,17 @@ describe('a semente do id, quando o projeto ainda não tem um', () => {
     expect(id.split('-')[0].length).toBeLessThanOrEqual(40)
   })
 
-  test('nome que não sobrevive a virar nome de arquivo cai na reserva do package.json', () => {
+  test('nome que não sobrevive a virar nome de arquivo cai na identidade de reserva', () => {
     // `???` não deixa letra nem número, e `slugFrom` devolve vazio; a cadeia de reserva é o
-    // `productName` do empacotamento, e só depois o literal 'jogo'.
+    // nome de reserva, e só depois o literal 'jogo'.
     const { id, productName } = gameIdentity({ name: '???' })
 
-    expect(productName).toBe(packaging.build.productName)
+    expect(productName).toBe(FALLBACK_PRODUCT_NAME)
     expect(id).toMatch(GAME_ID)
+  })
+
+  test('o cifrão vira espaço, porque o NSIS o lê como variável e o instalador não sai', () => {
+    expect(gameIdentity({ name: '$TEMP {jogo}' }).productName).toBe('TEMP {jogo}')
   })
 
   test('projeto sem nome, com nome vazio ou com nome que não é texto cai tudo no mesmo id', () => {
@@ -86,10 +97,18 @@ describe('o id que já está no projeto', () => {
 })
 
 describe('o appId, que é o que a casca recusa', () => {
-  test('é o prefixo do package.json mais o id', () => {
+  test('é a identidade de reserva mais o id', () => {
     const { appId, id } = gameIdentity({ name: 'Pega Moedas' })
 
-    expect(appId).toBe(`${packaging.build.appId}.${id}`)
+    expect(appId).toBe(`${FALLBACK_APP_ID}.${id}`)
+  })
+
+  test('as três fontes da identidade de reserva dizem a mesma coisa', () => {
+    // O empacotador lê o package.json, a exportação lê as constantes e a casca exige o
+    // prefixo: mudar uma só deixaria o jogo exportado com identidade que a casca recusa.
+    expect(FALLBACK_APP_ID).toBe(packaging.build.appId)
+    expect(FALLBACK_PRODUCT_NAME).toBe(packaging.build.productName)
+    expect(`${FALLBACK_APP_ID}.`).toBe(APP_ID_PREFIX)
   })
 
   test('sai sempre numa forma que a casca aceita', () => {

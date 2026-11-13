@@ -22,11 +22,19 @@ contextBridge.exposeInMainWorld('stealthy', {
     /** Lista os arquivos de uma pasta do projeto. */
     list: (relativePath) => ipcRenderer.invoke('project:list', relativePath),
     /**
-     * Monta a pasta do jogo numa pasta escolhida na hora. Devolve `null` se o usuario cancelar,
-     * ou `{ exportDir, problems }`; e o jogo so saiu se `problems` estiver vazio, porque problema
-     * achado na montagem volta nessa lista, e nao como erro.
+     * Pergunta o formato, monta a pasta do jogo numa pasta escolhida na hora e, no "jogo pronto",
+     * gera tambem os pacotes. Devolve `null` se o usuario cancelar, ou
+     * `{ exportDir, problems, artifacts }`; e o jogo so saiu se `problems` estiver vazio, porque
+     * problema achado na montagem volta nessa lista, e nao como erro. `artifacts` e a lista de
+     * arquivos gerados, vazia em "so a pasta".
      */
     export: () => ipcRenderer.invoke('project:export'),
+    /** Cada linha que o empacotamento escreve. Devolve a funcao que desliga a escuta. */
+    onPackageProgress: (callback) => {
+      const listener = (_event, line) => callback(line)
+      ipcRenderer.on('project:package-progress', listener)
+      return () => ipcRenderer.removeListener('project:package-progress', listener)
+    },
     /**
      * URL que o navegador consegue carregar para um asset do projeto.
      * Codifica segmento a segmento: encodeURI deixaria # e ? passarem e virarem

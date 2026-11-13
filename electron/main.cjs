@@ -4,6 +4,7 @@ const { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } = require('e
 
 const editorGuards = require('./editor-guards.cjs')
 const editorSite = require('./editor-site.cjs')
+const exportPackager = require('./export-packager.cjs')
 const projectAccess = require('./project-access.cjs')
 const projectExport = require('./project-export.cjs')
 
@@ -83,14 +84,62 @@ async function pickExportFolder() {
   return result.filePaths[0]
 }
 
+/**
+ * Pergunta o formato antes do seletor de pasta, num dialogo nativo: a escolha nao vem do
+ * renderer. Devolve 'folder', 'game' ou null quando o usuario cancela.
+ */
+async function askExportFormat() {
+  const FORMATS = ['folder', 'game', null]
+  const result = await dialog.showMessageBox(mainWindow, {
+    type: 'question',
+    title: 'Exportar o jogo',
+    message: 'O que você quer exportar?',
+    detail:
+      'Jogo pronto gera o instalador e a pasta do Windows e o .tar.gz do Linux, sem internet. ' +
+      'Leva cerca de 15 minutos. Só a pasta sai na hora.',
+    buttons: ['Só a pasta', 'Jogo pronto (Windows e Linux)', 'Cancelar'],
+    defaultId: 0,
+    cancelId: 2,
+    noLink: true,
+  })
+  return FORMATS[result.response]
+}
+
+// Instalada, o kit vem em `resources`; em desenvolvimento, de `tools/prepare-packager.mjs`.
+function packagerKitDir() {
+  return isDev
+    ? path.resolve(__dirname, '..', 'dist', 'engine-packager')
+    : path.join(process.resourcesPath, 'empacotador')
+}
+
 // Um pedido de exportacao em voo por vez, ligado aqui e uma vez so: a trava e do processo
 // principal porque o renderer nao e de confiar, e duplo clique no botao manda dois pedidos.
-const runExport = projectExport.oneExportAtATime(() =>
-  projectExport.exportProject({
+// Ela cobre a montagem e o empacotamento, que e a parte longa.
+const runExport = projectExport.oneExportAtATime(async () => {
+  let format = null
+  const result = await projectExport.exportProject({
     projectRoot: projectAccess.currentRoot,
-    chooseFolder: pickExportFolder,
-  }),
-)
+    siteDir: app.isPackaged ? editorSite.siteRoot(process.resourcesPath) : undefined,
+    chooseFolder: async () => {
+      format = await askExportFormat()
+      return format === null ? null : pickExportFolder()
+    },
+  })
+  if (result === null) return null
+  if (format !== 'game' || result.problems.length > 0) return { ...result, artifacts: [] }
+
+  const artifacts = await exportPackager.packageGame({
+    exportDir: result.exportDir,
+    outDir: path.join(result.exportDir, 'jogo-pronto'),
+    kitDir: packagerKitDir(),
+    version: app.getVersion(),
+    kitMissingAdvice: isDev
+      ? 'Rode `node tools/prepare-packager.mjs` e gere de novo.'
+      : undefined,
+    onProgress: (line) => mainWindow?.webContents.send('project:package-progress', line),
+  })
+  return { ...result, artifacts }
+})
 
 function registerProjectChannels() {
   handleProject('project:pick', async () => {
@@ -228,6 +277,9 @@ app.whenReady().then(() => {
     }
   })
 })
+
+// O empacotamento dura minutos e roda num processo a parte: fechar a engine o encerra.
+app.on('before-quit', () => exportPackager.stopPackaging())
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {

@@ -26,8 +26,8 @@
     "jogo:dados": "node tools/build-game.mjs",
     "jogo:local": "node tools/play-local.mjs",
     "empresa:check": "node tools/check-empresa.mjs",
-    "engine:empacotar": "npm run vendor && npm run build && electron-builder --config tools/electron-builder.engine.json",
-    "engine:pasta": "npm run vendor && npm run build && electron-builder --config tools/electron-builder.engine.json --dir"
+    "engine:empacotar": "npm run vendor && npm run build && node tools/prepare-packager.mjs && electron-builder --config tools/electron-builder.engine.json",
+    "engine:pasta": "npm run vendor && npm run build && node tools/prepare-packager.mjs && electron-builder --config tools/electron-builder.engine.json --dir"
   },
   "dependencies": {
     "blockly": "13.3.0",

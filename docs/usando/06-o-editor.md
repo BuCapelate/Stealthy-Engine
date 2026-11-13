@@ -94,30 +94,46 @@ arquivos e que o editor ainda não conheça passa intacto.
 
 ## Exportar
 
-**Exportar** monta a pasta do jogo, pronta para ser empacotada. Ele só funciona **no aplicativo**:
+**Exportar** monta a pasta do jogo e, se você pedir, gera também o jogo pronto para distribuir.
+Ele só funciona **no aplicativo**:
 no navegador o botão fica cinza, porque o navegador não tem como gravar uma pasta no seu disco.
 
 O botão também fica cinza **com o jogo rodando** (a dica diz "Pare o jogo para exportar") e sem
-projeto aberto. Enquanto a exportação corre, o **Jogar** fica cinza no lugar dele: a montagem
+projeto aberto. Enquanto a exportação corre, o **Jogar** e o **Exportar** ficam cinza: a montagem
 ocupa o processo principal do aplicativo, o mesmo que serve à prévia os arquivos do jogo, então
-as duas coisas não cabem juntas. Pare a partida, exporte, e jogue de novo depois.
+as duas coisas não cabem juntas. Isso vale também durante o empacotamento do jogo pronto, que
+demora. Pare a partida, exporte, e jogue de novo depois.
 
 O que acontece ao clicar:
 
 1. Se houver trabalho **não salvo**, o editor avisa antes, dizendo onde: a pasta exportada leva o
    que está **gravado em disco**, sem as mudanças que só estão na tela. Salve primeiro, ou
    confirme que quer exportar mesmo assim.
-2. O editor **pede uma pasta** para onde exportar. Escolha uma pasta vazia, ou uma que sobrou de
+2. O editor **pergunta o formato**, e só depois pede a pasta:
+   - **Só a pasta**: monta a pasta do jogo e termina na hora;
+   - **Jogo pronto (Windows e Linux)**: monta a pasta e gera o jogo pronto, como descrito abaixo;
+   - **Cancelar**: não faz nada.
+3. O editor **pede uma pasta** para onde exportar. Escolha uma pasta vazia, ou uma que sobrou de
    uma exportação anterior sua (essa é substituída). Pasta que já tem **coisa de outra coisa**
    dentro é **recusada**, e nada é apagado. O mesmo vale para a pasta do próprio projeto, ou
    uma que fique dentro dele.
-3. O console diz o resultado. Se não saiu, ele diz o que fazer: por exemplo, se o site do jogo
-   ainda não foi gerado, ele manda rodar o build antes de exportar. Cancelar o seletor também
-   aparece lá, como "Exportação cancelada".
+4. O console diz o resultado. Se não saiu, ele diz o que fazer: por exemplo, se o site do jogo
+   ainda não foi gerado, ele manda rodar o build antes de exportar. Cancelar, na pergunta do
+   formato ou no seletor de pasta, não exporta nada e aparece lá como "Exportação cancelada".
 
-A pasta que sai tem **`site`** (a página do jogo) e **`dados`** (o seu projeto, já preparado). **Ela
-não tem executável nem instalador.** Gerar o instalador é outro passo, que o botão não faz e que
-ainda não existe.
+A pasta que você escolheu sai com **`site`** (a página do jogo) e **`dados`** (o seu projeto, já
+preparado). Em **Só a pasta**, é só isso: sem executável nem instalador.
+
+Em **Jogo pronto**, a engine gera, dentro da pasta escolhida, a pasta **`jogo-pronto/`** com três
+saídas:
+
+- o **instalador do Windows** (`.exe`);
+- a **pasta do jogo para Windows**, que roda sem instalar;
+- o **`.tar.gz` do Linux**.
+
+Isso leva **cerca de 15 minutos** e **não precisa de internet**: tudo que o processo usa já vem
+com a engine. O progresso aparece, linha a linha, no console do editor. Por levar o que gera os
+jogos, a engine instalada ocupa **cerca de 360 MB a mais**.
 
 A **primeira** exportação de um projeto grava no `projeto.json` a identidade permanente do jogo,
 o `id`. Por isso o arquivo pode aparecer alterado, no controle de versão ou num editor de texto,
@@ -149,8 +165,6 @@ O console é o primeiro lugar para olhar. Ele recebe:
 Criar projeto, criar cena, criar arquivo de script e desenhar o mapa de tiles. Por enquanto isso
 se faz criando os arquivos na mão, no formato descrito em [Seu primeiro jogo](01-primeiro-jogo.md).
 
-Gerar o executável e o instalador do jogo também não: o botão Exportar para na pasta com `site` e
-`dados`, como diz a seção acima.
 
 ---
 

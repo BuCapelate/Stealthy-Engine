@@ -3,7 +3,7 @@ import layout from '../project/layout.json'
 import type { Message } from './store'
 
 /** O que o canal `project.export()` devolve: `null` se o usuário cancelou. */
-export type ExportOutcome = { exportDir: string; problems: string[] } | null
+export type ExportOutcome = { exportDir: string; problems: string[]; artifacts: string[] } | null
 
 export type ExportMessage = Pick<Message, 'kind' | 'text'>
 
@@ -16,9 +16,24 @@ export type ExportMessage = Pick<Message, 'kind' | 'text'>
  */
 const CHANNEL_WHERE = 'Exportar o jogo'
 
+/** O `WHERE` do empacotamento do jogo pronto, copiado pelo mesmo motivo do anterior. */
+const PACKAGE_WHERE = 'Gerar o jogo'
+
 const FAILURE_HEADLINE = 'O jogo não foi exportado.'
 
 const UNEXPECTED_FAILURE = `${CHANNEL_WHERE}: o jogo não foi exportado, por um erro que o editor não reconheceu.`
+
+const IDENTITY_NOTE = `A identidade permanente do jogo fica no ${layout.projectFile}, e a primeira exportação de um projeto a grava lá: por isso o arquivo pode aparecer alterado.`
+
+function describeArtifact(artifact: string): string {
+  const name = artifact.split(/[\\/]/).pop() ?? artifact
+  const kind = name.endsWith('.tar.gz')
+    ? 'pacote do Linux'
+    : name.endsWith('.exe')
+      ? 'instalador do Windows'
+      : 'pasta do jogo para Windows'
+  return `${kind} (${artifact})`
+}
 
 /**
  * Decide o que o console diz depois de exportar. São três saídas, e `problems` cheio
@@ -30,10 +45,19 @@ const UNEXPECTED_FAILURE = `${CHANNEL_WHERE}: o jogo não foi exportado, por um 
 export function exportMessages(outcome: ExportOutcome): ExportMessage[] {
   if (outcome === null) return [{ kind: 'info', text: 'Exportação cancelada.' }]
 
+  if (outcome.problems.length === 0 && outcome.artifacts.length > 0) {
+    const made = outcome.artifacts.map(describeArtifact).join('; ')
+    return [
+      {
+        kind: 'info',
+        text: `Jogo pronto em ${outcome.exportDir}. Saíram: ${made}. ${IDENTITY_NOTE} Gerar o jogo pronto leva cerca de 15 minutos.`,
+      },
+    ]
+  }
+
   if (outcome.problems.length === 0) {
     const folders = `"${layout.gameSiteFolder}" e "${layout.gameDataFolder}"`
-    const identity = `A identidade permanente do jogo fica no ${layout.projectFile}, e a primeira exportação de um projeto a grava lá: por isso o arquivo pode aparecer alterado.`
-    const text = `Pasta de exportação pronta em ${outcome.exportDir}, com ${folders}. ${identity} Ainda não há executável nem instalador: gerar o instalador é outro passo, que este botão não faz.`
+    const text = `Pasta de exportação pronta em ${outcome.exportDir}, com ${folders}. ${IDENTITY_NOTE} Esta pasta não tem executável nem instalador; para gerá-los, exporte de novo e escolha o jogo pronto.`
     return [{ kind: 'info', text }]
   }
 
@@ -50,6 +74,9 @@ export function exportMessages(outcome: ExportOutcome): ExportMessage[] {
  */
 export function exportFailure(problem: unknown): string {
   const message = problem instanceof Error ? problem.message : String(problem)
-  const start = message.indexOf(CHANNEL_WHERE)
+  const starts = [CHANNEL_WHERE, PACKAGE_WHERE]
+    .map((marker) => message.indexOf(`${marker}:`))
+    .filter((index) => index !== -1)
+  const start = starts.length === 0 ? -1 : Math.min(...starts)
   return start === -1 ? UNEXPECTED_FAILURE : message.slice(start)
 }

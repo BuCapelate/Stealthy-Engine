@@ -1,8 +1,6 @@
 import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
 
-import packaging from '../package.json' with { type: 'json' }
-
 /**
  * A identidade de um jogo exportado: o nome que quem joga vê e o `appId` com que o sistema
  * separa um app de outro. O `appId` sai do **`id` do `projeto.json`**, que nunca muda; o
@@ -18,7 +16,7 @@ import packaging from '../package.json' with { type: 'json' }
  *
  * O nome do projeto é entrada de borda: o `projeto.json` pode ter vindo de fora. Aqui ele
  * passa pela mesma regra de nome de arquivo do `electron/safe-name.cjs`, e o que não
- * sobrevive cai no `build` do `package.json`, onde mora a identidade de reserva.
+ * sobrevive cai na identidade de reserva (`FALLBACK_PRODUCT_NAME`).
  *
  * `productName` é para quem joga, e pode repetir entre dois jogos de nome igual. O `appId`
  * é o único: quem precisa separar jogo de jogo em disco usa ele.
@@ -34,7 +32,10 @@ const { APP_ID_PREFIX, GAME_ID, MAX_ID, isSafeAppId } = require('../electron/gam
 
 export { GAME_ID }
 
-const PACKAGING = packaging.build
+// O electron-builder apaga o bloco `build` do package.json empacotado, então a engine
+// instalada não tem de onde ler a identidade de reserva: ela mora aqui.
+export const FALLBACK_APP_ID = 'com.stealthy.jogo'
+export const FALLBACK_PRODUCT_NAME = 'Jogo Stealthy'
 
 /** Vira nome de pasta e de executável, e o caminho instalado ainda tem de caber nos 260 do Windows. */
 const MAX_PRODUCT_NAME = 60
@@ -57,7 +58,8 @@ function trimEdges(name) {
  */
 function displayNameFrom(name) {
   let kept = ''
-  for (const char of name) kept += unsafeReason(`a${char}a`) === null ? char : ' '
+  // `$` é o marcador de variável do NSIS: o electron-builder o dobra no script e o instalador quebra.
+  for (const char of name) kept += char !== '$' && unsafeReason(`a${char}a`) === null ? char : ' '
 
   const cut = trimEdges(trimEdges(kept.replace(/\s+/g, ' ')).slice(0, MAX_PRODUCT_NAME))
   if (cut === '' || unsafeReason(cut) !== null) return null
@@ -87,7 +89,7 @@ function gameIdFrom(project) {
   }
 
   const name = typeof project?.name === 'string' ? project.name : ''
-  const slug = slugFrom(name) || slugFrom(displayNameFrom(name) ?? PACKAGING.productName) || 'jogo'
+  const slug = slugFrom(name) || slugFrom(displayNameFrom(name) ?? FALLBACK_PRODUCT_NAME) || 'jogo'
 
   // O resumo sai do nome cru: dois nomes que a normalização deixaria iguais, como
   // "Herói: fuga" e "Herói? fuga", seguem com appId diferente. Sem ele, dividiriam a
@@ -104,7 +106,7 @@ function gameIdFrom(project) {
  */
 export function gameIdentity(project) {
   const name = typeof project?.name === 'string' ? project.name : ''
-  const productName = displayNameFrom(name) ?? PACKAGING.productName
+  const productName = displayNameFrom(name) ?? FALLBACK_PRODUCT_NAME
   const { id, isNew } = gameIdFrom(project)
   const appId = `${APP_ID_PREFIX}${id}`
 
@@ -114,12 +116,12 @@ export function gameIdentity(project) {
     throw new Error(`A identidade gerada para o jogo não tem a forma esperada: ${appId}.`)
   }
 
-  // O prefixo tem duas fontes: o `build.appId` do package.json, que o empacotador lê, e o
-  // deste módulo, que a casca exige. Divergiram, o jogo empacotado abre com uma identidade
-  // que a casca recusa — e o teste disso é a exportação, que é tarde demais.
-  if (`${PACKAGING.appId}.` !== APP_ID_PREFIX) {
+  // O prefixo tem duas fontes: a identidade de reserva deste módulo e a que a casca exige.
+  // Divergiram, o jogo empacotado abre com uma identidade que a casca recusa — e o teste
+  // disso é a exportação, que é tarde demais.
+  if (`${FALLBACK_APP_ID}.` !== APP_ID_PREFIX) {
     throw new Error(
-      `O build.appId do package.json (${PACKAGING.appId}) não bate com o prefixo que a casca exige (${APP_ID_PREFIX}).`,
+      `A identidade de reserva (${FALLBACK_APP_ID}) não bate com o prefixo que a casca exige (${APP_ID_PREFIX}).`,
     )
   }
 

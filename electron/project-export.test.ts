@@ -30,11 +30,13 @@ afterEach(() => {
 /** Uma montagem de mentira, carregada como a de verdade, que anota como foi chamada. */
 function fakeBuild(problems: string[] = []) {
   const calls: Array<[string, string]> = []
-  const loadBuild = async () => async (projectDir: string, exportDir: string) => {
+  const received: unknown[][] = []
+  const loadBuild = async () => async (projectDir: string, exportDir: string, ...rest: unknown[]) => {
     calls.push([projectDir, exportDir])
+    received.push([projectDir, exportDir, ...rest])
     return { problems }
   }
-  return { loadBuild, calls }
+  return { loadBuild, calls, received }
 }
 
 /** O erro que a exportação levantou: estes testes olham a frase e o `cause` dele. */
@@ -60,6 +62,34 @@ describe('de onde vem cada caminho', () => {
 
     expect(calls).toEqual([[project, chosen]])
     expect(result).toEqual({ exportDir: chosen, problems: [] })
+  })
+
+  test('o siteDir dado por quem liga a exportação chega à montagem', async () => {
+    const chosen = path.join(workspace, 'jogo-pronto')
+    const siteDir = path.join(workspace, 'resources', 'site')
+    const { loadBuild, received } = fakeBuild()
+
+    await projectExport.exportProject({
+      projectRoot: () => project,
+      chooseFolder: async () => chosen,
+      siteDir,
+      loadBuild,
+    })
+
+    expect(received).toEqual([[project, chosen, { siteDir }]])
+  })
+
+  test('sem siteDir a montagem recebe só os dois caminhos e as opções vazias', async () => {
+    const chosen = path.join(workspace, 'jogo-pronto')
+    const { loadBuild, received } = fakeBuild()
+
+    await projectExport.exportProject({
+      projectRoot: () => project,
+      chooseFolder: async () => chosen,
+      loadBuild,
+    })
+
+    expect(received).toEqual([[project, chosen, {}]])
   })
 
   test('sem projeto aberto recusa com a frase da borda, e o seletor nem abre', async () => {
@@ -191,9 +221,10 @@ describe('erro de instalação não é erro da pasta que o usuário escolheu', (
 })
 
 describe('a ponte com o módulo que monta a pasta', () => {
+  // O import traz o compilador do TypeScript (24 MB) e, com a suíte em paralelo, passa de 5 s.
   test('o módulo ESM carrega a partir desta casca CJS', async () => {
     expect(typeof (await projectExport.loadBuildExportFolder())).toBe('function')
-  })
+  }, 20_000)
 
   test('a decisão não depende do Electron, senão não haveria como testá-la', () => {
     const source = readFileSync(path.join(import.meta.dirname, 'project-export.cjs'), 'utf8')

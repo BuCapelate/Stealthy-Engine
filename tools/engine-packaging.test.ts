@@ -8,6 +8,7 @@ import packaging from '../package.json'
 import appIds from '../electron/game-app-id.cjs'
 
 import engine from './electron-builder.engine.json'
+import { KIT_CODE } from './prepare-packager.mjs'
 
 /**
  * O empacotamento da engine: a configuração própria dela, passada por `--config`.
@@ -63,8 +64,8 @@ function withoutComments(source: string) {
 }
 
 /**
- * Os arquivos que a casca aponta sem `require`: o `path.join(__dirname, ...)` de segmentos
- * literais, resolvido a partir da pasta do arquivo que o escreve. É por aqui que passam o
+ * Os arquivos que a casca aponta sem `require`: o `path.join` ou `path.resolve` de `__dirname`
+ * com segmentos literais, resolvido a partir da pasta do arquivo que o escreve. É por aqui que passam o
  * `preload.cjs` e o módulo que um `import()` carrega — o `import()` recebe o caminho já montado,
  * então o que se enxerga é o `path.join`, não o `import`.
  */
@@ -73,7 +74,7 @@ function filesTheEditorShellPointsAt() {
 
   for (const file of filesTheEditorShellLoads()) {
     const source = withoutComments(readFileSync(path.join(root, file), 'utf8'))
-    for (const [, segments] of source.matchAll(/path\.join\(\s*__dirname\s*,((?:\s*'[^']*'\s*,?)+)\)/g)) {
+    for (const [, segments] of source.matchAll(/path\.(?:join|resolve)\(\s*__dirname\s*,((?:\s*'[^']*'\s*,?)+)\)/g)) {
       const parts = [...segments.matchAll(/'([^']*)'/g)].map((match) => match[1])
       pointed.set(path.posix.join(path.posix.dirname(file), ...parts), file)
     }
@@ -89,16 +90,46 @@ function filesWithDynamicImport() {
 }
 
 /**
- * O que a casca aponta e **não viaja** no pacote da engine, dito de propósito, com o motivo.
- *
- * `tools/build-export.mjs` é a lacuna conhecida do botão Exportar: `electron/project-export.cjs`
- * o carrega por `import()`, e ele usa `tools/build-game.mjs` e o compilador `typescript`, que o
- * `files` também deixa de fora. Na engine instalada o botão cai em `TOOL_UNAVAILABLE`, cuja frase
- * manda reinstalar. Quem fechar a lacuna (levar `tools/` e o `typescript` no pacote) remove a
- * linha daqui, e o teste de baixo obriga.
+ * Tudo o que `entries` carregam: os `import` e `require` relativos, recursivos, e os pacotes
+ * sem caminho, que viram `node_modules/<pacote>`. O `node:` é do Node e não viaja.
  */
+function whatLoads(entries: string[]) {
+  const files = new Set<string>()
+  const packages = new Set<string>()
+  const queue = [...entries]
+
+  while (queue.length > 0) {
+    const file = queue.pop() as string
+    if (files.has(file)) continue
+    files.add(file)
+
+    const source = withoutComments(readFileSync(path.join(root, file), 'utf8'))
+    const targets = [
+      ...source.matchAll(/\bfrom\s+'([^']+)'/g),
+      ...source.matchAll(/\brequire\('([^']+)'\)/g),
+    ].map((match) => match[1])
+
+    for (const target of targets) {
+      if (target.startsWith('node:')) continue
+      if (target.startsWith('.')) queue.push(path.posix.join(path.posix.dirname(file), target))
+      else packages.add(target.startsWith('@') ? target.split('/').slice(0, 2).join('/') : target.split('/')[0])
+    }
+  }
+  return { files: [...files], packages: [...packages] }
+}
+
+/** Tudo o que a montagem do jogo carrega a partir dos módulos que a casca importa por `import()`. */
+function whatTheExportToolLoads() {
+  return whatLoads([...filesTheEditorShellPointsAt().keys()].filter((file) => file.endsWith('.mjs')))
+}
+
+/** Este caminho viaja no pacote como arquivo do `files` ou como pasta de `extraResources`? */
+function isShipped(file: string) {
+  return isPackaged(file) || engine.extraResources.some((resource) => resource.from === file)
+}
+
+/** O que a casca aponta e **não viaja** no pacote da engine, dito de propósito, com o motivo. */
 const KNOWN_GAPS: Record<string, string> = {
-  'tools/build-export.mjs': 'o botão Exportar da engine instalada não acha a montagem',
   // Só existe em dev (`if (isDev)`): a pasta de dados do Electron do desktop de desenvolvimento.
   '.electron-user-data': 'pasta de dados criada em tempo de execução, só em dev',
 }
@@ -157,8 +188,23 @@ describe('o que vai dentro do pacote da engine', () => {
     // ela não está enxergando nada e o resto do teste passaria calado.
     expect(pointed.has('electron/preload.cjs')).toBe(true)
 
-    const missing = [...pointed.keys()].filter((file) => !isPackaged(file) && !(file in KNOWN_GAPS))
+    const missing = [...pointed.keys()].filter((file) => !isShipped(file) && !(file in KNOWN_GAPS))
     expect(missing).toEqual([])
+  })
+
+  test('tudo o que a montagem do jogo carrega entra, arquivo por arquivo e pacote por pacote', () => {
+    const { files, packages } = whatTheExportToolLoads()
+
+    // O grafo tem de ter chegado ao fundo: sem o `typescript` e o arquivo mais distante, a
+    // busca parou cedo e o resto do teste passaria calado.
+    expect(files).toContain('tools/build-export.mjs')
+    expect(files).toContain('tools/game-identity.mjs')
+    expect(packages).toContain('typescript')
+
+    for (const file of files) expect([file, isPackaged(file)]).toEqual([file, true])
+    for (const name of packages) {
+      expect([name, engine.files.includes(`node_modules/${name}/**/*`)]).toEqual([name, true])
+    }
   })
 
   test('as lacunas ditas são reais: a casca ainda aponta para elas e elas seguem fora do pacote', () => {
@@ -172,7 +218,7 @@ describe('o que vai dentro do pacote da engine', () => {
 
   test('módulo carregado por import() é visto pela busca', () => {
     // `project-export.cjs` carrega `tools/build-export.mjs` por `import()` e por `path.join`:
-    // o `require` sozinho não o enxergava, e foi assim que a lacuna passou sem ninguém ver.
+    // o `require` sozinho não o enxergava.
     expect(filesWithDynamicImport()).toContain('electron/project-export.cjs')
     expect(filesTheEditorShellPointsAt().get('tools/build-export.mjs')).toBe(
       'electron/project-export.cjs',
@@ -189,7 +235,41 @@ describe('o que vai dentro do pacote da engine', () => {
 
   test('as páginas vão para a pasta que a casca procura', () => {
     // `site` é o literal do contrato com `electron/editor-site.cjs`, o mesmo do jogo.
-    expect(engine.extraResources).toEqual([{ from: 'out', to: layout.gameSiteFolder }])
+    expect(engine.extraResources).toContainEqual({ from: 'out', to: layout.gameSiteFolder })
+  })
+
+  test('o kit do empacotador vai para a pasta que a casca instalada lê, vindo da que o prepare monta', () => {
+    const main = withoutComments(readFileSync(path.join(root, packaging.main), 'utf8'))
+    const installed = main.match(/path\.join\(\s*process\.resourcesPath\s*,\s*'([^']+)'\s*\)/)?.[1]
+    const kitName = readFileSync(path.join(root, 'tools/prepare-packager.mjs'), 'utf8').match(
+      /const KIT_NAME = '([^']+)'/,
+    )?.[1]
+
+    expect(installed).toBeDefined()
+    expect(kitName).toBeDefined()
+    expect(engine.extraResources).toContainEqual({ from: `dist/${kitName}`, to: installed })
+    expect(filesTheEditorShellPointsAt().get(`dist/${kitName}`)).toBe(packaging.main)
+  })
+
+  test('o node_modules do kit é item próprio, porque a cópia descarta o da raiz do from', () => {
+    const kitName = readFileSync(path.join(root, 'tools/prepare-packager.mjs'), 'utf8').match(
+      /const KIT_NAME = '([^']+)'/,
+    )?.[1]
+    const main = withoutComments(readFileSync(path.join(root, packaging.main), 'utf8'))
+    const installed = main.match(/path\.join\(\s*process\.resourcesPath\s*,\s*'([^']+)'\s*\)/)?.[1]
+
+    expect(engine.extraResources).toContainEqual({
+      from: `dist/${kitName}/node_modules`,
+      to: `${installed}/node_modules`,
+    })
+  })
+
+  test('o código do kit cobre tudo o que package-game.mjs importa, recursivo', () => {
+    const { files } = whatLoads(['tools/package-game.mjs'])
+
+    expect(files).toContain('tools/game-packaging.mjs')
+    expect(files).toContain('electron/safe-name.cjs')
+    for (const file of files) expect([file, KIT_CODE.includes(file)]).toEqual([file, true])
   })
 })
 
@@ -226,10 +306,13 @@ describe('os scripts que empacotam a engine', () => {
       // editor de código; sem o build, não há `out/` nenhum.
       const vendor = script.indexOf('npm run vendor')
       const build = script.indexOf('npm run build')
+      const kit = script.indexOf('node tools/prepare-packager.mjs')
       const packager = script.indexOf('electron-builder')
       expect(vendor).toBeGreaterThanOrEqual(0)
       expect(build).toBeGreaterThan(vendor)
-      expect(packager).toBeGreaterThan(build)
+      // Sem o kit refeito, o `empacotador` do pacote leva uma pasta velha ou nenhuma.
+      expect(kit).toBeGreaterThan(build)
+      expect(packager).toBeGreaterThan(kit)
       expect(script).toContain('--config tools/electron-builder.engine.json')
     },
   )

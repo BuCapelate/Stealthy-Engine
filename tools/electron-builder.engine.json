@@ -12,18 +12,33 @@
     "electron/main.cjs",
     "electron/editor-guards.cjs",
     "electron/editor-site.cjs",
+    "electron/export-packager.cjs",
     "electron/game-files.cjs",
     "electron/project-access.cjs",
     "electron/project-export.cjs",
     "electron/safe-name.cjs",
     "electron/preload.cjs",
     "app/project/layout.json",
-    "!node_modules/**/*"
+    "!node_modules/**/*",
+    "electron/game-app-id.cjs",
+    "tools/build-export.mjs",
+    "tools/build-game.mjs",
+    "tools/game-identity.mjs",
+    "app/project/compilerOptions.json",
+    "node_modules/typescript/**/*"
   ],
   "extraResources": [
     {
       "from": "out",
       "to": "site"
+    },
+    {
+      "from": "dist/engine-packager",
+      "to": "empacotador"
+    },
+    {
+      "from": "dist/engine-packager/node_modules",
+      "to": "empacotador/node_modules"
     }
   ],
   "win": {

@@ -198,6 +198,7 @@ export async function exportGameAction(
   // então o rótulo já está pintado muito antes de a montagem ocupar o processo principal.
   hooks.setBusy(true)
   hooks.setExporting(true)
+  const stopProgress = bridge.project.onPackageProgress((line) => editor.log('info', line))
   try {
     const outcome = await bridge.project.export()
     for (const message of exportMessages(outcome)) {
@@ -208,6 +209,7 @@ export async function exportGameAction(
     // montagem não carrega ou para, e quando já há um pedido em voo.
     editor.log('erro', exportFailure(problem))
   } finally {
+    stopProgress()
     hooks.setBusy(false)
     hooks.setExporting(false)
   }

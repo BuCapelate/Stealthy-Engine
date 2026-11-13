@@ -28,28 +28,28 @@ describe('exportMessages', () => {
   })
 
   test('sem problemas, diz onde ficou, o que há lá e que o instalador não é este passo', () => {
-    const messages = exportMessages({ exportDir: String.raw`C:\Jogos\Saida`, problems: [] })
+    const messages = exportMessages({ exportDir: String.raw`C:\Jogos\Saida`, problems: [], artifacts: [] })
 
     expect(messages).toHaveLength(1)
     expect(messages[0].kind).toBe('info')
     expect(messages[0].text).toContain(String.raw`C:\Jogos\Saida`)
     expect(messages[0].text).toContain(`"${layout.gameSiteFolder}"`)
     expect(messages[0].text).toContain(`"${layout.gameDataFolder}"`)
-    expect(messages[0].text).toMatch(/Ainda não há executável nem instalador/)
+    expect(messages[0].text).toMatch(/Esta pasta não tem executável nem instalador; para gerá-los, exporte de novo/)
     expect(messages[0].text).not.toMatch(/Jogo (montado|exportado|pronto)/)
   })
 
   // A exportação grava o `id` no `projeto.json` do usuário, e o sucesso tem de dizer isso para
   // o arquivo alterado no controle de versão não ser surpresa. O texto exato não é o que se prende.
   test('sem problemas, avisa que a exportação registra a identidade do jogo no projeto.json', () => {
-    const [message] = exportMessages({ exportDir: '/jogos/saida', problems: [] })
+    const [message] = exportMessages({ exportDir: '/jogos/saida', problems: [], artifacts: [] })
 
     expect(message.text).toContain(layout.projectFile)
     expect(message.text).toMatch(/identidade/)
   })
 
   test('com problemas, não vira sucesso nem cita o destino como exportado', () => {
-    const messages = exportMessages({ exportDir: String.raw`C:\Jogos\Saida`, problems: ['Faltou X.'] })
+    const messages = exportMessages({ exportDir: String.raw`C:\Jogos\Saida`, problems: ['Faltou X.'], artifacts: [] })
     const text = messages.map((message) => message.text).join('\n')
 
     expect(messages.every((message) => message.kind === 'erro')).toBe(true)
@@ -59,13 +59,13 @@ describe('exportMessages', () => {
 
   test('repete as frases dos problemas sem alterá-las', () => {
     const problems = ['Falta o arquivo "a.ts"', 'Cena inválida: x.', 'Terceira  frase ']
-    const messages = exportMessages({ exportDir: String.raw`D:\Saida`, problems })
+    const messages = exportMessages({ exportDir: String.raw`D:\Saida`, problems, artifacts: [] })
 
     expect(messages.slice(1).map((message) => message.text)).toEqual(problems)
   })
 
   test('a linha fixa do fracasso não dá conselho nem promete destino intacto', () => {
-    const [headline] = exportMessages({ exportDir: String.raw`D:\Saida`, problems: ['x'] })
+    const [headline] = exportMessages({ exportDir: String.raw`D:\Saida`, problems: ['x'], artifacts: [] })
 
     expect(headline.text).toBe('O jogo não foi exportado.')
   })
@@ -73,7 +73,7 @@ describe('exportMessages', () => {
   // A pasta é recusada em todos estes casos, e recusaria de novo: mandar exportar de novo para
   // ela é mandar insistir no que protege o projeto, e contradiz a frase que o canal mostra logo abaixo.
   test.each(PROTECTIVE_PROBLEMS)('com o problema protetor "%s", a linha fixa não manda reexportar nem contradiz', (problem) => {
-    const messages = exportMessages({ exportDir: String.raw`D:\Saida`, problems: [problem] })
+    const messages = exportMessages({ exportDir: String.raw`D:\Saida`, problems: [problem], artifacts: [] })
 
     expect(messages.map((message) => message.text)).toEqual(['O jogo não foi exportado.', problem])
     expect(messages[0].text).not.toMatch(/de novo|novamente|substitui|reexport|nada (foi|ficou)|intact/i)
@@ -81,7 +81,51 @@ describe('exportMessages', () => {
   })
 })
 
+describe('exportMessages com o jogo pronto', () => {
+  const artifacts = [
+    String.raw`C:\Jogos\Saida\jogo-pronto\Jogo Setup 1.0.0.exe`,
+    String.raw`C:\Jogos\Saida\jogo-pronto\win-unpacked`,
+    '/jogos/saida/jogo-pronto/jogo-1.0.0.tar.gz',
+  ]
+
+  test('diz onde saiu, o que há lá e que leva cerca de 15 minutos', () => {
+    const messages = exportMessages({ exportDir: String.raw`C:\Jogos\Saida`, problems: [], artifacts })
+
+    expect(messages).toHaveLength(1)
+    expect(messages[0].kind).toBe('info')
+    expect(messages[0].text).toContain(String.raw`C:\Jogos\Saida`)
+    for (const artifact of artifacts) expect(messages[0].text).toContain(artifact)
+    expect(messages[0].text).toMatch(/instalador/)
+    expect(messages[0].text).toMatch(/pasta/)
+    expect(messages[0].text).toMatch(/\.tar\.gz|Linux/)
+    expect(messages[0].text).toMatch(/15 minutos/)
+    expect(messages[0].text).not.toMatch(/Esta pasta não tem executável/)
+  })
+
+  test('avisa que a exportação registra a identidade do jogo no projeto.json', () => {
+    const messages = exportMessages({ exportDir: '/s', problems: [], artifacts })
+
+    expect(messages[0].text).toMatch(/identidade/)
+    expect(messages[0].text).toContain('projeto.json')
+  })
+
+  test('com problemas, os artefatos não são anunciados', () => {
+    const messages = exportMessages({ exportDir: '/s', problems: ['Faltou X.'], artifacts })
+
+    expect(messages.every((message) => message.kind === 'erro')).toBe(true)
+    expect(messages.map((message) => message.text).join(' ')).not.toContain('jogo-pronto')
+  })
+})
+
 describe('exportFailure', () => {
+  test('mantém a frase em pt-BR do empacotamento do jogo pronto', () => {
+    const wrapped = new Error(
+      "Error invoking remote method 'project:export': Error: Gerar o jogo: o empacotamento parou no passo 3.",
+    )
+
+    expect(exportFailure(wrapped)).toBe('Gerar o jogo: o empacotamento parou no passo 3.')
+  })
+
   test('corta o prefixo em inglês que o Electron põe na rejeição', () => {
     const wrapped = new Error(
       "Error invoking remote method 'project:export': Error: Exportar o jogo: já tem uma exportação acontecendo.",

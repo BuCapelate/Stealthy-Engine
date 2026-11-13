@@ -4,13 +4,11 @@ const { pathToFileURL } = require('node:url')
 /**
  * O que o canal `project:export` decide, fora do arquivo que fala com o Electron.
  *
- * **O canal monta a pasta do jogo e para aí; ele não roda o empacotador.** A montagem é uma
- * chamada síncrona que confere tudo antes de escrever e responde uma lista de problemas: isso
- * cabe num pedido e uma resposta, que é o que `ipcMain.handle` é. O electron-builder é de outra
- * natureza — minutos de processo filho, saída que alguém precisa ver enquanto corre, e um pacote
- * que este repositório tem só como `devDependency`, ou seja, que não existiria num editor
- * empacotado. Num canal de pedido e resposta ele apareceria como um editor congelado sem
- * explicação. Quando entrar, entra como canal próprio, com progresso.
+ * **A montagem da pasta é a parte de pedido e resposta**: uma chamada síncrona que confere tudo
+ * antes de escrever e responde uma lista de problemas. O electron-builder é de outra natureza —
+ * minutos de processo filho, saída que alguém precisa ver enquanto corre —, e por isso não roda
+ * aqui: o mesmo canal `project:export` pergunta o formato no `main.cjs` e, no jogo pronto,
+ * empacota em processo à parte (`electron/export-packager.cjs`), com progresso.
  *
  * A origem da exportação **não vem do renderer**: é a raiz aberta na cerca de disco
  * (`project-access.cjs`). O destino é o que o usuário escolhe no seletor de pasta, do lado do
@@ -119,14 +117,25 @@ function buildStopped(exportDir) {
  * moram no mesmo lugar, e um `mkdir` adiantado aqui deixaria pasta pela metade também na primeira
  * classe, onde hoje não fica nada.
  *
+ * `siteDir` é de onde copiar o site do jogo e vem de quem liga a função (o `main.cjs`), nunca do
+ * renderer; sem ele a montagem usa o `out/` do repositório. Na engine instalada esse `out/` não
+ * existe, e o site mora em `resources`.
+ *
  * Levanta erro para o que o editor não devia ter pedido — exportar sem projeto aberto —, para a
  * montagem que não está instalada junto com o editor, e para o que ninguém previu, traduzido,
  * porque esta é a borda com quem usa a engine.
  *
  * **Ela não tem trava própria:** quem a ligar num canal passa por `oneExportAtATime`, senão dois
  * pedidos ao mesmo tempo montam duas vezes sobre o mesmo destino.
+ *
+ * @param {{ projectRoot: () => unknown, chooseFolder: () => Promise<unknown>, siteDir?: string, loadBuild?: () => Promise<unknown> }} options
  */
-async function exportProject({ projectRoot, chooseFolder, loadBuild = loadBuildExportFolder }) {
+async function exportProject({
+  projectRoot,
+  chooseFolder,
+  siteDir,
+  loadBuild = loadBuildExportFolder,
+}) {
   const projectDir = projectRoot()
   if (typeof projectDir !== 'string') {
     throw new Error(`${WHERE}: ${NO_PROJECT_OPEN}`)
@@ -155,7 +164,7 @@ async function exportProject({ projectRoot, chooseFolder, loadBuild = loadBuildE
 
   let result
   try {
-    result = await buildFolder(projectDir, exportDir)
+    result = await buildFolder(projectDir, exportDir, siteDir ? { siteDir } : {})
   } catch (error) {
     // O que chega aqui é o que a montagem não previu: o disco que saiu no meio. Sem esta
     // tradução a frase do Node chegaria ao editor em inglês.
