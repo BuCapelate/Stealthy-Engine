@@ -65,10 +65,9 @@ rótulo não é um palpite sobre o último clique: ele lê a pausa de verdade do
 de cena (a cena nova começa andando) ou foi pausado por dentro, a barra acompanha, e o clique
 seguinte faz o que o rótulo diz. Só dá para pausar com o jogo rodando.
 
-Pausar de dentro do script tem uma armadilha: o script não roda com o jogo pausado, então ele
-não consegue se despausar, e só o botão Continuar salva a partida. No jogo exportado esse botão
-não existe. Os detalhes estão em [Pausar: leia o aviso antes de
-usar](08-trocar-de-cena-e-sorteio.md#pausar-leia-o-aviso-antes-de-usar).
+Pausar de dentro do script tem volta: a entidade do menu de pausa, marcada com
+`runsWhilePaused`, continua rodando e despausa sozinha, também no jogo exportado, que não tem esta
+barra. Os detalhes estão em [Pausar](08-trocar-de-cena-e-sorteio.md#pausar).
 
 **Quando o jogo se encerra sozinho.** Se o script chama `quit()`, a prévia **para** e o console
 registra "O jogo chamou quit(): a prévia parou." Não é defeito nem congelamento: o editor não tem

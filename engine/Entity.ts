@@ -16,15 +16,15 @@ export type EntityClass<T extends Entity = Entity> = abstract new (...args: neve
  * e não a classe Game, para a entidade não depender de quem manda no tempo.
  */
 export interface EntityGame {
-  /** O jogo está pausado? */
+  /** O jogo está pausado? Pausado, só quem tem runsWhilePaused recebe update. */
   readonly isPaused: boolean
   /** Troca para a cena com este nome, ao fim do passo. */
   goToScene(name: string): void
   /** Recomeça a cena atual do zero, ao fim do passo. */
   restartScene(): void
-  /** Congela o tempo do jogo sem desmontar a cena. */
+  /** Pausa a partir do próximo passo. Só as entidades com runsWhilePaused continuam rodando: é nelas que fica a tecla que despausa. */
   pause(): void
-  /** Volta a andar depois de pause(). */
+  /** Despausa a partir do próximo passo. */
   resume(): void
   /** Encerra o jogo e devolve o controle a quem o hospeda. */
   quit(): void
@@ -86,7 +86,10 @@ export class Entity implements Collidable {
   /** Entidades sem colisão são desenhadas, mas ignoradas na checagem de contato. */
   collidable = true
 
-  /** Camada de desenho: camada maior aparece por cima. Mudar reordena no próximo passo; com o jogo pausado, nada muda. */
+  /** Entidade que roda pausada continua recebendo update com o jogo pausado: é onde fica o menu de pausa. */
+  runsWhilePaused = false
+
+  /** Camada de desenho: camada maior aparece por cima. Mudar reordena no próximo passo, mesmo com o jogo pausado. */
   layer: number = DEFAULT_LAYER
 
   /** Vira falso em destroy(); a cena remove entre passos, nunca durante o laço. */

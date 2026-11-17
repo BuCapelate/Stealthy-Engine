@@ -21,6 +21,13 @@ const Coin = defineEntity({
 })
 
 describe('defineEntity', () => {
+  test('runsWhilePaused do config vira campo da instância', () => {
+    const Menu = defineEntity({ runsWhilePaused: true })
+
+    expect(new Menu().runsWhilePaused).toBe(true)
+    expect(new Coin().runsWhilePaused).toBe(false)
+  })
+
   test('devolve uma classe de verdade, com new e instanceof', () => {
     const coin = new Coin(16, 32)
 

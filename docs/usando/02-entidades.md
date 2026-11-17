@@ -159,6 +159,10 @@ const Fumaca = defineEntity({
 continua recebendo `update` e continua colidindo: é assim que se faz zona de gatilho, região de
 dano e ponto de entrada de fase. No editor ela aparece na lista da cena, marcada como invisível.
 
+Uma terceira chave, `runsWhilePaused` (começa em `false`), decide se a entidade continua rodando
+quando o jogo está pausado; é o que permite um menu de pausa. Ver
+[Pausar](08-trocar-de-cena-e-sorteio.md#pausar).
+
 ## Quem aparece por cima: `layer`
 
 Toda entidade tem uma camada de desenho, `layer`, que começa em 0. A camada **maior** aparece por
@@ -171,9 +175,8 @@ export const Sombra = defineEntity({ hitbox: circle(6), layer: -1 }) // fica por
 export const Copa = defineEntity({ hitbox: circle(12), layer: 10 }) // fica por cima
 ```
 
-Mudar `layer` no meio da partida vale: a cena reordena no passo seguinte. Com o jogo pausado, o
-passo não corre e nada muda. `layer` só decide o **desenho**; quem colide com quem não depende
-dela.
+Mudar `layer` no meio da partida vale: a cena reordena no passo seguinte, mesmo com o jogo pausado.
+`layer` só decide o **desenho**; quem colide com quem não depende dela.
 
 ## Buscar outras entidades
 

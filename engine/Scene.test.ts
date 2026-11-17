@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from 'vitest'
 
+import { Animation } from './Animation'
 import { Entity } from './Entity'
 import { Scene } from './Scene'
 import { Sound } from './Sound'
@@ -763,5 +764,132 @@ describe('som da cena', () => {
     expect(warning).toHaveBeenCalled()
 
     warning.mockRestore()
+  })
+})
+
+describe('cena pausada', () => {
+  /** Conta os ganchos que recebeu, para o teste enxergar quem a pausa congelou. */
+  class Probe extends Entity {
+    starts = 0
+    updates = 0
+    destroys = 0
+    hitbox = box(10, 10, 0, 0)
+    hits: Entity[] = []
+    animation = new Animation([0, 1, 2], { frameDuration: FIXED_STEP })
+
+    onStart() {
+      this.starts++
+    }
+
+    update() {
+      this.updates++
+    }
+
+    onCollide(other: Entity) {
+      this.hits.push(other)
+    }
+
+    onDestroy() {
+      this.destroys++
+    }
+  }
+
+  test('entidade comum não recebe onStart, update nem animação', () => {
+    const scene = new Scene()
+    const probe = scene.add(new Probe(0, 0))
+
+    scene.paused = true
+    scene.update(FIXED_STEP)
+
+    expect(probe.starts).toBe(0)
+    expect(probe.updates).toBe(0)
+    expect(probe.animation.position).toBe(0)
+  })
+
+  test('entidade com runsWhilePaused recebe os três', () => {
+    const scene = new Scene()
+    const probe = scene.add(new Probe(0, 0))
+    probe.runsWhilePaused = true
+
+    scene.paused = true
+    scene.update(FIXED_STEP)
+
+    expect(probe.starts).toBe(1)
+    expect(probe.updates).toBe(1)
+    expect(probe.animation.position).toBe(1)
+  })
+
+  test('duas entidades comuns encostadas não recebem onCollide', () => {
+    const scene = new Scene()
+    const a = scene.add(new Probe(0, 0))
+    const b = scene.add(new Probe(2, 0))
+
+    scene.paused = true
+    scene.update(FIXED_STEP)
+
+    expect(a.hits).toEqual([])
+    expect(b.hits).toEqual([])
+  })
+
+  test('destroy() é varrido e avisa onDestroy no mesmo passo', () => {
+    const scene = new Scene()
+    const probe = scene.add(new Probe(0, 0))
+    probe.destroy()
+
+    scene.paused = true
+    scene.update(FIXED_STEP)
+
+    expect(scene.entities).not.toContain(probe)
+    expect(probe.destroys).toBe(1)
+  })
+
+  test('mudar layer reordena drawOrder no mesmo passo', () => {
+    const scene = new Scene()
+    const first = scene.add(new Probe(0, 0))
+    const second = scene.add(new Probe(100, 0))
+
+    scene.paused = true
+    first.layer = 5
+    scene.update(FIXED_STEP)
+
+    expect(scene.drawOrder).toEqual([second, first])
+  })
+
+  test('pausar no meio do passo vale só a partir do passo seguinte', () => {
+    const scene = new Scene()
+    const pauser = scene.add(new Probe(0, 0))
+    const later = scene.add(new Probe(100, 0))
+    pauser.update = () => {
+      scene.paused = true
+    }
+
+    scene.update(FIXED_STEP)
+    expect(later.updates).toBe(1)
+
+    scene.update(FIXED_STEP)
+    expect(later.updates).toBe(1)
+  })
+
+  test('quem nasceu pausado recebe onStart antes do primeiro update ao despausar', () => {
+    const scene = new Scene()
+    const order: string[] = []
+    const menu = scene.add(new Probe(0, 0))
+    menu.runsWhilePaused = true
+    menu.update = () => {
+      if (scene.entities.length === 1) {
+        const born = new Probe(100, 0)
+        born.onStart = () => order.push('start')
+        born.update = () => order.push('update')
+        scene.add(born)
+      }
+    }
+
+    scene.paused = true
+    scene.update(FIXED_STEP)
+    expect(order).toEqual([])
+
+    scene.paused = false
+    scene.update(FIXED_STEP)
+    expect(order).toEqual(['start', 'update'])
   })
 })

@@ -80,6 +80,13 @@ export class Game implements EntityGame {
 
   private isReporting = false
 
+  // Verdadeiro só enquanto a cena roda um passo: é o que separa o script que pausa da barra do editor.
+  private stepping = false
+
+  // A pausa de agora foi pedida de dentro do passo (ou nasceu na troca de cena): só ela é
+  // conferida, a cada passo, até alguém despausar. Pausa de fora nunca é recusada.
+  private pausedByScript = false
+
   // O estado do sorteio que já está marcado no save, e se a chave dele está lá. Sem as duas
   // marcas, todo jogo gravava o save — mesmo o que nunca sorteia nem guarda nada.
   private markedRandomState: number
@@ -121,12 +128,17 @@ export class Game implements EntityGame {
         // Borda do laço: erro que escapa daqui cancela o próximo quadro e o jogo não volta
         // a andar, porque start() não religa laço cujo running ficou preso em true.
         try {
+          this.stepping = true
           this.currentScene.update(step)
           // Depois da cena: a câmera segue onde o alvo acabou de parar.
           this.camera.update(this.currentScene.tileMap?.worldBounds ?? null)
         } catch (error) {
           this.reportLoopError('no passo do jogo', error)
         } finally {
+          this.stepping = false
+          // Antes do endStep, e a cada passo pausado: o menu que sai da cena sem despausar
+          // também deixa o jogo sem volta. Com troca pendente a conferência espera o passo seguinte.
+          if (this.pausedByScript && this.pendingScene === null) this.checkPauseHasWayOut()
           // Também quando o passo falha: sem isto, uma tecla recém-pressionada continuaria
           // "recém" em todos os passos seguintes.
           this.input.endStep()
@@ -134,8 +146,8 @@ export class Game implements EntityGame {
       },
       draw: () => this.renderer.draw(this.currentScene, this.camera),
       afterFrame: () => {
-        // De novo aqui porque o update não roda com o jogo pausado: sem isto, o menu de
-        // pausa pediria a troca e nada aconteceria até alguém despausar.
+        // De novo aqui porque o update não roda com o laço pausado (game.loop.pause()): sem
+        // isto, o menu de pausa pediria a troca e nada aconteceria até alguém despausar.
         this.applyPendingScene()
         // Borda própria, antes da do save: inscrito que lança não pode levar junto o
         // save daquele quadro, que é gravado logo abaixo.
@@ -167,9 +179,9 @@ export class Game implements EntityGame {
     return this.currentName
   }
 
-  /** O jogo está pausado? Continua desenhando, mas não avança. */
+  /** O jogo está pausado? Pausado, só quem tem runsWhilePaused recebe update; o desenho continua. */
   get isPaused(): boolean {
-    return this.loop.paused
+    return this.currentScene.paused
   }
 
   /** Começa a rodar. */
@@ -192,22 +204,22 @@ export class Game implements EntityGame {
     }
   }
 
-  /** Congela o jogo sem parar de desenhar. */
+  /** Pausa a partir do próximo passo. Só as entidades com runsWhilePaused continuam rodando: é nelas que fica a tecla que despausa. */
   pause(): void {
-    this.loop.pause()
+    this.currentScene.paused = true
+    if (this.stepping) this.pausedByScript = true
   }
 
-  /** Volta a avançar depois de pause(). */
+  /** Despausa a partir do próximo passo. */
   resume(): void {
-    // Só na transição, e não em toda chamada: quem chama resume() com o jogo andando é um
-    // script, de dentro de um passo, e ali jogar fora as bordas esconderia a tecla das
-    // entidades que ainda vão receber update neste mesmo passo.
-    if (!this.loop.paused) return
-    this.loop.resume()
     // O que foi apertado durante a pausa fica na pausa. Sem isto, a tecla que pausou
     // chega "recém pressionada" ao primeiro passo depois do resume e pausa o jogo de
-    // novo na hora — o endStep do passo não roda com o jogo pausado.
-    this.input.endStep()
+    // novo na hora. Só de fora do passo e só na transição: quem chama resume() de dentro
+    // dele é um script, e jogar fora as bordas esconderia a tecla das entidades que ainda
+    // vão receber update neste mesmo passo.
+    if (this.currentScene.paused && !this.stepping) this.input.endStep()
+    this.currentScene.paused = false
+    this.pausedByScript = false
   }
 
   /** Diz quem povoa a cena numa troca. Registre ao montar o jogo, antes da primeira troca. */
@@ -347,10 +359,14 @@ export class Game implements EntityGame {
         this.reportLoopError(`ao desmontar a cena "${oldName}"`, error)
       }
 
-      // A pausa era da cena velha: sem isto, a cena que a troca abre nasce congelada. E as
-      // bordas do teclado ficam com a cena velha, como no fim de um passo: a tecla apertada
-      // na tela de pausa não chega "recém pressionada" ao primeiro passo da cena nova.
-      if (this.loop.paused) {
+      // A pausa da cena velha não passa; a que o carregador ou um onDestroy do desmonte puseram
+      // na cena nova é de script, e o primeiro passo dela confere se há saída.
+      this.pausedByScript = this.currentScene.paused
+
+      // A pausa era da cena velha (ou do laço, por game.loop.pause()): sem isto, a troca
+      // abriria uma cena congelada. As bordas do teclado ficam com a cena velha, como no fim
+      // de um passo: a tecla apertada na tela de pausa não chega "recém pressionada" à cena nova.
+      if (oldScene.paused || this.loop.paused) {
         this.loop.resume()
         this.input.endStep()
       }
@@ -359,6 +375,28 @@ export class Game implements EntityGame {
     } catch (error) {
       this.reportLoopError(`ao trocar para a cena "${name}"`, error)
     }
+  }
+
+  private checkPauseHasWayOut(): void {
+    const scene = this.currentScene
+    if (!scene.paused) {
+      this.pausedByScript = false
+      return
+    }
+
+    const list = scene.entities
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].alive && list[i].runsWhilePaused) return
+    }
+
+    scene.paused = false
+    this.pausedByScript = false
+    this.reportLoopError(
+      'ao pausar o jogo',
+      new Error(
+        'um script pausou o jogo, mas nenhuma entidade tem runsWhilePaused = true, e ninguém ficaria rodando para despausar. Marque a entidade do menu de pausa com runsWhilePaused = true.',
+      ),
+    )
   }
 
   private recordRandomState(): void {

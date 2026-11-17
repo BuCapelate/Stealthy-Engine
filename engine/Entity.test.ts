@@ -13,6 +13,10 @@ describe('entidade recém-criada', () => {
     expect(entity.alive).toBe(true)
   })
 
+  test('nasce sem rodar com a cena pausada', () => {
+    expect(new Entity().runsWhilePaused).toBe(false)
+  })
+
   test('onStart do padrão não faz nada e não quebra o passo', () => {
     const entity = new Entity()
     expect(() => entity.onStart()).not.toThrow()

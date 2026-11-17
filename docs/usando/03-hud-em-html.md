@@ -62,8 +62,8 @@ precise ser clicado pede isso de volta:
 >
 > **O modelo está mudando**, para uma API que o seu script alcança, e esta página será reescrita
 > quando ela existir. Até lá, não deixe o jogo depender de um botão em HTML — em especial um que
-> chame `pause()`, que hoje congela a partida sem volta: leia
-> [Pausar: leia o aviso antes de usar](08-trocar-de-cena-e-sorteio.md#pausar-leia-o-aviso-antes-de-usar).
+> chame `pause()`. Um botão pausa de fora do passo, e essa pausa nunca é recusada; mas, sem um botão
+> para continuar, o jogador fica preso. Leia [Pausar](08-trocar-de-cena-e-sorteio.md#pausar).
 
 ## Elementos presos a uma entidade
 
@@ -97,8 +97,8 @@ const jogo = useGameInstance<MeuJogo>()
 
 Daqui dá para tocar um som, com `jogo.sound.play('moeda')`. `pause` e `resume` também existem,
 mas **não ensinamos a pausa por botão**: o botão só existe na prévia do editor (veja o aviso
-acima), e quem pausa sem ter por onde despausar deixa o jogador preso. Antes de usar, leia o
-aviso da página [08](08-trocar-de-cena-e-sorteio.md#pausar-leia-o-aviso-antes-de-usar).
+acima), e quem pausa sem ter por onde despausar deixa o jogador preso. Antes de usar, leia a seção
+[Pausar](08-trocar-de-cena-e-sorteio.md#pausar) da página 08.
 
 ---
 

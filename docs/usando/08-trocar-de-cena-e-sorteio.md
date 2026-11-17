@@ -139,23 +139,69 @@ Depois disso, o que acontece depende de quem está hospedando:
   cala. É o que acontece **hoje no jogo exportado**, que ainda não registra o gancho de encerrar:
   `quit()` para o jogo e deixa a janela aberta, em vez de fechar o aplicativo.
 
-## Pausar: leia o aviso antes de usar
+<a id="pausar-leia-o-aviso-antes-de-usar"></a>
 
-> **Aviso.** `game.pause()` chamado de dentro de um script é, hoje, congelamento **sem volta**.
-> Com o jogo pausado o `update` não roda, e nenhum script é chamado — nem para ler a tecla que
-> despausaria. Quem despausa tem de estar fora da cena, e hoje só a barra do editor
-> (Pausar/Continuar) consegue. No jogo exportado não existe essa barra. O conserto já está
-> planejado: a pausa deixa de ser do laço e passa a ser da cena. Até ele chegar, **não pause de
-> dentro do script**.
+## Pausar
 
-Os três membros existem e funcionam como dizem: `pause()` congela o tempo e continua desenhando,
-`resume()` volta a andar, e `isPaused` diz em qual dos dois estados o jogo está. O que falta não é
-a pausa; é o caminho de volta para quem está dentro da cena.
+`pause()` congela o jogo e `resume()` o põe para andar de novo; `isPaused` diz em qual dos dois
+estados ele está. Pausado, o desenho continua: o jogador vê a cena parada, com o menu por cima.
 
-Enquanto isso, dois jeitos de "parar o mundo" que não têm esse problema: trocar para uma cena de
-pausa com `goToScene`, ou guardar uma marca sua no jogo e fazer o `update` das suas entidades
-respeitá-la. Nos dois casos os scripts continuam rodando, então a tecla que volta ao jogo continua
-sendo lida.
+Para quem está dentro da cena voltar, **uma entidade precisa continuar rodando com o jogo
+pausado**. Você marca essa entidade com `runsWhilePaused = true`: só ela (e as outras marcadas do
+mesmo jeito) recebe `onStart`, `update` e animação durante a pausa. O resto congela, e a colisão
+não roda. A receita é um menu de pausa que alterna as duas chamadas na mesma tecla:
+
+```ts
+import { Entity } from 'stealthy'
+
+export default class MenuPausa extends Entity {
+  runsWhilePaused = true
+
+  update(): void {
+    if (!this.input.wasPressed('pausar')) return
+    if (this.game.isPaused) this.game.resume()
+    else this.game.pause()
+  }
+}
+```
+
+O mesmo menu com `defineEntity`:
+
+```ts
+import { defineEntity } from 'stealthy'
+
+export const MenuPausa = defineEntity({
+  runsWhilePaused: true,
+  update() {
+    if (!this.input.wasPressed('pausar')) return
+    if (this.game.isPaused) this.game.resume()
+    else this.game.pause()
+  },
+})
+```
+
+Quatro regras, cada uma com o motivo:
+
+- **A pausa vale a partir do próximo passo.** O passo em que você chamou `pause()` ou `resume()`
+  termina inteiro, como na troca de cena; assim ninguém vê o jogo pela metade.
+- **A tecla que pausa e a que despausa ficam na mesma entidade.** Se o herói pausa com P e o menu
+  despausa com P, os dois veem o mesmo aperto no mesmo passo e a pausa se desfaz sozinha. Deixe a
+  entidade com `runsWhilePaused` cuidar das duas.
+- **Pausar de dentro do script sem nenhuma entidade com `runsWhilePaused` é recusado.** Ninguém
+  ficaria rodando para despausar, então a pausa não acontece e o jogo segue. O erro diz: «um script
+  pausou o jogo, mas nenhuma entidade tem runsWhilePaused = true, e ninguém ficaria rodando para
+  despausar. Marque a entidade do menu de pausa com runsWhilePaused = true.» No editor ele aparece
+  no console como "Houve um erro ao pausar o jogo: …". Criar o menu no mesmo passo em que se pausa
+  não é recusado. Se a pausa veio de um script e o menu com `runsWhilePaused` sai da cena (ou perde
+  a marca) antes de despausar, a pausa é desfeita no fim daquele passo, com o mesmo erro; a pausa
+  que o carregador ou um `onDestroy` puserem durante uma troca de cena segue a mesma regra. Pausa
+  pedida de fora da cena, como a barra Pausar/Continuar do editor ou um botão de HUD, nunca é
+  recusada.
+- **Pausado, o desenho continua, e a cena nova de uma troca nasce despausada.** `layer` segue
+  valendo e `destroy()` segue tirando a entidade da cena. Se o jogo pausado chama `goToScene` ou
+  `restartScene`, a cena nova começa andando; ver [Trocar de cena](#trocar-de-cena).
+  A pausa não para o som: música e efeitos **continuam tocando**, e quem quer silêncio chama
+  `this.scene.sound.stopMusic()`. Pausado, nem o menu com `runsWhilePaused` recebe `onCollide`.
 
 ## Sorteio reprodutível
 
@@ -204,9 +250,10 @@ cima de quem. Ver [02 — Entidades](02-entidades.md).
 
 ## Em blocos
 
-Nada desta página tem peça hoje. Trocar de cena, recomeçar, encerrar, pausar e sortear existem só
-em TypeScript; nos blocos não há nenhuma peça da família do jogo. O que há está em
-[Montando com blocos](../blocos/01-montando-com-blocos.md).
+Trocar de cena, recomeçar e encerrar têm peça: "ir para a cena …", "recomeçar a cena" e
+"encerrar o jogo", na categoria **Jogo**. A peça "tecla …", em **Lógica**, pergunta se uma ação
+foi apertada, está segurada ou foi solta. Pausar e sortear seguem só em TypeScript. Como montar
+está em [Montando com blocos](../blocos/01-montando-com-blocos.md).
 
 ---
 

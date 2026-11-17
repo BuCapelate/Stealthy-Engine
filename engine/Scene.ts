@@ -55,6 +55,9 @@ export class Scene implements EntityScene {
   /** Tamanho do tile, herdado do primeiro TileMap adicionado. */
   tileSize = DEFAULT_TILE_SIZE
 
+  /** A cena está pausada? Quem muda é game.pause() e game.resume(), e vale a partir do próximo passo. */
+  paused = false
+
   private map: TileMap | null = null
   private stepping = false
   private silent = new Set<Entity>()
@@ -147,6 +150,8 @@ export class Scene implements EntityScene {
   /** Um passo do jogo: monta quem entrou, atualiza, checa contatos, tira quem saiu. */
   update(step: number): void {
     this.stepping = true
+    // Lido uma vez: pausar no meio do passo não pode mudar quem anda neste passo.
+    const frozen = this.paused
 
     // finally, e não uma linha no fim: quem captura o erro do passo é o Game, e a marca
     // presa em true faria todo remove() de fora do passo só enfileirar, deixando a
@@ -155,7 +160,7 @@ export class Scene implements EntityScene {
       const count = this.entities.length
       for (let i = 0; i < count; i++) {
         const entity = this.entities[i]
-        if (!entity.alive) continue
+        if (!entity.alive || (frozen && !entity.runsWhilePaused)) continue
         if (!entity.hasStarted) this.start(entity)
         // onStart pode matar a própria entidade, e aí ela não recebe update neste passo.
         if (!entity.alive) continue
@@ -165,9 +170,9 @@ export class Scene implements EntityScene {
 
       // Quem nasceu dentro dos updates deste passo monta antes dos contatos, para onStart
       // nunca chegar depois de um onCollide. O update dela é que fica para o passo seguinte.
-      this.startAddedAfter(count)
+      this.startAddedAfter(count, frozen)
 
-      this.checkCollisions()
+      if (!frozen) this.checkCollisions()
       this.sweep()
       this.sortDrawOrder()
     } finally {
@@ -212,12 +217,14 @@ export class Scene implements EntityScene {
     entity.onStart()
   }
 
-  private startAddedAfter(count: number): void {
+  private startAddedAfter(count: number, frozen: boolean): void {
     const list = this.entities
 
     for (let i = count; i < list.length; i++) {
       const entity = list[i]
-      if (entity.alive && !entity.hasStarted) this.start(entity)
+      if (entity.alive && !entity.hasStarted && !(frozen && !entity.runsWhilePaused)) {
+        this.start(entity)
+      }
     }
   }
 

@@ -56,6 +56,8 @@ export declare class Game implements EntityGame {
     private readonly onError?;
     private readonly onQuit?;
     private isReporting;
+    private stepping;
+    private pausedByScript;
     private markedRandomState;
     private hasRandomStateInSave;
     constructor(options: GameOptions);
@@ -63,15 +65,15 @@ export declare class Game implements EntityGame {
     get scene(): Scene;
     /** O nome da cena de agora, o mesmo que restartScene recarrega. */
     get sceneName(): string;
-    /** O jogo está pausado? Continua desenhando, mas não avança. */
+    /** O jogo está pausado? Pausado, só quem tem runsWhilePaused recebe update; o desenho continua. */
     get isPaused(): boolean;
     /** Começa a rodar. */
     start(): void;
     /** Ao desmontar: para o laço, solta o teclado, cala o som, esquece inscritos e grava o save. */
     stop(): void;
-    /** Congela o jogo sem parar de desenhar. */
+    /** Pausa a partir do próximo passo. Só as entidades com runsWhilePaused continuam rodando: é nelas que fica a tecla que despausa. */
     pause(): void;
-    /** Volta a avançar depois de pause(). */
+    /** Despausa a partir do próximo passo. */
     resume(): void;
     /** Diz quem povoa a cena numa troca. Registre ao montar o jogo, antes da primeira troca. */
     setSceneLoader(loader: SceneLoader): void;
@@ -88,6 +90,7 @@ export declare class Game implements EntityGame {
      * passos, nos dois pontos do quadro por onde o laço passa mesmo pausado.
      */
     private applyPendingScene;
+    private checkPauseHasWayOut;
     private recordRandomState;
     private notify;
     private reportLoopError;

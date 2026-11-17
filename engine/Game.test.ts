@@ -199,6 +199,78 @@ class Pauser extends Entity {
   }
 }
 
+/** O menu de pausa: roda congelado e alterna pause() e resume() na tecla. */
+class PauseMenu extends Entity {
+  runsWhilePaused = true
+  updates = 0
+
+  update(): void {
+    this.updates++
+    if (!this.input.wasPressed('pausar')) return
+    if (this.game.isPaused) this.game.resume()
+    else this.game.pause()
+  }
+}
+
+/** Só existe para ficar rodando com o jogo pausado, sem fazer nada. */
+class Bystander extends Entity {
+  runsWhilePaused = true
+}
+
+/** Pausa no primeiro update e pede a troca no mesmo passo, como um script apressado. */
+class PauseAndLeave extends Entity {
+  update(): void {
+    this.game.pause()
+    this.game.goToScene('fase')
+  }
+}
+
+/** Pausa no primeiro update e põe o menu de pausa na cena no mesmo passo. */
+class PauseAndAddMenu extends Entity {
+  update(): void {
+    this.game.pause()
+    this.scene.add(new Bystander())
+  }
+}
+
+/** Pede o recomeço da cena no primeiro update e pausa o jogo ao ser desmontada. */
+class PauseOnDestroyRestarter extends Entity {
+  update(): void {
+    this.game.restartScene()
+  }
+
+  onDestroy(): void {
+    this.game.pause()
+  }
+}
+
+/** Menu de pausa que pausa na tecla e, já pausado, sai da cena sem despausar. */
+class PauseThenVanish extends Entity {
+  runsWhilePaused = true
+
+  constructor(private readonly how: 'destroy' | 'stop-running') {
+    super()
+  }
+
+  update(): void {
+    if (this.game.isPaused) {
+      if (this.how === 'destroy') this.destroy()
+      else this.runsWhilePaused = false
+      return
+    }
+    if (this.input.wasPressed('pausar')) this.game.pause()
+  }
+}
+
+/** Menu que morre no primeiro update que roda pausado, sem nunca pausar nada. */
+class MortalBystander extends Entity {
+  runsWhilePaused = true
+
+  update(): void {
+    this.destroy()
+  }
+}
+
 /** Só anota que viu a borda da tecla, sem pausar nada. */
 class Watcher extends Entity {
   seen = 0
@@ -250,6 +322,12 @@ function pressKey(input: Input, code: string): void {
   const listening = input as unknown as { handleKeyDown: (event: Event) => void }
   const event = { code, repeat: false, preventDefault: () => {} }
   listening.handleKeyDown(event as unknown as KeyboardEvent)
+}
+
+function releaseKey(input: Input, code: string): void {
+  const listening = input as unknown as { handleKeyUp: (event: Event) => void }
+  const event = { code, repeat: false, preventDefault: () => {} }
+  listening.handleKeyUp(event as unknown as KeyboardEvent)
 }
 
 describe('troca de cena', () => {
@@ -317,11 +395,13 @@ describe('troca de cena', () => {
     game.goToScene('fase')
     clock.frame()
 
+    // A pausa não para o laço: a troca acontece no começo do passo, e a cena nova já o recebe.
     expect(game.sceneName).toBe('fase')
     expect(game.isPaused).toBe(false)
+    expect(arrived[0].updates).toBe(1)
 
     clock.frame()
-    expect(arrived[0].updates).toBe(1)
+    expect(arrived[0].updates).toBe(2)
   })
 
   test('restartScene recarrega a cena de agora, do zero', () => {
@@ -644,28 +724,29 @@ describe('a pausa e as bordas do teclado', () => {
     const pauser = game.scene.add(new Pauser())
 
     game.start()
+    // Quem pausa é de fora do passo, como a barra do editor, e congela a entidade comum.
+    game.pause()
     pressKey(game.input, 'KeyP')
     clock.frame()
 
-    expect(pauser.pauses).toBe(1)
     expect(game.isPaused).toBe(true)
+    expect(pauser.updates).toBe(0)
 
-    // O jogador aperta P mais vezes com o jogo parado. O passo não roda, então ninguém
-    // limpa a borda: ela fica guardada no Input até alguém despausar.
+    // O jogador aperta P mais vezes com o jogo parado. A entidade comum não roda, então
+    // ninguém limpa a borda: ela fica guardada no Input até alguém despausar.
     pressKey(game.input, 'KeyP')
     pressKey(game.input, 'KeyP')
     clock.frame()
-    expect(pauser.updates).toBe(1)
+    expect(pauser.updates).toBe(0)
 
-    // Quem despausa é de fora do passo, como a barra do editor.
     game.resume()
     clock.frame()
 
     expect(game.isPaused).toBe(false)
     // O passo aconteceu, e nele a tecla da pausa não contou: sem isto o jogo pausava de
     // novo no instante do resume, e o jogador não conseguia voltar a jogar.
-    expect(pauser.updates).toBe(2)
-    expect(pauser.pauses).toBe(1)
+    expect(pauser.updates).toBe(1)
+    expect(pauser.pauses).toBe(0)
   })
 
   test('a tecla apertada na pausa não vai para a cena que a troca abre', () => {
@@ -683,15 +764,16 @@ describe('a pausa e as bordas do teclado', () => {
     game.start()
     game.pause()
     pressKey(game.input, 'KeyP')
-    // O quadro pausado não dá passo, mas aplica a troca que a tela de pausa pediu.
     game.goToScene('fase')
     clock.frame()
 
     expect(game.sceneName).toBe('fase')
     expect(game.isPaused).toBe(false)
+    expect(arrived[0].updates).toBe(1)
+    expect(arrived[0].pauses).toBe(0)
 
     clock.frame()
-    expect(arrived[0].updates).toBe(1)
+    expect(arrived[0].updates).toBe(2)
     expect(arrived[0].pauses).toBe(0)
   })
 
@@ -700,6 +782,7 @@ describe('a pausa e as bordas do teclado', () => {
     const game = new Game({ canvas: fakeCanvas(), keys: { pausar: ['KeyP'] } })
     const pauser = game.scene.add(new Pauser())
     const watcher = game.scene.add(new Watcher())
+    game.scene.add(new Bystander())
 
     game.start()
     pressKey(game.input, 'KeyP')
@@ -726,6 +809,236 @@ describe('a pausa e as bordas do teclado', () => {
 
     expect(game.isPaused).toBe(false)
     expect(watcher.seen).toBe(1)
+  })
+})
+
+describe('a pausa na cena', () => {
+  test('o menu de pausa despausa sozinho, e no meio a entidade comum para de receber update', () => {
+    const clock = fakeClock()
+    const game = new Game({ canvas: fakeCanvas(), keys: { pausar: ['KeyP'] } })
+    const counter = game.scene.add(new Counter())
+    const menu = game.scene.add(new PauseMenu())
+
+    game.start()
+    pressKey(game.input, 'KeyP')
+    clock.frame()
+    releaseKey(game.input, 'KeyP')
+
+    // Pausou no meio do passo: este passo foi inteiro, e o seguinte já é congelado.
+    expect(game.isPaused).toBe(true)
+    expect(counter.updates).toBe(1)
+
+    clock.frame(3)
+    expect(counter.updates).toBe(1)
+    expect(menu.updates).toBe(4)
+
+    pressKey(game.input, 'KeyP')
+    clock.frame()
+    releaseKey(game.input, 'KeyP')
+    expect(game.isPaused).toBe(false)
+    expect(counter.updates).toBe(1)
+
+    clock.frame()
+    expect(counter.updates).toBe(2)
+  })
+
+  test('script que pausa sem ninguém com runsWhilePaused é desfeito, com o motivo', () => {
+    const clock = fakeClock()
+    const errors: { place: string; message: string }[] = []
+    const game = new Game({
+      canvas: fakeCanvas(),
+      keys: { pausar: ['KeyP'] },
+      onError: (place, error) => errors.push({ place, message: String(error) }),
+    })
+    const pauser = game.scene.add(new Pauser())
+
+    game.start()
+    pressKey(game.input, 'KeyP')
+    clock.frame()
+
+    expect(pauser.pauses).toBe(1)
+    expect(game.isPaused).toBe(false)
+    expect(errors.map((entry) => entry.place)).toEqual(['ao pausar o jogo'])
+    expect(errors[0].message).toContain('nenhuma entidade tem runsWhilePaused = true')
+    expect(errors[0].message).toContain('Marque a entidade do menu de pausa com runsWhilePaused = true.')
+
+    clock.frame()
+    expect(pauser.updates).toBe(2)
+    expect(errors).toHaveLength(1)
+  })
+
+  test('game.pause() de fora do passo nunca é recusado', () => {
+    const clock = fakeClock()
+    const errors: string[] = []
+    const game = new Game({ canvas: fakeCanvas(), onError: (place) => errors.push(place) })
+    const counter = game.scene.add(new Counter())
+
+    game.start()
+    game.pause()
+    clock.frame(2)
+
+    expect(game.isPaused).toBe(true)
+    expect(counter.updates).toBe(0)
+    expect(errors).toEqual([])
+  })
+
+  test('pausar e pôr o menu de pausa na cena no mesmo passo não é recusado', () => {
+    const clock = fakeClock()
+    const errors: string[] = []
+    const game = new Game({ canvas: fakeCanvas(), onError: (place) => errors.push(place) })
+    game.scene.add(new PauseAndAddMenu())
+
+    game.start()
+    clock.frame()
+
+    expect(game.isPaused).toBe(true)
+    expect(errors).toEqual([])
+  })
+
+  test('pausar e trocar de cena no mesmo passo não é recusado, e a cena nova nasce despausada', () => {
+    const clock = fakeClock()
+    const errors: string[] = []
+    const game = new Game({
+      canvas: fakeCanvas(),
+      sceneName: 'menu',
+      onError: (place) => errors.push(place),
+    })
+    const arrived: Counter[] = []
+    game.scene.add(new PauseAndLeave())
+    game.setSceneLoader((_name, scene) => {
+      arrived.push(scene.add(new Counter()))
+    })
+
+    game.start()
+    clock.frame(2)
+
+    expect(game.sceneName).toBe('fase')
+    expect(game.isPaused).toBe(false)
+    expect(arrived[0].updates).toBeGreaterThan(0)
+    expect(errors).toEqual([])
+  })
+
+  test('pausar e trocar para uma cena recusada despausa a velha no passo seguinte', () => {
+    const clock = fakeClock()
+    const errors: string[] = []
+    const game = new Game({
+      canvas: fakeCanvas(),
+      sceneName: 'menu',
+      onError: (place) => errors.push(place),
+    })
+    game.scene.add(new PauseAndLeave())
+    game.setSceneLoader(() => {
+      throw new Error('bum: esta cena não existe')
+    })
+
+    game.start()
+    clock.frame()
+
+    // A conferência esperou a troca, e a troca falhou: a cena velha segue pausada por ora.
+    expect(game.isPaused).toBe(true)
+    expect(errors).toEqual(['ao trocar para a cena "fase"'])
+
+    clock.frame()
+    expect(game.isPaused).toBe(false)
+    expect(errors).toEqual(['ao trocar para a cena "fase"', 'ao pausar o jogo'])
+  })
+
+  test('onDestroy que pausa durante a troca, sem menu na cena nova, é recusado no primeiro passo dela', () => {
+    const clock = fakeClock()
+    const errors: string[] = []
+    const game = new Game({
+      canvas: fakeCanvas(),
+      sceneName: 'fase',
+      onError: (place) => errors.push(place),
+    })
+    game.scene.add(new PauseOnDestroyRestarter())
+    game.setSceneLoader((_name, scene) => {
+      scene.add(new Counter())
+    })
+
+    game.start()
+    clock.frame(2)
+
+    expect(game.isPaused).toBe(false)
+    expect(errors).toEqual(['ao pausar o jogo'])
+  })
+
+  test('carregador que põe o menu e pausa a cena nova deixa a pausa de pé', () => {
+    const clock = fakeClock()
+    const errors: string[] = []
+    const game = new Game({
+      canvas: fakeCanvas(),
+      sceneName: 'menu',
+      onError: (place) => errors.push(place),
+    })
+    game.scene.add(new Leaver())
+    game.setSceneLoader((_name, scene) => {
+      scene.add(new Bystander())
+      game.pause()
+    })
+
+    game.start()
+    clock.frame(4)
+
+    expect(game.isPaused).toBe(true)
+    expect(errors).toEqual([])
+  })
+
+  test('o menu que se destrói com o jogo pausado, sem resume, é recusado no passo seguinte', () => {
+    const clock = fakeClock()
+    const errors: string[] = []
+    const game = new Game({
+      canvas: fakeCanvas(),
+      keys: { pausar: ['KeyP'] },
+      onError: (place) => errors.push(place),
+    })
+    game.scene.add(new PauseThenVanish('destroy'))
+
+    game.start()
+    pressKey(game.input, 'KeyP')
+    clock.frame()
+    releaseKey(game.input, 'KeyP')
+    expect(game.isPaused).toBe(true)
+    expect(errors).toEqual([])
+
+    clock.frame()
+    expect(game.isPaused).toBe(false)
+    expect(errors).toEqual(['ao pausar o jogo'])
+  })
+
+  test('o menu que deixa de ter runsWhilePaused com o jogo pausado é recusado no passo seguinte', () => {
+    const clock = fakeClock()
+    const errors: string[] = []
+    const game = new Game({
+      canvas: fakeCanvas(),
+      keys: { pausar: ['KeyP'] },
+      onError: (place) => errors.push(place),
+    })
+    game.scene.add(new PauseThenVanish('stop-running'))
+
+    game.start()
+    pressKey(game.input, 'KeyP')
+    clock.frame()
+    releaseKey(game.input, 'KeyP')
+    expect(game.isPaused).toBe(true)
+
+    clock.frame()
+    expect(game.isPaused).toBe(false)
+    expect(errors).toEqual(['ao pausar o jogo'])
+  })
+
+  test('pausa de fora com um menu que depois morre nunca é recusada', () => {
+    const clock = fakeClock()
+    const errors: string[] = []
+    const game = new Game({ canvas: fakeCanvas(), onError: (place) => errors.push(place) })
+    game.scene.add(new MortalBystander())
+
+    game.start()
+    game.pause()
+    clock.frame(3)
+
+    expect(game.isPaused).toBe(true)
+    expect(errors).toEqual([])
   })
 })
 

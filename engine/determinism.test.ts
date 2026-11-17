@@ -121,15 +121,33 @@ class Menu extends Entity {
   }
 }
 
-/** Anda com as setas, reinicia com R, pausa com P e volta ao menu com Enter. */
+/** Anda com as setas, reinicia com R e volta ao menu com Enter. */
 class Hero extends Entity {
   speed = 60
 
   update(step: number): void {
     this.x += this.input.axis('left', 'right') * this.speed * step
     if (this.input.wasPressed('restart')) this.game.restartScene()
-    if (this.input.wasPressed('pause')) this.game.pause()
     if (this.input.wasPressed('confirm')) this.game.goToScene('menu')
+  }
+}
+
+/** Pausa e despausa na tecla P. Roda com o jogo pausado, que é onde a tecla de despausar é lida. */
+class PauseMenu extends Entity {
+  runsWhilePaused = true
+
+  constructor(private readonly onResume: () => void) {
+    super()
+  }
+
+  update(): void {
+    if (!this.input.wasPressed('pause')) return
+    if (this.game.isPaused) {
+      this.onResume()
+      this.game.resume()
+    } else {
+      this.game.pause()
+    }
   }
 }
 
@@ -221,6 +239,7 @@ function play(seed: number, script: Frame[] = SCRIPT) {
     save: disk.storage,
   })
 
+  let resumes = 0
   const loaded: string[] = []
   game.setSceneLoader((name, scene) => {
     loaded.push(name)
@@ -235,20 +254,10 @@ function play(seed: number, script: Frame[] = SCRIPT) {
     for (let i = 0; i < 5; i++) {
       scene.add(new Drifter(game.random, game.random.int(0, 300), game.random.int(0, 200)))
     }
+    scene.add(new PauseMenu(() => resumes++))
   })
   game.scene.add(new Menu())
 
-  // Quem despausa é de fora do passo, como a HUD: o update não roda com o jogo pausado.
-  let pausedFrames = 0
-  let resumes = 0
-  game.subscribe(() => {
-    if (!game.isPaused) return
-    pausedFrames++
-    if (pausedFrames < 2) return
-    pausedFrames = 0
-    resumes++
-    game.resume()
-  })
   game.start()
 
   for (const step of script) {

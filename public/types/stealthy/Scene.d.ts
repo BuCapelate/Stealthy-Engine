@@ -26,6 +26,8 @@ export declare class Scene implements EntityScene {
     readonly game: EntityGame;
     /** Tamanho do tile, herdado do primeiro TileMap adicionado. */
     tileSize: number;
+    /** A cena está pausada? Quem muda é game.pause() e game.resume(), e vale a partir do próximo passo. */
+    paused: boolean;
     private map;
     private stepping;
     private silent;
