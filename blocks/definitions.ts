@@ -21,6 +21,7 @@ const COLOURS = {
   logic: 260,
   math: 90,
   game: 290,
+  screen: 20,
 } as const
 
 /** As peças, na ordem em que aparecem na caixa de ferramentas. */
@@ -310,6 +311,45 @@ export const BLOCK_DEFINITIONS = [
     colour: COLOURS.game,
     tooltip: 'Grava o save e encerra o jogo.',
   },
+  {
+    type: 'stealthy_pause',
+    message0: 'pausar',
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOURS.game,
+    tooltip: 'Para o jogo no fim do passo. Deixe um botão na tela com "continuar" para voltar.',
+  },
+  {
+    type: 'stealthy_resume',
+    message0: 'continuar',
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOURS.game,
+    tooltip: 'Tira o jogo da pausa.',
+  },
+  {
+    type: 'stealthy_show_value',
+    message0: 'mostrar na tela %1 = %2',
+    args0: [
+      { type: 'field_input', name: 'NAME', text: 'pontos' },
+      { type: 'input_value', name: 'VALUE', check: 'Number' },
+    ],
+    inputsInline: true,
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOURS.screen,
+    tooltip: 'Escreve na tela o nome e o número. Usando o mesmo nome, o texto é trocado em vez de repetido.',
+  },
+  {
+    type: 'stealthy_button_click',
+    message0: 'quando clicarem no botão %1 %2',
+    args0: [
+      { type: 'field_input', name: 'TEXT', text: 'Continuar' },
+      { type: 'input_statement', name: 'DO' },
+    ],
+    colour: COLOURS.when,
+    tooltip: 'Roda ao clicar no botão que tem esse texto, mesmo com o jogo pausado.',
+  },
 ]
 
 /** A caixa de onde se arrastam as peças, por categoria. */
@@ -398,6 +438,17 @@ export const TOOLBOX = {
         { kind: 'block', type: 'stealthy_go_to_scene' },
         { kind: 'block', type: 'stealthy_restart_scene' },
         { kind: 'block', type: 'stealthy_quit' },
+        { kind: 'block', type: 'stealthy_pause' },
+        { kind: 'block', type: 'stealthy_resume' },
+      ],
+    },
+    {
+      kind: 'category',
+      name: 'Tela',
+      colour: String(COLOURS.screen),
+      contents: [
+        { kind: 'block', type: 'stealthy_show_value' },
+        { kind: 'block', type: 'stealthy_button_click' },
       ],
     },
   ],

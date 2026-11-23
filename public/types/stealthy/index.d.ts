@@ -27,6 +27,7 @@ export type { EntityConfig } from './defineEntity';
 export type { SpriteOptions } from './Sprite';
 export type { GameOptions, SceneLoader } from './Game';
 export type { GameLoopOptions } from './GameLoop';
+export type { Hud, HudCorner, HudElement, HudHost, HudHostNode, HudKind, HudPlace } from './Hud';
 export type { KeyMap } from './Input';
 export type { Random } from './random';
 export type { RendererOptions } from './Renderer';

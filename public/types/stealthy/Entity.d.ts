@@ -1,4 +1,5 @@
 import type { Animation } from './Animation';
+import type { Hud } from './Hud';
 import type { Save } from './Save';
 import type { Sound } from './Sound';
 import type { Sprite } from './Sprite';
@@ -22,6 +23,8 @@ export interface EntityGame {
     resume(): void;
     /** Encerra o jogo e devolve o controle a quem o hospeda. */
     quit(): void;
+    /** Textos, botões e imagens por cima do jogo, que somem na troca de cena. Crie no onStart. */
+    readonly hud: Hud;
 }
 /**
  * O que a entidade enxerga da cena. Existe para a entidade depender de um contrato

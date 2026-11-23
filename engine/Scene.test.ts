@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from 'vitest'
 
 import { Animation } from './Animation'
 import { Entity } from './Entity'
+import { HudLayer } from './Hud'
 import { Scene } from './Scene'
 import { Sound } from './Sound'
 import { TileMap } from './TileMap'
@@ -724,6 +725,7 @@ describe('o jogo visto pela cena', () => {
       pause: () => calls.push('pause'),
       resume: () => calls.push('resume'),
       quit: () => calls.push('quit'),
+      hud: new HudLayer(),
     }
 
     const scene = new Scene(undefined, undefined, undefined, game)

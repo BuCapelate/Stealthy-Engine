@@ -7,6 +7,7 @@
     "Entity.d.ts",
     "Game.d.ts",
     "GameLoop.d.ts",
+    "Hud.d.ts",
     "index.d.ts",
     "Input.d.ts",
     "random.d.ts",

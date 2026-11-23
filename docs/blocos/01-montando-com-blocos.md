@@ -54,10 +54,15 @@ moeda é montada em blocos.
 | ir para a cena … | Troca para outra cena do projeto, pelo nome dela. A troca acontece no fim do passo. |
 | recomeçar a cena | Começa a cena de agora outra vez, do zero, no fim do passo. |
 | encerrar o jogo | Grava o save e encerra o jogo. |
+| pausar | Para o jogo no fim do passo. |
+| continuar | Tira o jogo da pausa. |
+| mostrar na tela … = … | Escreve na tela o nome e o número, e troca o texto quando o número muda. |
+| quando clicarem no botão … | Cria um botão na tela com esse texto e roda o que está dentro quando clicam, mesmo com o jogo pausado. |
 
 Cada família mora na sua categoria da caixa de ferramentas. **Lógica** tem o "se", o "se/senão", a
 comparação, o "e"/"ou", o "não", o "verdadeiro/falso" e a tecla. **Contas** tem a conta, junto do
-número solto. **Jogo** tem ir para a cena, recomeçar a cena e encerrar o jogo.
+número solto. **Jogo** tem ir para a cena, recomeçar a cena, encerrar o jogo, pausar e continuar. **Tela** tem o
+"mostrar na tela" e o "quando clicarem no botão".
 
 ## Decidir e calcular
 
@@ -206,6 +211,39 @@ O que acontece quando a peça roda:
 Nome de cena vazio e nome de tecla vazio são recusados na montagem, com uma frase que diz qual peça
 está sem nome.
 
+## Menu de pausa e placar
+
+A categoria **Tela** põe texto e botão por cima do jogo. Um menu de pausa com placar:
+
+```
+quando atualizar
+  se  tecla pausa foi apertada  então
+    pausar
+  mostrar na tela pontos = valor de pontos
+
+quando clicarem no botão Continuar
+  continuar
+```
+
+O "quando clicarem no botão" é um chapéu, como o "quando atualizar": o botão nasce no começo da
+cena, com o texto que você digitou, e o que está dentro roda no clique. O clique chega **com o jogo
+pausado**, e é por isso que o "continuar" de dentro dele tira o jogo da pausa. A pausa vale no fim
+do passo, e as peças que estão embaixo do "pausar" ainda rodam nele.
+
+O que o gerador faz:
+
+- O nome do "mostrar na tela" é um nome como o de uma variável: letras, sem espaço nem acento.
+  `pontos` vale; `Meu ouro` é recusado na montagem com a frase
+  `"Meu ouro" não serve como nome para mostrar na tela: use letras, sem espaço nem acento.`
+  (com o nome do seu script no começo).
+- O valor mostrado é um número, e o texto na tela é o nome, dois pontos e o número.
+- Dois "mostrar na tela" com o mesmo nome dividem o mesmo texto: ele é trocado, não repetido.
+- Os textos empilham do canto de cima à esquerda, e os botões a partir de baixo, no centro, na
+  ordem em que aparecem nas peças.
+- Botão sem nada dentro não é criado. Botão sem texto é recusado.
+- "Mover" dentro de "quando clicarem no botão" é recusado: só funciona em "quando atualizar".
+- A tela nasce no começo da cena e some sozinha quando a cena troca.
+
 ## Quando algo falta
 
 Peça com buraco vazio não gera código. A aba mostra o que falta, e o `.ts` continua como estava
@@ -221,8 +259,10 @@ Peça desativada, pelo menu do botão direito, fica cinza e não gera código.
 
 ## O que ainda não dá
 
-- **Pausar e sortear.** Não há peça para pausar o jogo nem para sortear um número. Isso só existe
-  em TypeScript: veja [Trocar de cena, encerrar e sortear](../usando/08-trocar-de-cena-e-sorteio.md).
+- **Sortear.** Não há peça para sortear um número. Isso só existe em TypeScript: veja
+  [Trocar de cena, encerrar e sortear](../usando/08-trocar-de-cena-e-sorteio.md).
+- **Texto variável na tela.** O "mostrar na tela" mostra um nome e um número; não há peça para
+  escrever uma frase que muda, nem para pôr imagem, posição ou cor na tela.
 - Escolher a cena e a tecla de uma lista: hoje se digita o nome.
 - Tecla com nome que não está no `projeto.json` nunca dispara, e nada avisa.
 - Começar um script novo em blocos pelo editor.
@@ -231,6 +271,6 @@ Peça desativada, pelo menu do botão direito, fica cinza e não gera código.
   rápida; em TypeScript isso se corrige, como faz o herói do exemplo.
 
 O que **mudou** em relação a antes: condição, comparação e conta existem, e agora também trocar de
-cena, recomeçar a cena, encerrar o jogo e a tecla. Os blocos já expressam uma regra de jogo e um
+cena, recomeçar a cena, encerrar o jogo, pausar, a tecla, o texto e o botão na tela. Os blocos já expressam uma regra de jogo e um
 jogo de mais de uma cena. O que falta é o resto da engine ao alcance das peças, e este documento
 não promete quando chega.

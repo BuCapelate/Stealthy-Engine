@@ -34,6 +34,8 @@ Três fatos que evitam surpresa:
   vale a última.
 - **A cena velha é desmontada.** Cada entidade recebe `onDestroy`, os sons que estavam tocando
   calam, e a câmera solta quem seguia e esquece o limite manual. A cena nova chega em branco.
+- **A HUD some sozinha.** Textos, botões e imagens de `this.game.hud` pertencem à cena: a nova
+  cria os dela no `onStart`. Veja a [página 03](03-hud-em-html.md).
 - **A cena nova nasce andando.** Se o jogo estava pausado, a troca despausa; cena que abrisse
   congelada não teria como se destravar.
 
@@ -69,7 +71,7 @@ Sem esse nome, `restartScene()` recusa a chamada com uma frase que diz exatament
 ## Que cena está rodando
 
 `game.sceneName` devolve o nome da cena de agora, o mesmo que `restartScene` recarrega. Quem lê é
-quem está **fora** da cena: a classe do jogo e a HUD, pela ponte da [página 03](03-hud-em-html.md).
+quem está **fora** da cena: a classe do jogo e quem a hospeda.
 De dentro de um script, `this.game` não oferece `sceneName`.
 
 ## Quem povoa a cena nova

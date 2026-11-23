@@ -1,4 +1,5 @@
 import { overlaps } from './Collision'
+import { HudLayer } from './Hud'
 import { Save } from './Save'
 import { Sound } from './Sound'
 import { TileMap } from './TileMap'
@@ -23,6 +24,7 @@ const NO_GAME: EntityGame = {
   pause: () => {},
   resume: () => {},
   quit: () => {},
+  hud: new HudLayer(),
 }
 
 /**

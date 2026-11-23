@@ -166,3 +166,36 @@ describe('a família do jogo e a tecla', () => {
     }
   })
 })
+
+describe('a pausa e a tela', () => {
+  const categoryOf = (type: string) =>
+    TOOLBOX.contents.find((category) =>
+      category.contents.some((block) => (block as { type?: string }).type === type),
+    )?.name
+
+  test('as quatro peças estão nas categorias certas', () => {
+    expect(categoryOf('stealthy_pause')).toBe('Jogo')
+    expect(categoryOf('stealthy_resume')).toBe('Jogo')
+    expect(categoryOf('stealthy_show_value')).toBe('Tela')
+    expect(categoryOf('stealthy_button_click')).toBe('Tela')
+  })
+
+  test('o chapéu do botão não tem encaixe acima nem abaixo, e guarda o corpo', () => {
+    const hat = definitionOf('stealthy_button_click') as Record<string, unknown>
+    expect(hat.previousStatement).toBeUndefined()
+    expect(hat.nextStatement).toBeUndefined()
+    expect(JSON.stringify(hat.args0)).toContain('"name":"DO"')
+  })
+
+  test('mostrar na tela pede um número e encaixa em pilha', () => {
+    const workspace = new Blockly.Workspace()
+    const show = workspace.newBlock('stealthy_show_value')
+    const key = workspace.newBlock('stealthy_key')
+    const number = workspace.newBlock('math_number')
+
+    expect(fits(show, 'VALUE', number)).toBe(true)
+    expect(fits(show, 'VALUE', key)).toBe(false)
+    expect(show.previousConnection).not.toBeNull()
+    workspace.dispose()
+  })
+})

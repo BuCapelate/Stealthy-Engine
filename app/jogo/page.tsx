@@ -149,16 +149,18 @@ export default function JogoPage() {
   }, [fail])
 
   return (
-    <main className="flex min-h-screen items-center justify-center overflow-auto bg-black text-neutral-100">
-      {state.status === 'loading' && <p className="text-sm text-neutral-500">Carregando…</p>}
+    <main className="flex min-h-screen overflow-auto bg-black text-neutral-100">
+      <div className="m-auto">
+        {state.status === 'loading' && <p className="text-sm text-neutral-500">Carregando…</p>}
 
-      {state.status === 'failed' && (
-        <p className="max-w-lg px-6 text-center text-sm text-red-300">
-          O jogo não pôde continuar. {state.message}
-        </p>
-      )}
+        {state.status === 'failed' && (
+          <p className="max-w-lg px-6 text-center text-sm text-red-300">
+            O jogo não pôde continuar. {state.message}
+          </p>
+        )}
 
-      {state.status === 'ready' && <Running loaded={state.loaded} onError={fail} />}
+        {state.status === 'ready' && <Running loaded={state.loaded} onError={fail} />}
+      </div>
     </main>
   )
 }

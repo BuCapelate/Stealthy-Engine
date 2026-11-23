@@ -59,6 +59,12 @@ export type Statement =
   | { kind: 'restartScene' }
   /** Encerra o jogo. */
   | { kind: 'quit' }
+  /** Pausa o jogo. */
+  | { kind: 'pause' }
+  /** Tira o jogo da pausa. */
+  | { kind: 'resume' }
+  /** Mostra na tela, num rótulo de nome `name`, o número `value`, e o mantém atualizado. */
+  | { kind: 'showValue'; name: string; value: Value }
   /** Roda `body` quando a condição vale e `otherwise` quando não; qualquer um pode ser vazio. */
   | { kind: 'if'; condition: Condition; body: Statement[]; otherwise: Statement[] }
 
@@ -68,6 +74,8 @@ export type Handler =
   | { kind: 'update'; body: Statement[] }
   /** Roda ao encostar em alguém. `target` limita a quem, pelo nome do outro script. */
   | { kind: 'collide'; target: string | null; body: Statement[] }
+  /** Roda ao clicarem no botão da tela que tem o texto `text`. */
+  | { kind: 'buttonClick'; text: string; body: Statement[] }
 
 /** Um número que a entidade guarda entre um passo e outro. */
 export interface Variable {

@@ -1,11 +1,11 @@
-import { beforeAll, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
 
-import { Entity, FIXED_STEP, Scene, box } from '@/engine'
+import { Entity, FIXED_STEP, Game, Scene, box } from '@/engine'
 import { generate } from '@/blocks'
 import { loadCompiler } from './compile'
 import { ModuleRegistry } from './ModuleRegistry'
 
-import type { EntityGame } from '@/engine'
+import type { EntityGame, HudHost } from '@/engine'
 import type { BlockScript, Value } from '@/blocks'
 import type { EntityMaker } from './load'
 
@@ -238,6 +238,7 @@ describe('o jogo em blocos', () => {
       pause: vi.fn(),
       resume: vi.fn(),
       quit: vi.fn(),
+      hud: new Scene().game.hud,
     } satisfies EntityGame
   }
 
@@ -312,5 +313,143 @@ describe('o jogo em blocos', () => {
       expect(game.restartScene).not.toHaveBeenCalled()
       expect(game.quit).not.toHaveBeenCalled()
     })
+  })
+})
+
+describe('a HUD em blocos', () => {
+  const scoreboard: BlockScript = {
+    name: 'Placar',
+    variables: [{ name: 'pontos', value: 3 }],
+    handlers: [
+      { kind: 'update', body: [{ kind: 'showValue', name: 'pontos', value: { kind: 'variable', name: 'pontos' } }] },
+    ],
+  }
+
+  const pauser: BlockScript = {
+    name: 'Pausador',
+    variables: [],
+    handlers: [
+      {
+        kind: 'update',
+        body: [
+          {
+            kind: 'if',
+            condition: { kind: 'key', action: 'pausar', state: 'pressed' },
+            body: [{ kind: 'pause' }],
+            otherwise: [],
+          },
+        ],
+      },
+    ],
+  }
+
+  const resumer: BlockScript = {
+    name: 'Retomada',
+    variables: [],
+    handlers: [{ kind: 'buttonClick', text: 'Continuar', body: [{ kind: 'resume' }] }],
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  /** Relógio e requestAnimationFrame falsos: cada frame() roda um passo fixo do laço. */
+  function stepper() {
+    let now = 0
+    let pending: ((time: number) => void) | null = null
+    vi.stubGlobal('performance', { now: () => now })
+    vi.stubGlobal('requestAnimationFrame', (callback: (time: number) => void) => {
+      pending = callback
+      return 1
+    })
+    vi.stubGlobal('cancelAnimationFrame', () => {
+      pending = null
+    })
+    return () => {
+      const callback = pending
+      if (callback === null) throw new Error('O laço não pediu quadro nenhum.')
+      pending = null
+      now += FIXED_STEP * 1000 + 0.1
+      callback(now)
+    }
+  }
+
+  /** Uma HUD que só anota o texto de cada elemento e guarda o clique de cada botão. */
+  function recordingHost() {
+    const texts: string[] = []
+    const presses: Record<string, () => void> = {}
+    const host: HudHost = {
+      create: (kind, props, onPress) => {
+        const index = texts.push(props.text ?? '') - 1
+        if (kind === 'button') presses[props.text ?? ''] = onPress
+        return index
+      },
+      setText: (node, text) => {
+        texts[node as number] = text
+      },
+      setVisible: () => {},
+      setEnabled: () => {},
+      moveTo: () => {},
+      remove: () => {},
+    }
+    return { host, texts, presses }
+  }
+
+  function hudGame() {
+    const registry = registryFor(scoreboard, pauser, resumer)
+    const canvas = {
+      getContext: () => ({
+        fillStyle: '',
+        strokeStyle: '',
+        imageSmoothingEnabled: true,
+        clearRect: () => {},
+        save: () => {},
+        restore: () => {},
+        translate: () => {},
+        fillRect: () => {},
+        strokeRect: () => {},
+        drawImage: () => {},
+      }),
+    } as unknown as HTMLCanvasElement
+    const game = new Game({ canvas, keys: { pausar: ['KeyP'] } })
+    const { host, texts, presses } = recordingHost()
+    game.setHudHost(host)
+    for (const name of ['Placar', 'Pausador', 'Retomada']) {
+      const Maker = registry.loadDefault(`scripts/${name}.ts`) as EntityMaker
+      game.scene.add(new Maker(0, 0))
+    }
+    return { game, texts, presses }
+  }
+
+  function pressKey(game: Game, code: string): void {
+    const listening = game.input as unknown as { handleKeyDown: (event: Event) => void }
+    listening.handleKeyDown({ code, repeat: false, preventDefault: () => {} } as unknown as Event)
+  }
+
+  test('compila sem nenhum problema', () => {
+    expect(registryFor(scoreboard, pauser, resumer).check()).toEqual([])
+  })
+
+  test('o rótulo aparece, o botão é a saída da pausa e o clique despausa', () => {
+    const step = stepper()
+    const { game, texts, presses } = hudGame()
+    game.start()
+    step()
+
+    expect(texts).toContain('pontos: 3')
+    expect(typeof presses['Continuar']).toBe('function')
+
+    pressKey(game, 'KeyP')
+    step()
+    expect(game.isPaused).toBe(true)
+
+    // A conferência de saída roda a cada passo pausado: o botão visível a faz calar.
+    step()
+    step()
+    expect(game.isPaused).toBe(true)
+
+    presses['Continuar']()
+    step()
+    expect(game.isPaused).toBe(false)
   })
 })

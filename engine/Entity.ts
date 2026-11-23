@@ -3,6 +3,7 @@ import { box } from './shapes'
 import { DEFAULT_ENTITY_COLOR, DEFAULT_HITBOX_SIZE, DEFAULT_LAYER } from './settings'
 
 import type { Animation } from './Animation'
+import type { Hud } from './Hud'
 import type { Save } from './Save'
 import type { Sound } from './Sound'
 import type { Sprite } from './Sprite'
@@ -28,6 +29,8 @@ export interface EntityGame {
   resume(): void
   /** Encerra o jogo e devolve o controle a quem o hospeda. */
   quit(): void
+  /** Textos, botões e imagens por cima do jogo, que somem na troca de cena. Crie no onStart. */
+  readonly hud: Hud
 }
 
 /**

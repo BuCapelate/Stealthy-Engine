@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { GameContext } from './GameContext'
+import { createHudHost } from './hudHost'
 import { DEFAULT_HEIGHT, DEFAULT_WIDTH } from '@/engine'
 
 import type { Game } from '@/engine'
@@ -34,6 +35,7 @@ export function GameCanvas({
   children,
 }: GameCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const hudRef = useRef<HTMLDivElement>(null)
   const createRef = useRef(create)
   const [game, setGame] = useState<Game | null>(null)
 
@@ -45,14 +47,17 @@ export function GameCanvas({
   // esquecesse o useCallback criaria e mataria um jogo por render, para sempre.
   useEffect(() => {
     const canvas = canvasRef.current
-    if (canvas === null) return
+    const hudLayer = hudRef.current
+    if (canvas === null || hudLayer === null) return
 
     const started = createRef.current(canvas)
+    started.setHudHost(createHudHost(hudLayer))
     started.start()
     setGame(started)
 
     // Sem isto, salvar um arquivo com o dev rodando deixa dois jogos vivos ao mesmo tempo.
     return () => {
+      started.setHudHost(null)
       started.stop()
       setGame(null)
     }
@@ -72,6 +77,20 @@ export function GameCanvas({
           height: height * scale,
           imageRendering: 'pixelated',
           display: 'block',
+        }}
+      />
+
+      <div
+        ref={hudRef}
+        style={{
+          position: 'absolute',
+          left: 0,
+          top: 0,
+          width,
+          height,
+          transform: `scale(${scale})`,
+          transformOrigin: '0 0',
+          pointerEvents: 'none',
         }}
       />
 

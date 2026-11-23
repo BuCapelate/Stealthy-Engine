@@ -105,6 +105,10 @@ const LABELS: Record<string, string> = {
   stealthy_go_to_scene: 'ir para a cena',
   stealthy_restart_scene: 'recomeçar a cena',
   stealthy_quit: 'encerrar o jogo',
+  stealthy_pause: 'pausar',
+  stealthy_resume: 'continuar',
+  stealthy_show_value: 'mostrar na tela',
+  stealthy_button_click: 'quando clicarem no botão',
   stealthy_key: 'tecla',
   math_number: 'número',
 }
@@ -335,6 +339,19 @@ function toStatement(block: SavedBlock, depth: number): Statement {
     case 'stealthy_quit':
       return { kind: 'quit' }
 
+    case 'stealthy_pause':
+      return { kind: 'pause' }
+
+    case 'stealthy_resume':
+      return { kind: 'resume' }
+
+    case 'stealthy_show_value':
+      return {
+        kind: 'showValue',
+        name: textField(block, 'NAME').trim(),
+        value: toValue(plugged(block, 'VALUE'), inner),
+      }
+
     case 'stealthy_if':
     case 'stealthy_if_else':
       return {
@@ -364,10 +381,15 @@ function toBody(first: SavedBlock | undefined, depth: number): Statement[] {
   return body
 }
 
+const HANDLER_TYPES = new Set(['stealthy_update', 'stealthy_collide', 'stealthy_button_click'])
+
 function toHandler(block: SavedBlock): Handler {
   const body = toBody(blockAt(block.inputs?.DO), 0)
 
   if (block.type === 'stealthy_update') return { kind: 'update', body }
+  if (block.type === 'stealthy_button_click') {
+    return { kind: 'buttonClick', text: textField(block, 'TEXT').trim(), body }
+  }
 
   const target = textField(block, 'TARGET').trim()
   return { kind: 'collide', target: target === '' ? null : target, body }
@@ -403,7 +425,7 @@ export function fromWorkspace(saved: SavedWorkspace, name: string): BlockScript 
       continue
     }
 
-    if (block.type === 'stealthy_update' || block.type === 'stealthy_collide') {
+    if (HANDLER_TYPES.has(block.type)) {
       handlers.push(toHandler(block))
     }
   }

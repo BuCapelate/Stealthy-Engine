@@ -206,6 +206,7 @@ export class ProjectGame extends Game {
       save: options.save,
       onError: options.onError,
       onQuit: options.onQuit,
+      assetUrl: (name) => options.assetUrl(assetPath(name)),
     })
 
     this.options = options

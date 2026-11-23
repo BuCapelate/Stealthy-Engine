@@ -326,6 +326,16 @@ describe('ProjectGame', () => {
     restoreFrames()
   })
 
+  test('a imagem da HUD chega ao host com o caminho de asset do projeto', () => {
+    const create = vi.fn(() => null)
+    const game = new ProjectGame(fakeCanvas(), projectData(), sceneData(), options)
+    game.setHudHost({ create, setText: vi.fn(), setVisible: vi.fn(), setEnabled: vi.fn(), moveTo: vi.fn(), remove: vi.fn() })
+
+    game.hud.image({ asset: 'moeda.png' })
+
+    expect(create).toHaveBeenCalledWith('image', expect.objectContaining({ src: 'mem:/assets/moeda.png' }), expect.any(Function))
+  })
+
   test('o onError passado nas opções chega ao script que lança dentro do passo', () => {
     class Broken extends Entity {
       update(): void {

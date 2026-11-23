@@ -47,9 +47,9 @@ fracionário: aí o limite manda, porque mostrar o vazio da borda é pior que me
 
 ## O HUD acompanha sozinho
 
-`Anchored` já desconta a câmera. O balão que você prendeu a um personagem continua sobre a cabeça
-dele quando o mundo rola, e o código do HUD não muda em nada entre um jogo de uma tela e um de
-mapa grande.
+`this.game.hud.anchor` já desconta a câmera. O balão que você prendeu a um personagem continua
+sobre a cabeça dele quando o mundo rola, e o código da HUD não muda em nada entre um jogo de uma
+tela e um de mapa grande. Veja [a página 03](03-hud-em-html.md#elementos-presos-a-uma-entidade).
 
 ---
 

@@ -17,7 +17,9 @@ import type { ArithmeticOperator, BlockScript, Condition, Handler, KeyState, Sta
  */
 
 type Collide = Extract<Handler, { kind: 'collide' }>
+type ButtonClick = Extract<Handler, { kind: 'buttonClick' }>
 type If = Extract<Statement, { kind: 'if' }>
+type ShowValue = Extract<Statement, { kind: 'showValue' }>
 
 /** Nome que serve como identificador em TypeScript. */
 const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/
@@ -90,6 +92,9 @@ const ENGINE_CLASS = 'Entity'
 /** Largura em que a chamada de mover quebra em linhas, que é a que o projeto costuma ter. */
 const MAX_LINE = 100
 
+/** Quanto cada rótulo ou botão da tela se afasta do anterior, em pixels de mundo. */
+const HUD_STEP = 12
+
 /** Erro no que os blocos descrevem. A mensagem diz o script e o que corrigir. */
 export class BlockError extends Error {
   constructor(message: string) {
@@ -144,6 +149,7 @@ function variablesOf(statement: Statement): string[] {
     case 'changeVariable':
       return [statement.name, ...readsOf(statement.by)]
     case 'saveSet':
+    case 'showValue':
       return readsOf(statement.value)
     case 'if':
       return [
@@ -195,6 +201,8 @@ function saveKeysOf(statement: Statement): string[] {
       return saveKeysOfValue(statement.by)
     case 'saveSet':
       return [statement.key, ...saveKeysOfValue(statement.value)]
+    case 'showValue':
+      return saveKeysOfValue(statement.value)
     case 'if':
       return [
         ...saveKeysOfCondition(statement.condition),
@@ -250,6 +258,7 @@ function dividesByZeroIn(statement: Statement): boolean {
     case 'changeVariable':
       return dividesByZero(statement.by)
     case 'saveSet':
+    case 'showValue':
       return dividesByZero(statement.value)
     case 'if':
       return (
@@ -290,11 +299,36 @@ function hasEmptyKey(condition: Condition): boolean {
   }
 }
 
+/** Os rótulos que as ações pedem, em ordem de aparição e sem repetir o nome, inclusive dentro de um `se`. */
+function showValuesIn(body: readonly Statement[]): ShowValue[] {
+  const found = new Map<string, ShowValue>()
+  const visit = (statements: readonly Statement[]): void => {
+    for (const statement of statements) {
+      if (statement.kind === 'showValue' && !found.has(statement.name)) {
+        found.set(statement.name, statement)
+      }
+      if (statement.kind === 'if') {
+        visit(statement.body)
+        visit(statement.otherwise)
+      }
+    }
+  }
+  visit(body)
+  return [...found.values()]
+}
+
+/** O campo que guarda o rótulo de um nome: `vida` vira `hudVida`. */
+function hudField(name: string): string {
+  return `hud${name.charAt(0).toUpperCase()}${name.slice(1)}`
+}
+
 /** A frase do primeiro nome vazio numa ação, inclusive dentro de um `se`, ou null se não há. */
 function emptyNameIn(statement: Statement): string | null {
   switch (statement.kind) {
     case 'goToScene':
       return statement.scene.trim() === '' ? 'a peça "ir para a cena" está sem o nome da cena' : null
+    case 'showValue':
+      return statement.name.trim() === '' ? 'a peça "mostrar na tela" está sem o nome' : null
     case 'if': {
       if (hasEmptyKey(statement.condition)) return 'a peça "tecla" está sem o nome da tecla'
       for (const inner of [...statement.body, ...statement.otherwise]) {
@@ -328,7 +362,21 @@ function validate(script: BlockScript): void {
     declared.add(variable.name)
   }
 
+  // Os rótulos são do script inteiro: `vida` e `Vida` dariam o mesmo campo `hudVida`.
+  const fieldOwners = new Map<string, string>()
+  for (const { name } of showValuesIn(script.handlers.flatMap((handler) => handler.body))) {
+    const owner = fieldOwners.get(hudField(name))
+    if (owner !== undefined && owner !== name) {
+      fail(`"${owner}" e "${name}" mostram na tela no mesmo lugar: use nomes diferentes`)
+    }
+    fieldOwners.set(hudField(name), name)
+  }
+
   for (const handler of script.handlers) {
+    if (handler.kind === 'buttonClick' && handler.text.trim() === '') {
+      fail('a peça "quando clicarem no botão" está sem o texto do botão')
+    }
+
     for (const used of handler.body.flatMap(variablesOf)) {
       if (!declared.has(used)) fail(`a variável "${used}" é usada, mas não foi criada`)
     }
@@ -343,6 +391,13 @@ function validate(script: BlockScript): void {
       if (emptyName !== null) fail(emptyName)
     }
 
+    // O nome vira parte do campo `hud<Nome>` e do texto do rótulo.
+    for (const { name } of showValuesIn(handler.body)) {
+      const problem = problemWith(name)
+      if (problem !== null) fail(`"${name}" não serve como nome para mostrar na tela: ${problem}`)
+      if (declared.has(hudField(name))) fail(`a variável "${hudField(name)}" é o campo do rótulo "${name}"`)
+    }
+
     // Dividir por zero dá Infinity: a entidade sai da tela e nada no jogo reclama. Aqui
     // a frase chega antes, na montagem, enquanto a peça ainda está na frente de quem errou.
     if (handler.body.some((statement) => dividesByZeroIn(statement))) {
@@ -351,7 +406,7 @@ function validate(script: BlockScript): void {
 
     // O `step` só existe como parâmetro do `update`; em outro método o arquivo não
     // compilaria, e o `transpileModule` não avisa, porque o erro é de nome e não de sintaxe.
-    if (handler.kind === 'collide' && writesStep(handler.body)) {
+    if (handler.kind !== 'update' && writesStep(handler.body)) {
       fail('"mover" só funciona dentro de "quando atualizar", porque só ali existe o passo de tempo')
     }
 
@@ -550,6 +605,12 @@ function statementToCode(statement: Statement, column: number): string[] {
       return ['this.game.restartScene()']
     case 'quit':
       return ['this.game.quit()']
+    case 'pause':
+      return ['this.game.pause()']
+    case 'resume':
+      return ['this.game.resume()']
+    case 'showValue':
+      return [`this.${hudField(statement.name)}?.text(\`${statement.name}: \${${valueToCode(statement.value)}}\`)`]
     case 'if':
       return ifToCode(statement, column)
   }
@@ -643,6 +704,40 @@ function updateToCode(body: Statement[]): string[] {
   return [signature, ...indent(bodyToCode(body, 4), 1), '}']
 }
 
+/** Onde o elemento de número `index` fica: o primeiro no canto, os outros `HUD_STEP` mais longe. */
+function placeOf(corner: string, index: number, direction: 1 | -1): string[] {
+  const offset = index * HUD_STEP * direction
+  return [`corner: '${corner}'`, ...(index === 0 ? [] : [`y: ${offset}`])]
+}
+
+/**
+ * O `onStart`: cria os rótulos de `showValue` e os botões de `buttonClick`. Rótulos
+ * descem do canto de cima, botões sobem do canto de baixo, na ordem em que aparecem.
+ */
+function startToCode(labels: ShowValue[], buttons: ButtonClick[]): string[] {
+  const created = labels.map((label, index) => {
+    const options = [`text: ${quote(`${label.name}: `)}`, ...placeOf('top-left', index, 1)]
+    return `this.${hudField(label.name)} = this.game.hud.label({ ${options.join(', ')} })`
+  })
+
+  const pressed = buttons.flatMap((button, index) => [
+    'this.game.hud.button({',
+    ...indent(
+      [
+        `text: ${quote(button.text)},`,
+        ...placeOf('bottom', index, -1).map((option) => `${option},`),
+        'onClick: () => {',
+        ...indent(bodyToCode(button.body, 10), 1),
+        '},',
+      ],
+      1,
+    ),
+    '})',
+  ])
+
+  return ['onStart(): void {', ...indent([...created, ...pressed], 1), '}']
+}
+
 /** Todos os "quando encostar" viram um método só, pelo mesmo motivo do update. */
 function collideToCode(handlers: Collide[]): string[] {
   const filtered = handlers.some((handler) => handler.target !== null)
@@ -697,8 +792,14 @@ export function generate(script: BlockScript): string {
   const handlers = script.handlers.filter((handler) => generatesCode(handler.body))
   const updates = handlers.flatMap((handler) => (handler.kind === 'update' ? handler.body : []))
   const collides = handlers.filter((handler): handler is Collide => handler.kind === 'collide')
+  const buttons = handlers.filter((handler): handler is ButtonClick => handler.kind === 'buttonClick')
+  const labels = showValuesIn(handlers.flatMap((handler) => handler.body))
 
-  const lines = [`import { Entity } from 'stealthy'`, '']
+  const lines = [
+    `import { Entity } from 'stealthy'`,
+    ...(labels.length > 0 ? [`import type { HudElement } from 'stealthy'`] : []),
+    '',
+  ]
 
   const others = importsOf(script, collides)
   if (others.length > 0) {
@@ -710,6 +811,10 @@ export function generate(script: BlockScript): string {
   if (script.variables.length > 0) {
     groups.push(script.variables.map((variable) => `${variable.name} = ${variable.value}`))
   }
+  if (labels.length > 0) {
+    groups.push(labels.map((label) => `private ${hudField(label.name)}: HudElement | null = null`))
+  }
+  if (labels.length > 0 || buttons.length > 0) groups.push(startToCode(labels, buttons))
   if (updates.length > 0) groups.push(updateToCode(updates))
   if (collides.length > 0) groups.push(collideToCode(collides))
 

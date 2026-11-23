@@ -6,6 +6,7 @@ export { GameCanvas } from './GameCanvas'
 export { Anchored } from './Anchored'
 export { useGame, useGameInstance } from './useGame'
 export { useStage } from './GameContext'
+export { createHudHost } from './hudHost'
 
 export type { AnchoredProps } from './Anchored'
 export type { GameCanvasProps } from './GameCanvas'

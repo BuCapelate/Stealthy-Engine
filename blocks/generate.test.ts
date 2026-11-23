@@ -8,6 +8,7 @@ import type {
   BlockScript,
   ComparisonOperator,
   Condition,
+  Handler,
   KeyState,
   LogicOperator,
   Statement,
@@ -1433,6 +1434,241 @@ describe('a família do jogo e a condição de tecla', () => {
 
     expect(messageOf(() => updating(body))).toBe(
       'Coisa: a variável "fantasma" é usada, mas não foi criada.',
+    )
+  })
+})
+
+/** O compilador de verdade, com `stealthy` apontando para a engine, como no tsconfig do projeto. */
+function typeErrorsIn(source: string): string[] {
+  const root = process.cwd().replaceAll('\\', '/')
+  const file = `${root}/blocks/gerado.ts`
+  const options: ts.CompilerOptions = {
+    target: ts.ScriptTarget.ES2017,
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    strict: true,
+    noEmit: true,
+    skipLibCheck: true,
+    baseUrl: root,
+    paths: { '@/*': ['./*'], stealthy: ['./engine/index.ts'] },
+  }
+  const host = ts.createCompilerHost(options)
+  const { fileExists, readFile, getSourceFile } = host
+  host.fileExists = (name) => name === file || fileExists(name)
+  host.readFile = (name) => (name === file ? source : readFile(name))
+  host.getSourceFile = (name, languageVersion) =>
+    name === file ? ts.createSourceFile(name, source, languageVersion) : getSourceFile(name, languageVersion)
+
+  const program = ts.createProgram([file], options, host)
+  return ts
+    .getPreEmitDiagnostics(program)
+    .filter((problem) => problem.file?.fileName === file)
+    .map((problem) => ts.flattenDiagnosticMessageText(problem.messageText, ' '))
+}
+
+const BACKSLASH = String.fromCharCode(92)
+const NEWLINE = String.fromCharCode(10)
+
+describe('a tela: pausar, continuar, mostrar um valor e clicar no botão', () => {
+  const show = (name: string, value: Value): Statement => ({ kind: 'showValue', name, value })
+  const click = (text: string, body: Statement[]): Handler => ({ kind: 'buttonClick', text, body })
+  const vida: BlockScript['variables'] = [{ name: 'vida', value: 3 }]
+  const pressed = (action: string): Condition => ({ kind: 'key', action, state: 'pressed' })
+
+  const messageOf = (run: () => unknown): string => {
+    try {
+      run()
+    } catch (problem) {
+      expect(problem).toBeInstanceOf(BlockError)
+      return (problem as Error).message
+    }
+    throw new Error('esperava um BlockError, e passou')
+  }
+
+  const pausing = script(
+    [
+      {
+        kind: 'update',
+        body: [branch(pressed('pausa'), [{ kind: 'pause' }]), show('vida', variable('vida'))],
+      },
+      click('Continuar', [{ kind: 'resume' }]),
+      click('Sair', [{ kind: 'quit' }]),
+    ],
+    vida,
+  )
+
+  test('pausa no update e continua no botão, com o onStart que cria a tela', () => {
+    const code = generate(pausing)
+
+    expect(code).toBe(
+      [
+        `import { Entity } from 'stealthy'`,
+        `import type { HudElement } from 'stealthy'`,
+        ``,
+        `export default class Coisa extends Entity {`,
+        `  vida = 3`,
+        ``,
+        `  private hudVida: HudElement | null = null`,
+        ``,
+        `  onStart(): void {`,
+        `    this.hudVida = this.game.hud.label({ text: 'vida: ', corner: 'top-left' })`,
+        `    this.game.hud.button({`,
+        `      text: 'Continuar',`,
+        `      corner: 'bottom',`,
+        `      onClick: () => {`,
+        `        this.game.resume()`,
+        `      },`,
+        `    })`,
+        `    this.game.hud.button({`,
+        `      text: 'Sair',`,
+        `      corner: 'bottom',`,
+        `      y: -12,`,
+        `      onClick: () => {`,
+        `        this.game.quit()`,
+        `      },`,
+        `    })`,
+        `  }`,
+        ``,
+        `  update(): void {`,
+        `    if (this.input.wasPressed('pausa')) {`,
+        `      this.game.pause()`,
+        `    }`,
+        `    this.hudVida?.text(\`vida: \${this.vida}\`)`,
+        `  }`,
+        `}`,
+        ``,
+      ].join('\n'),
+    )
+    expect(typeErrorsIn(code), code).toEqual([])
+  }, 60000)
+
+  test('rótulos descem do canto de cima e repetir o nome reaproveita o campo', () => {
+    const code = generate(
+      script(
+        [
+          {
+            kind: 'update',
+            body: [show('vida', variable('vida')), show('ouro', number(1)), show('vida', number(2))],
+          },
+        ],
+        vida,
+      ),
+    )
+
+    expect(code).toContain("this.hudVida = this.game.hud.label({ text: 'vida: ', corner: 'top-left' })")
+    expect(code).toContain("this.hudOuro = this.game.hud.label({ text: 'ouro: ', corner: 'top-left', y: 12 })")
+    expect(code.match(/private hudVida/g)).toHaveLength(1)
+    expect(problemsIn(code), code).toEqual([])
+  })
+
+  test('sem showValue não há import de HudElement, e sem tela não há onStart', () => {
+    const code = generate(script([{ kind: 'update', body: [{ kind: 'resume' }] }]))
+
+    expect(code).not.toContain('HudElement')
+    expect(code).not.toContain('onStart')
+    expect(code).toContain('    this.game.resume()\n')
+  })
+
+  test('botão sem ação e se vazio não geram nada', () => {
+    const code = generate(
+      script([click('Nada', []), { kind: 'update', body: [branch(literal(true), [])] }]),
+    )
+
+    expect(code).not.toContain('onStart')
+  })
+
+  test('um botão que mostra valor cria o rótulo no onStart', () => {
+    const code = generate(script([click('Ver', [show('placar', number(1))])]))
+
+    expect(code).toContain("this.hudPlacar = this.game.hud.label({ text: 'placar: ', corner: 'top-left' })")
+    expect(code).toContain('        this.hudPlacar?.text(`placar: ${1}`)')
+    expect(problemsIn(code), code).toEqual([])
+  })
+
+  test('texto com apóstrofo sai escapado', () => {
+    expect(generate(script([click("Ver l'ouro", [{ kind: 'quit' }])]))).toContain(
+      "text: 'Ver l\\'ouro',",
+    )
+  })
+
+  test('nome ou texto vazio é recusado, também dentro de um se e de um botão', () => {
+    const noName = 'Coisa: a peça "mostrar na tela" está sem o nome.'
+    const noText = 'Coisa: a peça "quando clicarem no botão" está sem o texto do botão.'
+    const updating = (body: Statement[]) => generate(script([{ kind: 'update', body }]))
+
+    expect(messageOf(() => updating([show('  ', number(1))]))).toBe(noName)
+    expect(messageOf(() => updating([branch(literal(true), [], [show('', number(1))])]))).toBe(noName)
+    expect(messageOf(() => generate(script([click('', [{ kind: 'quit' }])])))).toBe(noText)
+    expect(messageOf(() => generate(script([click(' ', [])])))).toBe(noText)
+    expect(messageOf(() => generate(script([click('Ok', [show('', number(1))])])))).toBe(noName)
+  })
+
+  test('nome que não vira campo e variável não criada no valor são recusados', () => {
+    const updating = (body: Statement[]) => generate(script([{ kind: 'update', body }]))
+
+    expect(messageOf(() => updating([show('meu ouro', number(1))]))).toBe(
+      'Coisa: "meu ouro" não serve como nome para mostrar na tela: use letras, sem espaço nem acento.',
+    )
+    expect(messageOf(() => updating([show('a', variable('x'))]))).toBe(
+      'Coisa: a variável "x" é usada, mas não foi criada.',
+    )
+  })
+
+  test('nomes que só diferem na primeira letra são recusados, em handlers diferentes também', () => {
+    const phrase = 'Coisa: "vida" e "Vida" mostram na tela no mesmo lugar: use nomes diferentes.'
+
+    expect(
+      messageOf(() =>
+        generate(script([{ kind: 'update', body: [show('vida', number(1)), show('Vida', number(2))] }])),
+      ),
+    ).toBe(phrase)
+    expect(
+      messageOf(() =>
+        generate(
+          script([
+            { kind: 'update', body: [show('vida', number(1))] },
+            click('Ver', [show('Vida', number(2))]),
+          ]),
+        ),
+      ),
+    ).toBe(phrase)
+  })
+
+  test('o mesmo nome em handlers diferentes segue permitido e divide o rótulo', () => {
+    const code = generate(
+      script([
+        { kind: 'update', body: [show('vida', number(1))] },
+        click('Ver', [show('vida', number(2))]),
+      ]),
+    )
+
+    expect(code.match(/private hudVida/g)).toHaveLength(1)
+  })
+
+  test('nome com crase, interpolação, barra ou quebra de linha é recusado', () => {
+    for (const name of ['a`b', 'a${b}', 'a'+BACKSLASH+'b', 'a'+NEWLINE+'b']) {
+      const text = messageOf(() =>
+        generate(script([{ kind: 'update', body: [show(name, number(1))] }])),
+      )
+      expect(text).toContain('não serve como nome para mostrar na tela')
+    }
+  })
+
+  test('texto do botão com crase, interpolação, barra, apóstrofo e quebra de linha sai escapado e igual', () => {
+    const original = `a${'`'}b${'$'}{c}d${BACKSLASH}e'f${NEWLINE}g`
+    const code = generate(script([click(original, [{ kind: 'quit' }])]))
+
+    expect(typeErrorsIn(code), code).toEqual([])
+    const line = code.split(NEWLINE).find((row) => row.trim().startsWith('text: '))
+    const literal = line!.trim().slice('text: '.length, -1)
+    expect(new Function(`return ${literal}`)()).toBe(original)
+  }, 60000)
+
+  test('mover dentro do botão é recusado, porque o passo só existe no update', () => {
+    const move: Statement = { kind: 'move', x: number(5), y: number(0) }
+
+    expect(messageOf(() => generate(script([click('Ir', [move])])))).toBe(
+      'Coisa: "mover" só funciona dentro de "quando atualizar", porque só ali existe o passo de tempo.',
     )
   })
 })

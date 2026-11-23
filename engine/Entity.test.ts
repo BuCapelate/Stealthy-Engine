@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
 import { Entity } from './Entity'
+import { HudLayer } from './Hud'
 import { Scene } from './Scene'
 import { DEFAULT_LAYER } from './settings'
 
@@ -41,6 +42,7 @@ describe('atalhos para a cena', () => {
       pause: () => calls.push('pause'),
       resume: () => calls.push('resume'),
       quit: () => calls.push('quit'),
+      hud: new HudLayer(),
     }
 
     const scene = new Scene(undefined, undefined, undefined, game)

@@ -6,6 +6,7 @@ import { Save } from './Save';
 import { Scene } from './Scene';
 import { Sound } from './Sound';
 import type { EntityGame } from './Entity';
+import type { Hud, HudHost } from './Hud';
 import type { KeyMap } from './Input';
 import type { Random } from './random';
 import type { SaveStorage } from './Save';
@@ -28,6 +29,8 @@ export interface GameOptions {
     onError?: (place: string, error: unknown) => void;
     /** O que quem hospeda faz quando o jogo pede para encerrar. Sem isto, o jogo para. */
     onQuit?: () => void;
+    /** Onde fica o arquivo de um asset, pelo nome. É o que a imagem da HUD usa; sem isto, ela não aparece. */
+    assetUrl?: (name: string) => string;
 }
 /**
  * O jogo inteiro: cena, entrada, desenho e tempo. Estenda para guardar
@@ -48,6 +51,9 @@ export declare class Game implements EntityGame {
     readonly camera: Camera;
     /** O sorteio do jogo: mesma semente, mesma sequência. O estado vai ao save ao trocar de cena, em quit() e em stop(). */
     readonly random: Random;
+    /** Textos, botões e imagens por cima do jogo, que somem na troca de cena. Sem setHudHost, nada aparece e nada quebra. */
+    readonly hud: Hud;
+    private readonly hudLayer;
     private currentScene;
     private currentName;
     private sceneLoader;
@@ -69,14 +75,16 @@ export declare class Game implements EntityGame {
     get isPaused(): boolean;
     /** Começa a rodar. */
     start(): void;
-    /** Ao desmontar: para o laço, solta o teclado, cala o som, esquece inscritos e grava o save. */
+    /** Ao desmontar: para o laço, solta o teclado, cala o som, esquece inscritos, limpa a HUD e grava o save. */
     stop(): void;
-    /** Pausa a partir do próximo passo. Só as entidades com runsWhilePaused continuam rodando: é nelas que fica a tecla que despausa. */
+    /** Pausa no próximo passo, ou no mesmo se vier de um clique da HUD (a fila roda antes do update). Só as entidades com runsWhilePaused continuam rodando: é nelas que fica a tecla que despausa. */
     pause(): void;
     /** Despausa a partir do próximo passo. */
     resume(): void;
     /** Diz quem povoa a cena numa troca. Registre ao montar o jogo, antes da primeira troca. */
     setSceneLoader(loader: SceneLoader): void;
+    /** Diz quem desenha a HUD. Registre ao montar o jogo, antes do primeiro passo; trocar limpa a HUD. */
+    setHudHost(host: HudHost | null): void;
     /** Troca para a cena com este nome. A troca acontece entre passos, nunca no meio de um. */
     goToScene(name: string): void;
     /** Recomeça a cena de agora do zero, como quem perde uma vida. */
@@ -91,6 +99,8 @@ export declare class Game implements EntityGame {
      */
     private applyPendingScene;
     private checkPauseHasWayOut;
+    private runHudClicks;
+    private clearHud;
     private recordRandomState;
     private notify;
     private reportLoopError;

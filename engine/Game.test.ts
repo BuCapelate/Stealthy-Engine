@@ -4,6 +4,7 @@ import { Entity } from './Entity'
 import { Game } from './Game'
 import { FIXED_STEP } from './settings'
 
+import type { HudHost } from './Hud'
 import type { Input } from './Input'
 import type { SaveStorage, SaveValue } from './Save'
 import type { Scene } from './Scene'
@@ -860,7 +861,9 @@ describe('a pausa na cena', () => {
     expect(game.isPaused).toBe(false)
     expect(errors.map((entry) => entry.place)).toEqual(['ao pausar o jogo'])
     expect(errors[0].message).toContain('nenhuma entidade tem runsWhilePaused = true')
-    expect(errors[0].message).toContain('Marque a entidade do menu de pausa com runsWhilePaused = true.')
+    expect(errors[0].message).toContain(
+      'Marque a entidade do menu de pausa com runsWhilePaused = true, ou mostre na HUD um botão que chame game.resume().',
+    )
 
     clock.frame()
     expect(pauser.updates).toBe(2)
@@ -1564,5 +1567,236 @@ describe('parar o jogo de dentro do próprio quadro', () => {
     expect(places).toEqual(['no passo do jogo'])
     expect(clock.hasFrame()).toBe(false)
     expect(errors).toHaveBeenCalledTimes(1)
+  })
+})
+
+/** Quem desenha a HUD, de mentira: anota cada chamada e guarda o onPress de cada botão. */
+function recordingHost() {
+  const calls: string[] = []
+  const presses: (() => void)[] = []
+  let next = 0
+  const host: HudHost = {
+    create: (kind, props, onPress) => {
+      presses.push(onPress)
+      calls.push(`create:${kind}:${props.text ?? ''}`)
+      return next++
+    },
+    setText: (node, text) => calls.push(`setText:${String(node)}:${text}`),
+    setVisible: (node, visible) => calls.push(`setVisible:${String(node)}:${visible}`),
+    setEnabled: (node, enabled) => calls.push(`setEnabled:${String(node)}:${enabled}`),
+    moveTo: (node, x, y) => calls.push(`moveTo:${String(node)}:${x},${y}`),
+    remove: (node) => calls.push(`remove:${String(node)}`),
+  }
+  return { host, calls, presses }
+}
+
+/** Cria um rótulo ao ser desmontada: a HUD que nasce no desmonte da cena velha. */
+class LabelOnDestroy extends Entity {
+  onDestroy(): void {
+    this.game.hud.label({ text: 'adeus' })
+  }
+}
+
+describe('a HUD do script', () => {
+  test('sem quem desenhe, a HUD não lança e o jogo anda', () => {
+    const clock = fakeClock()
+    const game = new Game({ canvas: fakeCanvas() })
+    const hero = game.scene.add(new Entity())
+
+    expect(() => {
+      game.hud.label({ text: 0 }).text(1)
+      game.hud.button({ text: 'Ir', onClick: () => {} }).disable()
+      game.hud.anchor(hero, { text: 'você' })
+      game.start()
+      clock.frame(2)
+      game.stop()
+    }).not.toThrow()
+  })
+
+  test('o clique com o jogo pausado chega ao onClick no passo seguinte, nunca dentro do onPress', () => {
+    const clock = fakeClock()
+    const game = new Game({ canvas: fakeCanvas() })
+    const { host, presses } = recordingHost()
+    game.setHudHost(host)
+    const seenPaused: boolean[] = []
+    game.hud.button({
+      text: 'Continuar',
+      onClick: () => {
+        seenPaused.push(game.isPaused)
+        game.resume()
+      },
+    })
+
+    game.start()
+    game.pause()
+    clock.frame()
+
+    presses[0]()
+    expect(seenPaused).toEqual([])
+
+    clock.frame()
+    expect(seenPaused).toEqual([true])
+    expect(game.isPaused).toBe(false)
+  })
+
+  test('botão desligado não enfileira o clique', () => {
+    const clock = fakeClock()
+    const game = new Game({ canvas: fakeCanvas() })
+    const { host, presses } = recordingHost()
+    game.setHudHost(host)
+    const onClick = vi.fn()
+    game.hud.button({ text: 'Ir', onClick }).disable()
+
+    game.start()
+    presses[0]()
+    clock.frame(2)
+
+    expect(onClick).not.toHaveBeenCalled()
+  })
+
+  test('onClick que lança vira erro com o lugar, e o jogo segue', () => {
+    const clock = fakeClock()
+    const places: string[] = []
+    const game = new Game({ canvas: fakeCanvas(), onError: (place) => places.push(place) })
+    const { host, presses } = recordingHost()
+    game.setHudHost(host)
+    const ticker = game.scene.add(new Ticker())
+    game.hud.button({
+      text: 'Ir',
+      onClick: () => {
+        throw new Error('bum: this.nada.x no clique')
+      },
+    })
+
+    game.start()
+    presses[0]()
+    clock.frame()
+
+    expect(places).toEqual(['no clique de um botão da HUD'])
+    expect(ticker.steps).toBe(1)
+    expect(clock.hasFrame()).toBe(true)
+  })
+
+  test('a troca de cena limpa a HUD, inclusive a do desmonte, e descarta os cliques velhos', () => {
+    const clock = fakeClock()
+    const game = new Game({ canvas: fakeCanvas(), sceneName: 'menu' })
+    const { host, calls, presses } = recordingHost()
+    game.setHudHost(host)
+    game.setSceneLoader(() => {})
+    game.scene.add(new LabelOnDestroy())
+    const onClick = vi.fn()
+    game.hud.button({ text: 'Jogar', onClick })
+
+    game.start()
+    presses[0]()
+    game.goToScene('fase')
+    clock.frame()
+
+    expect(onClick).not.toHaveBeenCalled()
+    expect(calls).toEqual(['create:button:Jogar', 'create:label:adeus', 'remove:0', 'remove:1'])
+  })
+
+  test('o carregador que falha não limpa a HUD da cena que ficou', () => {
+    const clock = fakeClock()
+    const places: string[] = []
+    const game = new Game({
+      canvas: fakeCanvas(),
+      sceneName: 'fase',
+      onError: (place) => places.push(place),
+    })
+    const { host, calls } = recordingHost()
+    game.setHudHost(host)
+    game.setSceneLoader(() => {
+      throw new Error('A cena "nada" não existe.')
+    })
+    const lives = game.hud.label({ text: 'Vidas: 3' })
+
+    game.start()
+    game.goToScene('nada')
+    clock.frame()
+    lives.text('Vidas: 2')
+
+    expect(places).toEqual(['ao trocar para a cena "nada"'])
+    expect(calls).toEqual(['create:label:Vidas: 3', 'setText:0:Vidas: 2'])
+  })
+
+  test('a âncora só chama moveTo quando a posição muda', () => {
+    const clock = fakeClock()
+    const game = new Game({ canvas: fakeCanvas() })
+    const { host, calls } = recordingHost()
+    game.setHudHost(host)
+    const hero = game.scene.add(new Entity(30, 20))
+    game.hud.anchor(hero, { text: 'você', offsetY: -8 })
+
+    game.start()
+    clock.frame()
+    clock.frame()
+    expect(calls).toEqual(['create:anchor:você', 'moveTo:0:30,12'])
+
+    hero.x = 31
+    clock.frame()
+    expect(calls).toEqual(['create:anchor:você', 'moveTo:0:30,12', 'moveTo:0:31,12'])
+  })
+
+  test('script que pausa com um botão visível e ligado como única saída não é desfeito', () => {
+    const clock = fakeClock()
+    const errors: string[] = []
+    const game = new Game({
+      canvas: fakeCanvas(),
+      keys: { pausar: ['KeyP'] },
+      onError: (place) => errors.push(place),
+    })
+    const { host, presses } = recordingHost()
+    game.setHudHost(host)
+    game.scene.add(new Pauser())
+    game.hud.button({ text: 'Continuar', onClick: () => game.resume() })
+
+    game.start()
+    pressKey(game.input, 'KeyP')
+    clock.frame()
+    releaseKey(game.input, 'KeyP')
+    clock.frame(2)
+
+    expect(game.isPaused).toBe(true)
+    expect(errors).toEqual([])
+
+    presses[0]()
+    clock.frame()
+    expect(game.isPaused).toBe(false)
+  })
+
+  test('com o botão escondido, a pausa sem saída é desfeita com o motivo', () => {
+    const clock = fakeClock()
+    const errors: { place: string; message: string }[] = []
+    const game = new Game({
+      canvas: fakeCanvas(),
+      keys: { pausar: ['KeyP'] },
+      onError: (place, error) => errors.push({ place, message: String(error) }),
+    })
+    const { host } = recordingHost()
+    game.setHudHost(host)
+    game.scene.add(new Pauser())
+    game.hud.button({ text: 'Continuar', onClick: () => game.resume() }).visible(false)
+
+    game.start()
+    pressKey(game.input, 'KeyP')
+    clock.frame()
+
+    expect(game.isPaused).toBe(false)
+    expect(errors.map((entry) => entry.place)).toEqual(['ao pausar o jogo'])
+    expect(errors[0].message).toContain('não há botão visível e ligado na HUD')
+  })
+
+  test('stop() limpa a HUD', () => {
+    fakeClock()
+    const game = new Game({ canvas: fakeCanvas() })
+    const { host, calls } = recordingHost()
+    game.setHudHost(host)
+    game.hud.label({ text: 'a' })
+
+    game.start()
+    game.stop()
+
+    expect(calls).toEqual(['create:label:a', 'remove:0'])
   })
 })

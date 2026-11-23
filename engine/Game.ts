@@ -1,5 +1,6 @@
 import { Camera } from './Camera'
 import { GameLoop } from './GameLoop'
+import { HudLayer } from './Hud'
 import { Input } from './Input'
 import { Renderer } from './Renderer'
 import { Save } from './Save'
@@ -9,6 +10,7 @@ import { createRandom } from './random'
 import { DEFAULT_HEIGHT, DEFAULT_SEED, DEFAULT_WIDTH } from './settings'
 
 import type { EntityGame } from './Entity'
+import type { Hud, HudHost } from './Hud'
 import type { KeyMap } from './Input'
 import type { Random } from './random'
 import type { SaveStorage } from './Save'
@@ -36,6 +38,8 @@ export interface GameOptions {
   onError?: (place: string, error: unknown) => void
   /** O que quem hospeda faz quando o jogo pede para encerrar. Sem isto, o jogo para. */
   onQuit?: () => void
+  /** Onde fica o arquivo de um asset, pelo nome. É o que a imagem da HUD usa; sem isto, ela não aparece. */
+  assetUrl?: (name: string) => string
 }
 
 /**
@@ -63,6 +67,11 @@ export class Game implements EntityGame {
 
   /** O sorteio do jogo: mesma semente, mesma sequência. O estado vai ao save ao trocar de cena, em quit() e em stop(). */
   readonly random: Random
+
+  /** Textos, botões e imagens por cima do jogo, que somem na troca de cena. Sem setHudHost, nada aparece e nada quebra. */
+  readonly hud: Hud
+
+  private readonly hudLayer: HudLayer
 
   private currentScene: Scene
 
@@ -114,6 +123,8 @@ export class Game implements EntityGame {
     this.hasRandomStateInSave = this.save.has(RANDOM_STATE_KEY)
     this.currentName = options.sceneName ?? ''
     this.camera = new Camera(width, height)
+    this.hudLayer = new HudLayer(options.assetUrl)
+    this.hud = this.hudLayer
     this.renderer = new Renderer(context, {
       width,
       height,
@@ -129,6 +140,9 @@ export class Game implements EntityGame {
         // a andar, porque start() não religa laço cujo running ficou preso em true.
         try {
           this.stepping = true
+          // Dentro do passo e antes da cena: o onClick é script, e o que ele pausa ou despausa
+          // vale para este mesmo passo, como valeria vindo do update de uma entidade.
+          this.runHudClicks()
           this.currentScene.update(step)
           // Depois da cena: a câmera segue onde o alvo acabou de parar.
           this.camera.update(this.currentScene.tileMap?.worldBounds ?? null)
@@ -149,6 +163,12 @@ export class Game implements EntityGame {
         // De novo aqui porque o update não roda com o laço pausado (game.loop.pause()): sem
         // isto, o menu de pausa pediria a troca e nada aconteceria até alguém despausar.
         this.applyPendingScene()
+        // Depois da troca: a âncora segue a câmera da cena que vai aparecer.
+        try {
+          this.hudLayer.followAnchors(this.camera.x, this.camera.y)
+        } catch (error) {
+          this.reportLoopError('ao mover a HUD presa às entidades', error)
+        }
         // Borda própria, antes da do save: inscrito que lança não pode levar junto o
         // save daquele quadro, que é gravado logo abaixo.
         try {
@@ -189,7 +209,7 @@ export class Game implements EntityGame {
     this.loop.start()
   }
 
-  /** Ao desmontar: para o laço, solta o teclado, cala o som, esquece inscritos e grava o save. */
+  /** Ao desmontar: para o laço, solta o teclado, cala o som, esquece inscritos, limpa a HUD e grava o save. */
   stop(): void {
     this.loop.stop()
     this.input.dispose()
@@ -202,9 +222,10 @@ export class Game implements EntityGame {
     } catch (error) {
       this.reportLoopError('ao gravar o save, ao parar o jogo', error)
     }
+    this.clearHud('ao limpar a HUD, ao parar o jogo')
   }
 
-  /** Pausa a partir do próximo passo. Só as entidades com runsWhilePaused continuam rodando: é nelas que fica a tecla que despausa. */
+  /** Pausa no próximo passo, ou no mesmo se vier de um clique da HUD (a fila roda antes do update). Só as entidades com runsWhilePaused continuam rodando: é nelas que fica a tecla que despausa. */
   pause(): void {
     this.currentScene.paused = true
     if (this.stepping) this.pausedByScript = true
@@ -225,6 +246,11 @@ export class Game implements EntityGame {
   /** Diz quem povoa a cena numa troca. Registre ao montar o jogo, antes da primeira troca. */
   setSceneLoader(loader: SceneLoader): void {
     this.sceneLoader = loader
+  }
+
+  /** Diz quem desenha a HUD. Registre ao montar o jogo, antes do primeiro passo; trocar limpa a HUD. */
+  setHudHost(host: HudHost | null): void {
+    this.hudLayer.setHost(host)
   }
 
   /** Troca para a cena com este nome. A troca acontece entre passos, nunca no meio de um. */
@@ -359,6 +385,10 @@ export class Game implements EntityGame {
         this.reportLoopError(`ao desmontar a cena "${oldName}"`, error)
       }
 
+      // Depois do desmonte, que pode criar HUD num onDestroy; e leva junto os cliques nos
+      // botões da cena velha que ainda esperavam o passo.
+      this.clearHud(`ao limpar a HUD da cena "${oldName}"`)
+
       // A pausa da cena velha não passa; a que o carregador ou um onDestroy do desmonte puseram
       // na cena nova é de script, e o primeiro passo dela confere se há saída.
       this.pausedByScript = this.currentScene.paused
@@ -388,15 +418,36 @@ export class Game implements EntityGame {
     for (let i = 0; i < list.length; i++) {
       if (list[i].alive && list[i].runsWhilePaused) return
     }
+    if (this.hudLayer.hasClickableButton()) return
 
     scene.paused = false
     this.pausedByScript = false
     this.reportLoopError(
       'ao pausar o jogo',
       new Error(
-        'um script pausou o jogo, mas nenhuma entidade tem runsWhilePaused = true, e ninguém ficaria rodando para despausar. Marque a entidade do menu de pausa com runsWhilePaused = true.',
+        'um script pausou o jogo, mas nenhuma entidade tem runsWhilePaused = true e não há botão visível e ligado na HUD, e ninguém poderia despausar. Marque a entidade do menu de pausa com runsWhilePaused = true, ou mostre na HUD um botão que chame game.resume().',
       ),
     )
+  }
+
+  private runHudClicks(): void {
+    for (let onClick = this.hudLayer.takeClick(); onClick !== null; onClick = this.hudLayer.takeClick()) {
+      try {
+        onClick()
+      } catch (error) {
+        this.reportLoopError('no clique de um botão da HUD', error)
+      }
+    }
+  }
+
+  // Quem desenha a HUD é código de fora da engine: um erro dele não pode cancelar a troca
+  // de cena nem o desmonte do jogo.
+  private clearHud(place: string): void {
+    try {
+      this.hudLayer.clear()
+    } catch (error) {
+      this.reportLoopError(place, error)
+    }
   }
 
   private recordRandomState(): void {

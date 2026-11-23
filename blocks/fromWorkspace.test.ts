@@ -812,3 +812,36 @@ describe('a família do jogo e a tecla', () => {
     expect(bodyOf(updateWith(quit))).toEqual([{ kind: 'restartScene' }])
   })
 })
+
+describe('a pausa e a tela', () => {
+  const bodyOf = (saved: SavedWorkspace) => fromWorkspace(saved, 'Coisa').handlers[0].body
+
+  test('pausar e continuar viram ações sem campo', () => {
+    expect(bodyOf(updateWith(raw('stealthy_pause')))).toEqual([{ kind: 'pause' }])
+    expect(bodyOf(updateWith(raw('stealthy_resume')))).toEqual([{ kind: 'resume' }])
+  })
+
+  test('mostrar na tela lê o nome aparado e o número', () => {
+    const saved = updateWith(raw('stealthy_show_value', { NAME: ' Moedas ' }, { VALUE: num(3) }))
+    expect(bodyOf(saved)).toEqual([
+      { kind: 'showValue', name: 'Moedas', value: { kind: 'number', value: 3 } },
+    ])
+  })
+
+  test('mostrar na tela com o buraco vazio diz o que falta', () => {
+    expect(() =>
+      fromWorkspace(updateWith(raw('stealthy_show_value', { NAME: 'a' })), 'Coisa'),
+    ).toThrow('o bloco "mostrar na tela" está com um buraco vazio.')
+  })
+
+  test('o chapéu do botão vira um handler com o texto aparado e o corpo', () => {
+    const saved: SavedWorkspace = {
+      blocks: {
+        blocks: [raw('stealthy_button_click', { TEXT: '  Continuar ' }, { DO: raw('stealthy_resume') })],
+      },
+    }
+    expect(fromWorkspace(saved, 'Coisa').handlers).toEqual([
+      { kind: 'buttonClick', text: 'Continuar', body: [{ kind: 'resume' }] },
+    ])
+  })
+})
