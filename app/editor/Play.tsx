@@ -252,15 +252,17 @@ export function Play({ paused, watch, onQuit }: PlayProps) {
   return (
     // A tela do jogo tem o tamanho que o projeto pediu, e pode ser maior que a coluna:
     // rolar é melhor que encolher, porque encolher borraria a arte em pixel.
-    <div className="flex max-w-full flex-col items-center gap-2 overflow-auto">
-      <GameCanvas
-        create={create}
-        width={project.width}
-        height={project.height}
-        scale={project.scale}
-      />
+    <div className="flex max-w-full flex-col gap-2 overflow-auto">
+      <div className="mx-auto">
+        <GameCanvas
+          create={create}
+          width={project.width}
+          height={project.height}
+          scale={project.scale}
+        />
+      </div>
 
-      <p className="text-xs text-neutral-500">
+      <p className="mx-auto text-xs text-neutral-500">
         Clique no jogo antes de usar o teclado. As teclas vêm do projeto.json. Pausar e Continuar
         ficam na barra de ferramentas.
       </p>
