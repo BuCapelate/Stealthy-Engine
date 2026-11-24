@@ -20,6 +20,8 @@ export { Save } from './Save'
 export { Camera } from './Camera'
 export { createRandom } from './random'
 export { box, circle } from './shapes'
+export { Body } from './Body'
+export { approach, clamp, lerp } from './math'
 
 export {
   bounds,
@@ -32,6 +34,7 @@ export {
 } from './Collision'
 
 export {
+  BOUNCE_STOP_SPEED,
   DEBUG_COLOR,
   DEFAULT_BACKGROUND,
   DEFAULT_ENTITY_COLOR,
@@ -47,6 +50,7 @@ export {
 } from './settings'
 
 export type { AnimationOptions } from './Animation'
+export type { BodyOptions } from './Body'
 export type { EntityClass, EntityGame, EntityScene } from './Entity'
 export type { EntityConfig } from './defineEntity'
 export type { SpriteOptions } from './Sprite'
@@ -65,6 +69,7 @@ export type {
   CameraTarget,
   CircleShape,
   Collidable,
+  Contact,
   InputState,
   IsSolidFn,
   Shape,

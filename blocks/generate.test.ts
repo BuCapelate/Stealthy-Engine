@@ -1672,3 +1672,228 @@ describe('a tela: pausar, continuar, mostrar um valor e clicar no botão', () =>
     )
   })
 })
+
+describe('o contato e a física', () => {
+  const touching = (side: 'top' | 'bottom' | 'left' | 'right' | 'any'): Condition => ({ kind: 'touching', side })
+  const physics = (gravity = 900, maxFall = 600, friction = 0, bounce = 0): Handler => ({
+    kind: 'physics',
+    gravity,
+    maxFall,
+    friction,
+    bounce,
+  })
+  const onGround: Condition = { kind: 'onGround' }
+  const jump: Statement = { kind: 'jump', speed: number(300) }
+
+  const messageOf = (run: () => unknown): string => {
+    try {
+      run()
+    } catch (problem) {
+      expect(problem).toBeInstanceOf(BlockError)
+      return (problem as Error).message
+    }
+    throw new Error('esperava um BlockError, e passou')
+  }
+
+  test.each(['top', 'bottom', 'left', 'right'] as const)('touching %s lê o contato do lado', (side) => {
+    expect(conditionToCode(touching(side))).toBe(`this.contact.${side}`)
+  })
+
+  test('touching any é o "ou" dos quatro lados; só ganha parêntese onde o sentido muda', () => {
+    expect(conditionToCode(touching('any'))).toBe(
+      'this.contact.top || this.contact.bottom || this.contact.left || this.contact.right',
+    )
+    expect(conditionToCode(logic('&&', touching('any'), onGround))).toBe(
+      '(this.contact.top || this.contact.bottom || this.contact.left || this.contact.right) && this.body.onGround',
+    )
+    expect(conditionToCode(not(touching('any')))).toBe(
+      '!(this.contact.top || this.contact.bottom || this.contact.left || this.contact.right)',
+    )
+  })
+
+  test('o projétil some ao encostar na parede, sem chapéu de física', () => {
+    const code = generate(
+      script([
+        {
+          kind: 'update',
+          body: [
+            { kind: 'move', x: number(200), y: number(0) },
+            branch(touching('any'), [{ kind: 'destroy' }]),
+          ],
+        },
+      ]),
+    )
+    expect(code).toBe(
+      [
+        `import { Entity } from 'stealthy'`,
+        ``,
+        `export default class Coisa extends Entity {`,
+        `  update(step: number): void {`,
+        `    this.move(200 * step, 0)`,
+        `    if (this.contact.top || this.contact.bottom || this.contact.left || this.contact.right) {`,
+        `      this.destroy()`,
+        `    }`,
+        `  }`,
+        `}`,
+        ``,
+      ].join('\n'),
+    )
+    expect(typeErrorsIn(code), code).toEqual([])
+  }, 60000)
+
+  test('o chapéu de física sozinho cria o corpo, o onStart e o update com o passo', () => {
+    const code = generate(script([physics()]))
+    expect(code).toBe(
+      [
+        `import { Body, Entity } from 'stealthy'`,
+        ``,
+        `export default class Coisa extends Entity {`,
+        `  private body!: Body`,
+        ``,
+        `  onStart(): void {`,
+        `    this.body = new Body(this, { gravity: 900, maxFall: 600, friction: 0, bounce: 0 })`,
+        `  }`,
+        ``,
+        `  update(step: number): void {`,
+        `    this.body.update(step)`,
+        `  }`,
+        `}`,
+        ``,
+      ].join('\n'),
+    )
+    expect(typeErrorsIn(code), code).toEqual([])
+  }, 60000)
+
+  test('com "quando atualizar", a física anda primeiro, para o script ler o contato do passo', () => {
+    const code = generate(
+      script([
+        physics(900, 500, 100, 0.5),
+        {
+          kind: 'update',
+          body: [
+            branch(onGround, [jump]),
+            { kind: 'setVelocity', axis: 'x', to: times(axis('left', 'right'), number(120)) },
+            { kind: 'setVelocity', axis: 'y', to: number(0) },
+          ],
+        },
+      ]),
+    )
+    expect(code).toBe(
+      [
+        `import { Body, Entity } from 'stealthy'`,
+        ``,
+        `export default class Coisa extends Entity {`,
+        `  private body!: Body`,
+        ``,
+        `  onStart(): void {`,
+        `    this.body = new Body(this, { gravity: 900, maxFall: 500, friction: 100, bounce: 0.5 })`,
+        `  }`,
+        ``,
+        `  update(step: number): void {`,
+        `    this.body.update(step)`,
+        `    if (this.body.onGround) {`,
+        `      this.body.jump(300)`,
+        `    }`,
+        `    this.body.velocityX = this.input.axis('left', 'right') * 120`,
+        `    this.body.velocityY = 0`,
+        `  }`,
+        `}`,
+        ``,
+      ].join('\n'),
+    )
+    expect(typeErrorsIn(code), code).toEqual([])
+  }, 60000)
+
+  test('física, contato e HUD dividem o mesmo onStart', () => {
+    const code = generate(
+      script(
+        [
+          physics(),
+          {
+            kind: 'update',
+            body: [
+              branch(touching('left'), [{ kind: 'setVelocity', axis: 'x', to: number(50) }]),
+              { kind: 'showValue', name: 'vida', value: variable('vida') },
+            ],
+          },
+          { kind: 'buttonClick', text: 'Pular', body: [jump] },
+        ],
+        [{ name: 'vida', value: 3 }],
+      ),
+    )
+    expect(code).toBe(
+      [
+        `import { Body, Entity } from 'stealthy'`,
+        `import type { HudElement } from 'stealthy'`,
+        ``,
+        `export default class Coisa extends Entity {`,
+        `  vida = 3`,
+        ``,
+        `  private hudVida: HudElement | null = null`,
+        ``,
+        `  private body!: Body`,
+        ``,
+        `  onStart(): void {`,
+        `    this.body = new Body(this, { gravity: 900, maxFall: 600, friction: 0, bounce: 0 })`,
+        `    this.hudVida = this.game.hud.label({ text: 'vida: ', corner: 'top-left' })`,
+        `    this.game.hud.button({`,
+        `      text: 'Pular',`,
+        `      corner: 'bottom',`,
+        `      onClick: () => {`,
+        `        this.body.jump(300)`,
+        `      },`,
+        `    })`,
+        `  }`,
+        ``,
+        `  update(step: number): void {`,
+        `    this.body.update(step)`,
+        `    if (this.contact.left) {`,
+        `      this.body.velocityX = 50`,
+        `    }`,
+        `    this.hudVida?.text(\`vida: \${this.vida}\`)`,
+        `  }`,
+        `}`,
+        ``,
+      ].join('\n'),
+    )
+    expect(typeErrorsIn(code), code).toEqual([])
+  }, 60000)
+
+  test('jump e setVelocity recusam sem o chapéu, também aninhados em se', () => {
+    const expected =
+      'Coisa: as peças "pular", "velocidade" e "está no chão" precisam do chapéu "física desta entidade" no script; adicione-o.'
+    expect(messageOf(() => generate(script([{ kind: 'update', body: [jump] }])))).toBe(expected)
+    const nested = branch(literal(true), [
+      branch(literal(true), [], [{ kind: 'setVelocity', axis: 'y', to: number(1) }]),
+    ])
+    expect(messageOf(() => generate(script([{ kind: 'update', body: [nested] }])))).toBe(expected)
+  })
+
+  test('onGround recusa sem o chapéu, dentro de e/ou e de não', () => {
+    const asking = branch(not(logic('&&', literal(true), onGround)), [{ kind: 'destroy' }])
+    expect(messageOf(() => generate(script([{ kind: 'update', body: [asking] }])))).toContain(
+      'precisam do chapéu "física desta entidade"',
+    )
+  })
+
+  test('a variável "body" é recusada com chapéu de física, e passa sem ele', () => {
+    const named = [{ name: 'body', value: 0 }]
+    expect(messageOf(() => generate(script([physics()], named)))).toBe(
+      'Coisa: a variável "body" é o campo do corpo da física desta entidade: use outro nome para ela.',
+    )
+    expect(() => generate(script([{ kind: 'update', body: [{ kind: 'destroy' }] }], named))).not.toThrow()
+  })
+
+  test('dois chapéus de física no mesmo script são recusados', () => {
+    expect(messageOf(() => generate(script([physics(), physics(100)])))).toBe(
+      'Coisa: há mais de um chapéu "física desta entidade"; deixe só um e junte os números nele.',
+    )
+  })
+
+  test('variável não criada dentro de jump é recusada', () => {
+    const body: Statement[] = [{ kind: 'jump', speed: variable('forca') }]
+    expect(messageOf(() => generate(script([physics(), { kind: 'update', body }])))).toBe(
+      'Coisa: a variável "forca" é usada, mas não foi criada.',
+    )
+  })
+})

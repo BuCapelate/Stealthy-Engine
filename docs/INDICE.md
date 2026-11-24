@@ -25,6 +25,7 @@ Receitas com a API pública.
 6. [O editor, de ponta a ponta](usando/06-o-editor.md)
 7. [Save: guardar o progresso](usando/07-save.md)
 8. [Trocar de cena, encerrar e sortear](usando/08-trocar-de-cena-e-sorteio.md)
+9. [Física e contato](usando/09-fisica-e-contato.md)
 
 ## Blocos
 

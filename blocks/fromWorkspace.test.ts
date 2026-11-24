@@ -165,7 +165,7 @@ describe('o que o Blockly salva vira modelo', () => {
       stack(update, first)
     })
 
-    expect(fromWorkspace(saved, 'Coisa').handlers[0].body).toEqual([
+    expect(firstBody(saved)).toEqual([
       { kind: 'playSound', name: 'um' },
       { kind: 'playSound', name: 'dois' },
     ])
@@ -378,6 +378,13 @@ describe('o que está pela metade vira frase clara', () => {
   })
 })
 
+/** O corpo do primeiro gancho; o chapéu da física não tem corpo, então não vale aqui. */
+function firstBody(saved: SavedWorkspace) {
+  const handler = fromWorkspace(saved, 'Coisa').handlers[0]
+  if (handler.kind === 'physics') throw new Error('o primeiro gancho é a física, que não tem corpo')
+  return handler.body
+}
+
 type SavedBlockLike = NonNullable<NonNullable<SavedWorkspace['blocks']>['blocks']>[number]
 
 /** Um bloco montado à mão, como o arquivo de um terceiro poderia trazê-lo. */
@@ -477,7 +484,7 @@ describe('se, comparação e conta, montados no Blockly', () => {
       stack(update, branch)
     })
 
-    expect(fromWorkspace(only, 'Coisa').handlers[0].body).toEqual([
+    expect(firstBody(only)).toEqual([
       {
         kind: 'if',
         condition: { kind: 'boolean', value: false },
@@ -501,7 +508,7 @@ describe('se, comparação e conta, montados no Blockly', () => {
       stack(update, branch)
     })
 
-    expect(fromWorkspace(logic, 'Coisa').handlers[0].body).toEqual([
+    expect(firstBody(logic)).toEqual([
       {
         kind: 'if',
         condition: {
@@ -546,14 +553,14 @@ describe('os dropdowns do arquivo são contrato', () => {
 
   /** A condição que a conversão tirou do buraco do `se`. */
   const conditionOf = (saved: SavedWorkspace) => {
-    const statement = fromWorkspace(saved, 'Coisa').handlers[0].body[0]
+    const statement = firstBody(saved)[0]
     if (statement.kind !== 'if') throw new Error('era para ser um se')
     return statement.condition
   }
 
   test.each(arithmetic)('conta %s vira %s', (option, symbol) => {
     const block = raw('stealthy_arithmetic', { OP: option }, { A: num(1), B: num(2) })
-    const statement = fromWorkspace(setTo(block), 'Coisa').handlers[0].body[0]
+    const statement = firstBody(setTo(block))[0]
 
     expect(statement).toMatchObject({ kind: 'setVariable', to: { kind: 'arithmetic', operator: symbol } })
   })
@@ -749,12 +756,12 @@ describe('o limite de encaixe protege o editor do arquivo de terceiro', () => {
       tail = block
     }
 
-    expect(fromWorkspace(updateWith(tail!), 'Coisa').handlers[0].body).toHaveLength(500)
+    expect(firstBody(updateWith(tail!))).toHaveLength(500)
   })
 })
 
 describe('a família do jogo e a tecla', () => {
-  const bodyOf = (saved: SavedWorkspace) => fromWorkspace(saved, 'Coisa').handlers[0].body
+  const bodyOf = firstBody
   const keyOf = (fields: Record<string, unknown>) =>
     raw('stealthy_key', { ACTION: 'confirmar', STATE: 'PRESSED', ...fields })
   const conditionOf = (saved: SavedWorkspace) => {
@@ -814,7 +821,7 @@ describe('a família do jogo e a tecla', () => {
 })
 
 describe('a pausa e a tela', () => {
-  const bodyOf = (saved: SavedWorkspace) => fromWorkspace(saved, 'Coisa').handlers[0].body
+  const bodyOf = firstBody
 
   test('pausar e continuar viram ações sem campo', () => {
     expect(bodyOf(updateWith(raw('stealthy_pause')))).toEqual([{ kind: 'pause' }])
@@ -843,5 +850,67 @@ describe('a pausa e a tela', () => {
     expect(fromWorkspace(saved, 'Coisa').handlers).toEqual([
       { kind: 'buttonClick', text: 'Continuar', body: [{ kind: 'resume' }] },
     ])
+  })
+})
+
+describe('o contato e a física', () => {
+  const bodyOf = firstBody
+
+  test('encostou na parede lê o lado, de cada um dos cinco', () => {
+    const sides = [
+      ['TOP', 'top'],
+      ['BOTTOM', 'bottom'],
+      ['LEFT', 'left'],
+      ['RIGHT', 'right'],
+      ['ANY', 'any'],
+    ]
+    for (const [value, side] of sides) {
+      const saved = ifOn(raw('stealthy_touching', { SIDE: value }))
+      expect((bodyOf(saved)[0] as { condition: unknown }).condition).toEqual({ kind: 'touching', side })
+    }
+  })
+
+  test('lado que esta versão não conhece devolve frase que cita a opção', () => {
+    const saved = ifOn(raw('stealthy_touching', { SIDE: 'DIAGONAL' }))
+    expect(() => fromWorkspace(saved, 'Coisa')).toThrow('"encostou na parede" tem uma opção que não existe: "DIAGONAL"')
+  })
+
+  test('está no chão vira a condição onGround', () => {
+    expect((bodyOf(ifOn(raw('stealthy_on_ground')))[0] as { condition: unknown }).condition).toEqual({
+      kind: 'onGround',
+    })
+  })
+
+  test('o chapéu da física vira um handler com os quatro números', () => {
+    const saved: SavedWorkspace = {
+      blocks: {
+        blocks: [
+          raw('stealthy_physics', { GRAVITY: 900, MAX_FALL: 600, FRICTION: 50, BOUNCE: 0.5 }),
+        ],
+      },
+    }
+    expect(fromWorkspace(saved, 'Coisa').handlers).toEqual([
+      { kind: 'physics', gravity: 900, maxFall: 600, friction: 50, bounce: 0.5 },
+    ])
+  })
+
+  test('o chapéu da física sem número diz o que falta', () => {
+    const saved: SavedWorkspace = { blocks: { blocks: [raw('stealthy_physics', { GRAVITY: 900 })] } }
+    expect(() => fromWorkspace(saved, 'Coisa')).toThrow('o bloco "física desta entidade" precisa de um número.')
+  })
+
+  test('pular e velocidade leem o valor e o eixo', () => {
+    expect(bodyOf(updateWith(raw('stealthy_jump', {}, { SPEED: num(400) })))).toEqual([
+      { kind: 'jump', speed: { kind: 'number', value: 400 } },
+    ])
+    expect(bodyOf(updateWith(raw('stealthy_set_velocity', { AXIS: 'Y' }, { TO: num(0) })))).toEqual([
+      { kind: 'setVelocity', axis: 'y', to: { kind: 'number', value: 0 } },
+    ])
+  })
+
+  test('pular com o buraco vazio diz o que falta', () => {
+    expect(() => fromWorkspace(updateWith(raw('stealthy_jump')), 'Coisa')).toThrow(
+      'o bloco "pular com força" está com um buraco vazio.',
+    )
   })
 })

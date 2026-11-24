@@ -3,6 +3,8 @@ import { describe, expect, test } from 'vitest'
 import { Entity } from './Entity'
 import { HudLayer } from './Hud'
 import { Scene } from './Scene'
+import { TileMap } from './TileMap'
+import { box } from './shapes'
 import { DEFAULT_LAYER } from './settings'
 
 describe('entidade recém-criada', () => {
@@ -56,5 +58,26 @@ describe('atalhos para a cena', () => {
 
     expect(entity.game.isPaused).toBe(true)
     expect(calls).toEqual(['goToScene:menu', 'restartScene', 'pause', 'resume', 'quit'])
+  })
+})
+
+describe('contato com o mapa', () => {
+  test('nasce zerado, e cada entidade tem o seu', () => {
+    const first = new Entity()
+    const second = new Entity()
+
+    expect(first.contact).toEqual({ top: false, bottom: false, left: false, right: false })
+    expect(first.contact).not.toBe(second.contact)
+  })
+
+  test('move() liga o lado em que a parede barrou', () => {
+    const scene = new Scene()
+    scene.add(new TileMap([[0, 0, 1]], { tileSize: 16 }))
+    const entity = scene.add(new Entity(8, 8))
+    entity.hitbox = box(10, 10)
+
+    entity.move(100, 0)
+
+    expect(entity.contact).toEqual({ top: false, bottom: false, left: false, right: true })
   })
 })

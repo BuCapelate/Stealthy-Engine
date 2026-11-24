@@ -199,3 +199,45 @@ describe('a pausa e a tela', () => {
     workspace.dispose()
   })
 })
+
+describe('o contato e a física', () => {
+  const categoryOf = (type: string) =>
+    TOOLBOX.contents.find((category) =>
+      category.contents.some((block) => (block as { type?: string }).type === type),
+    )?.name
+
+  test('as cinco peças estão nas categorias certas', () => {
+    expect(categoryOf('stealthy_touching')).toBe('Lógica')
+    expect(categoryOf('stealthy_on_ground')).toBe('Lógica')
+    expect(categoryOf('stealthy_physics')).toBe('Física')
+    expect(categoryOf('stealthy_jump')).toBe('Física')
+    expect(categoryOf('stealthy_set_velocity')).toBe('Física')
+  })
+
+  test('os valores dos dropdowns são contrato do arquivo salvo e não mudam', () => {
+    expect(dropdownValues('stealthy_touching', 'SIDE')).toEqual(['TOP', 'BOTTOM', 'LEFT', 'RIGHT', 'ANY'])
+    expect(dropdownValues('stealthy_set_velocity', 'AXIS')).toEqual(['X', 'Y'])
+  })
+
+  test('o chapéu da física não tem encaixe acima nem abaixo e não guarda corpo', () => {
+    const hat = definitionOf('stealthy_physics') as Record<string, unknown>
+    expect(hat.previousStatement).toBeUndefined()
+    expect(hat.nextStatement).toBeUndefined()
+    expect(JSON.stringify(hat.args0)).not.toContain('input_statement')
+    expect(JSON.stringify(hat.args0)).toContain('"name":"MAX_FALL"')
+  })
+
+  test('as condições encaixam no se, e pular pede um número', () => {
+    const workspace = new Blockly.Workspace()
+    const touching = workspace.newBlock('stealthy_touching')
+    const ground = workspace.newBlock('stealthy_on_ground')
+    const when = workspace.newBlock('stealthy_if')
+    const jump = workspace.newBlock('stealthy_jump')
+
+    expect(fits(when, 'IF', touching)).toBe(true)
+    expect(fits(when, 'IF', ground)).toBe(true)
+    expect(fits(jump, 'SPEED', touching)).toBe(false)
+    expect(jump.previousConnection).not.toBeNull()
+    workspace.dispose()
+  })
+})

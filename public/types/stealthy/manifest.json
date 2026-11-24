@@ -1,6 +1,7 @@
 {
   "files": [
     "Animation.d.ts",
+    "Body.d.ts",
     "Camera.d.ts",
     "Collision.d.ts",
     "defineEntity.d.ts",
@@ -10,6 +11,7 @@
     "Hud.d.ts",
     "index.d.ts",
     "Input.d.ts",
+    "math.d.ts",
     "random.d.ts",
     "Renderer.d.ts",
     "Save.d.ts",

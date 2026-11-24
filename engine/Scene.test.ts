@@ -895,3 +895,79 @@ describe('cena pausada', () => {
     expect(order).toEqual(['start', 'update'])
   })
 })
+
+describe('contato com o mapa no passo', () => {
+  /** Sala de 5x5 tiles de 16 px, com parede em toda a borda. */
+  const room = () =>
+    new TileMap(
+      [
+        [1, 1, 1, 1, 1],
+        [1, 0, 0, 0, 1],
+        [1, 0, 0, 0, 1],
+        [1, 0, 0, 0, 1],
+        [1, 1, 1, 1, 1],
+      ],
+      { tileSize: 16 },
+    )
+
+  const noContact = { top: false, bottom: false, left: false, right: false }
+
+  test('dois move() no mesmo passo acumulam os lados', () => {
+    const scene = new Scene()
+    scene.add(room())
+    const entity = scene.add(new Counter(40, 40))
+    entity.update = () => {
+      entity.move(100, 0)
+      entity.move(0, 100)
+    }
+
+    scene.update(FIXED_STEP)
+
+    expect(entity.contact).toEqual({ top: false, bottom: true, left: false, right: true })
+  })
+
+  test('o passo seguinte começa zerado', () => {
+    const scene = new Scene()
+    scene.add(room())
+    const entity = scene.add(new Counter(40, 40))
+    let steps = 0
+    entity.update = () => {
+      steps++
+      if (steps === 1) entity.move(100, 0)
+    }
+
+    scene.update(FIXED_STEP)
+    expect(entity.contact.right).toBe(true)
+
+    scene.update(FIXED_STEP)
+    expect(entity.contact).toEqual(noContact)
+  })
+
+  test('o que o onStart bateu ainda vale no update do mesmo passo', () => {
+    const scene = new Scene()
+    scene.add(room())
+    const entity = scene.add(new Counter(40, 40))
+    let seenInUpdate = false
+    entity.onStart = () => entity.move(-100, 0)
+    entity.update = () => {
+      seenInUpdate = entity.contact.left
+    }
+
+    scene.update(FIXED_STEP)
+
+    expect(seenInUpdate).toBe(true)
+  })
+
+  test('entidade parada pela pausa guarda o contato do último passo em que rodou', () => {
+    const scene = new Scene()
+    scene.add(room())
+    const entity = scene.add(new Counter(40, 40))
+    entity.update = () => entity.move(0, -100)
+
+    scene.update(FIXED_STEP)
+    scene.paused = true
+    scene.update(FIXED_STEP)
+
+    expect(entity.contact.top).toBe(true)
+  })
+})

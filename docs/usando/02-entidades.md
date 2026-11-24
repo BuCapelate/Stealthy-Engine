@@ -136,6 +136,9 @@ retângulo que o envolve.
 O movimento resolve um eixo por vez, e é isso que faz o personagem **deslizar** ao longo da parede
 em vez de grudar nela ao andar na diagonal.
 
+Para saber **em que lado** ele bateu, e para escrever gravidade e pulo, veja a
+[página 09](09-fisica-e-contato.md).
+
 ## Aparecer e colidir são coisas separadas
 
 Duas chaves independentes:

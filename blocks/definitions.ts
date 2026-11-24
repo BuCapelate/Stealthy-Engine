@@ -22,6 +22,7 @@ const COLOURS = {
   math: 90,
   game: 290,
   screen: 20,
+  physics: 180,
 } as const
 
 /** As peças, na ordem em que aparecem na caixa de ferramentas. */
@@ -350,6 +351,76 @@ export const BLOCK_DEFINITIONS = [
     colour: COLOURS.when,
     tooltip: 'Roda ao clicar no botão que tem esse texto, mesmo com o jogo pausado.',
   },
+  {
+    type: 'stealthy_touching',
+    message0: 'encostou na parede %1',
+    args0: [
+      {
+        type: 'field_dropdown',
+        name: 'SIDE',
+        options: [
+          ['em cima', 'TOP'],
+          ['embaixo', 'BOTTOM'],
+          ['à esquerda', 'LEFT'],
+          ['à direita', 'RIGHT'],
+          ['em qualquer lado', 'ANY'],
+        ],
+      },
+    ],
+    inputsInline: true,
+    output: 'Boolean',
+    colour: COLOURS.logic,
+    tooltip: 'Diz se, neste passo, o movimento bateu numa parede do lado escolhido.',
+  },
+  {
+    type: 'stealthy_on_ground',
+    message0: 'está no chão',
+    output: 'Boolean',
+    colour: COLOURS.logic,
+    tooltip: 'Diz se a entidade está apoiada no chão. Só funciona com a peça "física desta entidade".',
+  },
+  {
+    type: 'stealthy_physics',
+    message0: 'física desta entidade: gravidade %1 queda máxima %2 atrito %3 quique %4',
+    args0: [
+      { type: 'field_number', name: 'GRAVITY', value: 900 },
+      { type: 'field_number', name: 'MAX_FALL', value: 600, min: 0 },
+      { type: 'field_number', name: 'FRICTION', value: 0, min: 0 },
+      { type: 'field_number', name: 'BOUNCE', value: 0, min: 0, max: 1 },
+    ],
+    colour: COLOURS.physics,
+    tooltip:
+      'Liga a física: a entidade cai, bate nas paredes e desacelera. Gravidade e atrito em pixels por segundo ao quadrado, queda máxima em pixels por segundo, quique de 0 (para) a 1 (devolve tudo).',
+  },
+  {
+    type: 'stealthy_jump',
+    message0: 'pular com força %1',
+    args0: [{ type: 'input_value', name: 'SPEED', check: 'Number' }],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOURS.physics,
+    tooltip: 'Dá um impulso para cima, só quando a entidade está no chão. Precisa da peça "física desta entidade".',
+  },
+  {
+    type: 'stealthy_set_velocity',
+    message0: 'velocidade %1 = %2',
+    args0: [
+      {
+        type: 'field_dropdown',
+        name: 'AXIS',
+        options: [
+          ['x', 'X'],
+          ['y', 'Y'],
+        ],
+      },
+      { type: 'input_value', name: 'TO', check: 'Number' },
+    ],
+    inputsInline: true,
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOURS.physics,
+    tooltip: 'Troca a velocidade da entidade num eixo, em pixels por segundo. Precisa da peça "física desta entidade".',
+  },
 ]
 
 /** A caixa de onde se arrastam as peças, por categoria. */
@@ -404,6 +475,8 @@ export const TOOLBOX = {
         { kind: 'block', type: 'stealthy_not' },
         { kind: 'block', type: 'stealthy_boolean' },
         { kind: 'block', type: 'stealthy_key' },
+        { kind: 'block', type: 'stealthy_touching' },
+        { kind: 'block', type: 'stealthy_on_ground' },
       ],
     },
     {
@@ -440,6 +513,17 @@ export const TOOLBOX = {
         { kind: 'block', type: 'stealthy_quit' },
         { kind: 'block', type: 'stealthy_pause' },
         { kind: 'block', type: 'stealthy_resume' },
+      ],
+    },
+    {
+      kind: 'category',
+      name: 'Física',
+      colour: String(COLOURS.physics),
+      contents: [
+        { kind: 'block', type: 'stealthy_physics' },
+        { kind: 'block', type: 'stealthy_jump' },
+        { kind: 'block', type: 'stealthy_set_velocity' },
+        { kind: 'block', type: 'math_number' },
       ],
     },
     {

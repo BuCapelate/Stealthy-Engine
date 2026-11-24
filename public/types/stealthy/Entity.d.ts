@@ -3,7 +3,7 @@ import type { Hud } from './Hud';
 import type { Save } from './Save';
 import type { Sound } from './Sound';
 import type { Sprite } from './Sprite';
-import type { Collidable, InputState, Shape } from './types';
+import type { Collidable, Contact, InputState, Shape } from './types';
 /** Construtor de entidade, usado para buscar por tipo na cena. */
 export type EntityClass<T extends Entity = Entity> = abstract new (...args: never[]) => T;
 /**
@@ -81,6 +81,8 @@ export declare class Entity implements Collidable {
     alive: boolean;
     /** Já começou? É verdadeiro depois que onStart rodou. Só leia; não zere. */
     hasStarted: boolean;
+    /** Os lados em que move() bateu no mapa neste passo. A cena zera antes do onStart e do update. */
+    readonly contact: Contact;
     /** A cena que contém esta entidade. Só existe depois de scene.add(). */
     scene: EntityScene;
     constructor(x?: number, y?: number);

@@ -76,6 +76,19 @@ const KEY_STATES = new Map<string, KeyState>([
   ['RELEASED', 'released'],
 ])
 
+const SIDES = new Map<string, 'top' | 'bottom' | 'left' | 'right' | 'any'>([
+  ['TOP', 'top'],
+  ['BOTTOM', 'bottom'],
+  ['LEFT', 'left'],
+  ['RIGHT', 'right'],
+  ['ANY', 'any'],
+])
+
+const AXES = new Map<string, 'x' | 'y'>([
+  ['X', 'x'],
+  ['Y', 'y'],
+])
+
 const BOOLEANS = new Map<string, boolean>([
   ['TRUE', true],
   ['FALSE', false],
@@ -110,6 +123,11 @@ const LABELS: Record<string, string> = {
   stealthy_show_value: 'mostrar na tela',
   stealthy_button_click: 'quando clicarem no botão',
   stealthy_key: 'tecla',
+  stealthy_touching: 'encostou na parede',
+  stealthy_on_ground: 'está no chão',
+  stealthy_physics: 'física desta entidade',
+  stealthy_jump: 'pular com força',
+  stealthy_set_velocity: 'velocidade',
   math_number: 'número',
 }
 
@@ -193,6 +211,8 @@ const CONDITION_TYPES = new Set([
   'stealthy_not',
   'stealthy_boolean',
   'stealthy_key',
+  'stealthy_touching',
+  'stealthy_on_ground',
 ])
 
 const VALUE_TYPES = new Set([
@@ -283,6 +303,12 @@ function toCondition(block: SavedBlock, depth: number): Condition {
         state: choice(block, 'STATE', KEY_STATES),
       }
 
+    case 'stealthy_touching':
+      return { kind: 'touching', side: choice(block, 'SIDE', SIDES) }
+
+    case 'stealthy_on_ground':
+      return { kind: 'onGround' }
+
     default:
       throw new BlockError(
         VALUE_TYPES.has(block.type)
@@ -352,6 +378,16 @@ function toStatement(block: SavedBlock, depth: number): Statement {
         value: toValue(plugged(block, 'VALUE'), inner),
       }
 
+    case 'stealthy_jump':
+      return { kind: 'jump', speed: toValue(plugged(block, 'SPEED'), inner) }
+
+    case 'stealthy_set_velocity':
+      return {
+        kind: 'setVelocity',
+        axis: choice(block, 'AXIS', AXES),
+        to: toValue(plugged(block, 'TO'), inner),
+      }
+
     case 'stealthy_if':
     case 'stealthy_if_else':
       return {
@@ -381,9 +417,24 @@ function toBody(first: SavedBlock | undefined, depth: number): Statement[] {
   return body
 }
 
-const HANDLER_TYPES = new Set(['stealthy_update', 'stealthy_collide', 'stealthy_button_click'])
+const HANDLER_TYPES = new Set([
+  'stealthy_update',
+  'stealthy_collide',
+  'stealthy_button_click',
+  'stealthy_physics',
+])
 
 function toHandler(block: SavedBlock): Handler {
+  if (block.type === 'stealthy_physics') {
+    return {
+      kind: 'physics',
+      gravity: numberField(block, 'GRAVITY'),
+      maxFall: numberField(block, 'MAX_FALL'),
+      friction: numberField(block, 'FRICTION'),
+      bounce: numberField(block, 'BOUNCE'),
+    }
+  }
+
   const body = toBody(blockAt(block.inputs?.DO), 0)
 
   if (block.type === 'stealthy_update') return { kind: 'update', body }

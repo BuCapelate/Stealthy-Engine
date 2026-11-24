@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
 
-import { Entity, FIXED_STEP, Game, Scene, box } from '@/engine'
+import { Entity, FIXED_STEP, Game, Scene, TileMap, box } from '@/engine'
 import { generate } from '@/blocks'
 import { loadCompiler } from './compile'
 import { ModuleRegistry } from './ModuleRegistry'
@@ -451,5 +451,109 @@ describe('a HUD em blocos', () => {
     presses['Continuar']()
     step()
     expect(game.isPaused).toBe(false)
+  })
+})
+
+describe('o contato e a física em blocos', () => {
+  const TILE = 16
+
+  /** Sala de 10 colunas e 10 linhas, com parede em toda a borda. */
+  function room(): Scene {
+    const grid: number[][] = []
+    for (let row = 0; row < 10; row++) {
+      grid.push(Array.from({ length: 10 }, (_, col) => (row === 0 || row === 9 || col === 0 || col === 9 ? 1 : 0)))
+    }
+    const scene = new Scene()
+    scene.add(new TileMap(grid, { tileSize: TILE }))
+    return scene
+  }
+
+  const bullet: BlockScript = {
+    name: 'Bala',
+    variables: [],
+    handlers: [
+      {
+        kind: 'update',
+        body: [
+          { kind: 'move', x: number(200), y: number(0) },
+          {
+            kind: 'if',
+            condition: { kind: 'touching', side: 'any' },
+            body: [{ kind: 'destroy' }],
+            otherwise: [],
+          },
+        ],
+      },
+    ],
+  }
+
+  const faller: BlockScript = {
+    name: 'Caixa',
+    variables: [],
+    handlers: [{ kind: 'physics', gravity: 900, maxFall: 600, friction: 0, bounce: 0 }],
+  }
+
+  const patroller: BlockScript = {
+    name: 'Patrulha',
+    variables: [{ name: 'direction', value: 1 }],
+    handlers: [
+      { kind: 'physics', gravity: 0, maxFall: 600, friction: 0, bounce: 0 },
+      {
+        kind: 'update',
+        body: [
+          { kind: 'setVelocity', axis: 'x', to: times({ kind: 'variable', name: 'direction' }, number(60)) },
+          {
+            kind: 'if',
+            condition: { kind: 'touching', side: 'right' },
+            body: [{ kind: 'setVariable', name: 'direction', to: number(-1) }],
+            otherwise: [],
+          },
+        ],
+      },
+    ],
+  }
+
+  test('compilam sem nenhum problema', () => {
+    expect(registryFor(bullet, faller, patroller).check()).toEqual([])
+  })
+
+  test('o projétil anda e some ao encostar na parede', () => {
+    const Bala = registryFor(bullet).loadDefault('scripts/Bala.ts') as EntityMaker
+    const scene = room()
+    const shot = scene.add(new Bala(24, 40))
+    shot.hitbox = box(4, 4, 0, 0)
+
+    scene.update(FIXED_STEP)
+    expect(shot.alive).toBe(true)
+
+    for (let i = 0; i < ONE_SECOND; i++) scene.update(FIXED_STEP)
+    expect(shot.alive).toBe(false)
+  })
+
+  test('quem tem física lê o contato do passo e vira na parede', () => {
+    const Patrulha = registryFor(patroller).loadDefault('scripts/Patrulha.ts') as EntityMaker
+    const scene = room()
+    const walker = scene.add(new Patrulha(100, 40)) as Entity & { body: { velocityX: number } }
+    walker.hitbox = box(8, 8, 0, 0)
+
+    for (let i = 0; i < 3 * ONE_SECOND; i++) scene.update(FIXED_STEP)
+
+    expect(walker.body.velocityX).toBe(-60)
+    expect(walker.x).toBeLessThan(9 * TILE - 8)
+  })
+
+  test('a entidade com física cai e para no chão, com onGround', () => {
+    const Caixa = registryFor(faller).loadDefault('scripts/Caixa.ts') as EntityMaker
+    const scene = room()
+    const crate = scene.add(new Caixa(40, 40)) as Entity & { body: { onGround: boolean; velocityY: number } }
+    crate.hitbox = box(8, 8, 0, 0)
+
+    scene.update(FIXED_STEP)
+    expect(crate.body.onGround).toBe(false)
+
+    for (let i = 0; i < 2 * ONE_SECOND; i++) scene.update(FIXED_STEP)
+    expect(crate.y + 8).toBe(9 * TILE)
+    expect(crate.body.onGround).toBe(true)
+    expect(crate.body.velocityY).toBe(0)
   })
 })

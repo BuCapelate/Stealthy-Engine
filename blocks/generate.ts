@@ -20,6 +20,7 @@ type Collide = Extract<Handler, { kind: 'collide' }>
 type ButtonClick = Extract<Handler, { kind: 'buttonClick' }>
 type If = Extract<Statement, { kind: 'if' }>
 type ShowValue = Extract<Statement, { kind: 'showValue' }>
+type Physics = Extract<Handler, { kind: 'physics' }>
 
 /** Nome que serve como identificador em TypeScript. */
 const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/
@@ -135,6 +136,8 @@ function readsOfCondition(condition: Condition): string[] {
       return readsOfCondition(condition.operand)
     case 'boolean':
     case 'key':
+    case 'touching':
+    case 'onGround':
       return []
   }
 }
@@ -151,6 +154,10 @@ function variablesOf(statement: Statement): string[] {
     case 'saveSet':
     case 'showValue':
       return readsOf(statement.value)
+    case 'jump':
+      return readsOf(statement.speed)
+    case 'setVelocity':
+      return readsOf(statement.to)
     case 'if':
       return [
         ...readsOfCondition(statement.condition),
@@ -186,6 +193,8 @@ function saveKeysOfCondition(condition: Condition): string[] {
       return saveKeysOfCondition(condition.operand)
     case 'boolean':
     case 'key':
+    case 'touching':
+    case 'onGround':
       return []
   }
 }
@@ -203,6 +212,10 @@ function saveKeysOf(statement: Statement): string[] {
       return [statement.key, ...saveKeysOfValue(statement.value)]
     case 'showValue':
       return saveKeysOfValue(statement.value)
+    case 'jump':
+      return saveKeysOfValue(statement.speed)
+    case 'setVelocity':
+      return saveKeysOfValue(statement.to)
     case 'if':
       return [
         ...saveKeysOfCondition(statement.condition),
@@ -244,6 +257,8 @@ function dividesByZeroInCondition(condition: Condition): boolean {
       return dividesByZeroInCondition(condition.operand)
     case 'boolean':
     case 'key':
+    case 'touching':
+    case 'onGround':
       return false
   }
 }
@@ -260,6 +275,10 @@ function dividesByZeroIn(statement: Statement): boolean {
     case 'saveSet':
     case 'showValue':
       return dividesByZero(statement.value)
+    case 'jump':
+      return dividesByZero(statement.speed)
+    case 'setVelocity':
+      return dividesByZero(statement.to)
     case 'if':
       return (
         dividesByZeroInCondition(statement.condition) ||
@@ -295,8 +314,49 @@ function hasEmptyKey(condition: Condition): boolean {
       return hasEmptyKey(condition.operand)
     case 'compare':
     case 'boolean':
+    case 'touching':
+    case 'onGround':
       return false
   }
+}
+
+/** Se uma condição pergunta de uma física que só o chapéu de física cria, em qualquer profundidade. */
+function asksGround(condition: Condition): boolean {
+  switch (condition.kind) {
+    case 'onGround':
+      return true
+    case 'logic':
+      return asksGround(condition.left) || asksGround(condition.right)
+    case 'not':
+      return asksGround(condition.operand)
+    case 'compare':
+    case 'boolean':
+    case 'key':
+    case 'touching':
+      return false
+  }
+}
+
+/** Se alguma ação usa a física (`jump`, `setVelocity` ou `onGround`), inclusive dentro de um `se`. */
+function usesPhysics(statement: Statement): boolean {
+  switch (statement.kind) {
+    case 'jump':
+    case 'setVelocity':
+      return true
+    case 'if':
+      return (
+        asksGround(statement.condition) ||
+        statement.body.some(usesPhysics) ||
+        statement.otherwise.some(usesPhysics)
+      )
+    default:
+      return false
+  }
+}
+
+/** As ações de um gancho; o chapéu de física não tem corpo. */
+function bodyOf(handler: Handler): Statement[] {
+  return handler.kind === 'physics' ? [] : handler.body
 }
 
 /** Os rótulos que as ações pedem, em ordem de aparição e sem repetir o nome, inclusive dentro de um `se`. */
@@ -364,7 +424,7 @@ function validate(script: BlockScript): void {
 
   // Os rótulos são do script inteiro: `vida` e `Vida` dariam o mesmo campo `hudVida`.
   const fieldOwners = new Map<string, string>()
-  for (const { name } of showValuesIn(script.handlers.flatMap((handler) => handler.body))) {
+  for (const { name } of showValuesIn(script.handlers.flatMap(bodyOf))) {
     const owner = fieldOwners.get(hudField(name))
     if (owner !== undefined && owner !== name) {
       fail(`"${owner}" e "${name}" mostram na tela no mesmo lugar: use nomes diferentes`)
@@ -372,27 +432,44 @@ function validate(script: BlockScript): void {
     fieldOwners.set(hudField(name), name)
   }
 
+  const physicsCount = script.handlers.filter((handler) => handler.kind === 'physics').length
+  if (physicsCount > 1) {
+    fail('há mais de um chapéu "física desta entidade"; deixe só um e junte os números nele')
+  }
+
+  if (physicsCount > 0 && declared.has('body')) {
+    fail('a variável "body" é o campo do corpo da física desta entidade: use outro nome para ela')
+  }
+
   for (const handler of script.handlers) {
+    const body = bodyOf(handler)
+
+    if (physicsCount === 0 && body.some(usesPhysics)) {
+      fail(
+        'as peças "pular", "velocidade" e "está no chão" precisam do chapéu "física desta entidade" no script; adicione-o',
+      )
+    }
+
     if (handler.kind === 'buttonClick' && handler.text.trim() === '') {
       fail('a peça "quando clicarem no botão" está sem o texto do botão')
     }
 
-    for (const used of handler.body.flatMap(variablesOf)) {
+    for (const used of body.flatMap(variablesOf)) {
       if (!declared.has(used)) fail(`a variável "${used}" é usada, mas não foi criada`)
     }
 
     // O save recusa chave vazia na hora de jogar; aqui a frase chega antes, na montagem.
-    if (handler.body.flatMap(saveKeysOf).some((key) => key.trim() === '')) {
+    if (body.flatMap(saveKeysOf).some((key) => key.trim() === '')) {
       fail('um bloco de save está sem nome')
     }
 
-    for (const statement of handler.body) {
+    for (const statement of body) {
       const emptyName = emptyNameIn(statement)
       if (emptyName !== null) fail(emptyName)
     }
 
     // O nome vira parte do campo `hud<Nome>` e do texto do rótulo.
-    for (const { name } of showValuesIn(handler.body)) {
+    for (const { name } of showValuesIn(body)) {
       const problem = problemWith(name)
       if (problem !== null) fail(`"${name}" não serve como nome para mostrar na tela: ${problem}`)
       if (declared.has(hudField(name))) fail(`a variável "${hudField(name)}" é o campo do rótulo "${name}"`)
@@ -400,13 +477,13 @@ function validate(script: BlockScript): void {
 
     // Dividir por zero dá Infinity: a entidade sai da tela e nada no jogo reclama. Aqui
     // a frase chega antes, na montagem, enquanto a peça ainda está na frente de quem errou.
-    if (handler.body.some((statement) => dividesByZeroIn(statement))) {
+    if (body.some((statement) => dividesByZeroIn(statement))) {
       fail('uma peça "conta" está dividindo por 0; troque o divisor por um número diferente de zero')
     }
 
     // O `step` só existe como parâmetro do `update`; em outro método o arquivo não
     // compilaria, e o `transpileModule` não avisa, porque o erro é de nome e não de sintaxe.
-    if (handler.kind !== 'update' && writesStep(handler.body)) {
+    if (handler.kind !== 'update' && writesStep(body)) {
       fail('"mover" só funciona dentro de "quando atualizar", porque só ali existe o passo de tempo')
     }
 
@@ -516,8 +593,11 @@ function levelOfCondition(condition: Condition): number {
       return condition.operator === '&&' ? LEVEL.and : LEVEL.or
     case 'not':
       return LEVEL.unary
+    case 'touching':
+      return condition.side === 'any' ? LEVEL.or : LEVEL.atom
     case 'boolean':
     case 'key':
+    case 'onGround':
       return LEVEL.atom
   }
 }
@@ -527,6 +607,8 @@ const KEY_METHOD: Record<KeyState, string> = {
   held: 'isHeld',
   released: 'wasReleased',
 }
+
+const CONTACT_SIDES = ['top', 'bottom', 'left', 'right'] as const
 
 /** Uma condição como operando, entre parênteses só quando sem eles o sentido mudaria. */
 function conditionOperand(condition: Condition, needed: number): string {
@@ -556,6 +638,11 @@ export function conditionToCode(condition: Condition): string {
       return String(condition.value)
     case 'key':
       return `this.input.${KEY_METHOD[condition.state]}(${quote(condition.action)})`
+    case 'touching':
+      if (condition.side !== 'any') return `this.contact.${condition.side}`
+      return CONTACT_SIDES.map((side) => `this.contact.${side}`).join(' || ')
+    case 'onGround':
+      return 'this.body.onGround'
   }
 }
 
@@ -591,6 +678,10 @@ function statementToCode(statement: Statement, column: number): string[] {
       return call('this.move', [perSecond(statement.x), perSecond(statement.y)], column)
     case 'destroy':
       return ['this.destroy()']
+    case 'jump':
+      return [`this.body.jump(${valueToCode(statement.speed)})`]
+    case 'setVelocity':
+      return [`this.body.velocity${statement.axis.toUpperCase()} = ${valueToCode(statement.to)}`]
     case 'setVariable':
       return [`this.${statement.name} = ${valueToCode(statement.to)}`]
     case 'changeVariable':
@@ -693,15 +784,18 @@ function separated(groups: string[][]): string[] {
  * dois métodos com o mesmo nome não compilam, e é isso que dois ganchos rodando no
  * mesmo passo significam.
  */
-function updateToCode(body: Statement[]): string[] {
+function updateToCode(body: Statement[], physics: boolean): string[] {
   // A assinatura declara o `step` exatamente quando o corpo escreve `* step`, em
   // qualquer profundidade: um `move` dentro de um `se` conta, ou o corpo usaria um nome
   // que não existe; e um `move` parado não conta, ou sobraria um parâmetro que o método
   // nunca menciona — e é este arquivo que a pessoa abre para continuar digitando.
-  const signature = writesStep(body) ? 'update(step: number): void {' : 'update(): void {'
+  // O corpo da física anda primeiro: a cena zera o contato antes do `update`, e só depois
+  // dela o script lê contato e `onGround` do passo. Ele também pede o `step`.
+  const signature = physics || writesStep(body) ? 'update(step: number): void {' : 'update(): void {'
 
   // Dentro de um método dentro da classe: quatro espaços de recuo.
-  return [signature, ...indent(bodyToCode(body, 4), 1), '}']
+  const lines = [...(physics ? ['this.body.update(step)'] : []), ...bodyToCode(body, 4)]
+  return [signature, ...indent(lines, 1), '}']
 }
 
 /** Onde o elemento de número `index` fica: o primeiro no canto, os outros `HUD_STEP` mais longe. */
@@ -714,7 +808,14 @@ function placeOf(corner: string, index: number, direction: 1 | -1): string[] {
  * O `onStart`: cria os rótulos de `showValue` e os botões de `buttonClick`. Rótulos
  * descem do canto de cima, botões sobem do canto de baixo, na ordem em que aparecem.
  */
-function startToCode(labels: ShowValue[], buttons: ButtonClick[]): string[] {
+function startToCode(physics: Physics | null, labels: ShowValue[], buttons: ButtonClick[]): string[] {
+  const body =
+    physics === null
+      ? []
+      : [
+          `this.body = new Body(this, { gravity: ${physics.gravity}, maxFall: ${physics.maxFall}, friction: ${physics.friction}, bounce: ${physics.bounce} })`,
+        ]
+
   const created = labels.map((label, index) => {
     const options = [`text: ${quote(`${label.name}: `)}`, ...placeOf('top-left', index, 1)]
     return `this.${hudField(label.name)} = this.game.hud.label({ ${options.join(', ')} })`
@@ -735,7 +836,7 @@ function startToCode(labels: ShowValue[], buttons: ButtonClick[]): string[] {
     '})',
   ])
 
-  return ['onStart(): void {', ...indent([...created, ...pressed], 1), '}']
+  return ['onStart(): void {', ...indent([...body, ...created, ...pressed], 1), '}']
 }
 
 /** Todos os "quando encostar" viram um método só, pelo mesmo motivo do update. */
@@ -789,14 +890,18 @@ export function generate(script: BlockScript): string {
 
   // Gancho que não gera nada fica fora: seria um método sem corpo, ou um import sem
   // uso. Um gancho com um `se` vazio dentro conta como vazio, pelo mesmo motivo.
-  const handlers = script.handlers.filter((handler) => generatesCode(handler.body))
+  // O chapéu de física não tem corpo e fica sempre: é ele que pede o `Body`.
+  const handlers = script.handlers.filter(
+    (handler) => handler.kind === 'physics' || generatesCode(handler.body),
+  )
+  const physics = handlers.find((handler): handler is Physics => handler.kind === 'physics') ?? null
   const updates = handlers.flatMap((handler) => (handler.kind === 'update' ? handler.body : []))
   const collides = handlers.filter((handler): handler is Collide => handler.kind === 'collide')
   const buttons = handlers.filter((handler): handler is ButtonClick => handler.kind === 'buttonClick')
-  const labels = showValuesIn(handlers.flatMap((handler) => handler.body))
+  const labels = showValuesIn(handlers.flatMap(bodyOf))
 
   const lines = [
-    `import { Entity } from 'stealthy'`,
+    physics === null ? `import { Entity } from 'stealthy'` : `import { Body, Entity } from 'stealthy'`,
     ...(labels.length > 0 ? [`import type { HudElement } from 'stealthy'`] : []),
     '',
   ]
@@ -814,8 +919,11 @@ export function generate(script: BlockScript): string {
   if (labels.length > 0) {
     groups.push(labels.map((label) => `private ${hudField(label.name)}: HudElement | null = null`))
   }
-  if (labels.length > 0 || buttons.length > 0) groups.push(startToCode(labels, buttons))
-  if (updates.length > 0) groups.push(updateToCode(updates))
+  if (physics !== null) groups.push(['private body!: Body'])
+  if (physics !== null || labels.length > 0 || buttons.length > 0) {
+    groups.push(startToCode(physics, labels, buttons))
+  }
+  if (physics !== null || updates.length > 0) groups.push(updateToCode(updates, physics !== null))
   if (collides.length > 0) groups.push(collideToCode(collides))
 
   lines.push(`export default class ${script.name} extends Entity {`)

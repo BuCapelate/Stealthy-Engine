@@ -163,6 +163,11 @@ export class Scene implements EntityScene {
       for (let i = 0; i < count; i++) {
         const entity = this.entities[i]
         if (!entity.alive || (frozen && !entity.runsWhilePaused)) continue
+        const contact = entity.contact
+        contact.top = false
+        contact.bottom = false
+        contact.left = false
+        contact.right = false
         if (!entity.hasStarted) this.start(entity)
         // onStart pode matar a própria entidade, e aí ela não recebe update neste passo.
         if (!entity.alive) continue

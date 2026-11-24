@@ -7,7 +7,7 @@ import type { Hud } from './Hud'
 import type { Save } from './Save'
 import type { Sound } from './Sound'
 import type { Sprite } from './Sprite'
-import type { Collidable, InputState, Shape } from './types'
+import type { Collidable, Contact, InputState, Shape } from './types'
 
 /** Construtor de entidade, usado para buscar por tipo na cena. */
 export type EntityClass<T extends Entity = Entity> = abstract new (...args: never[]) => T
@@ -101,12 +101,16 @@ export class Entity implements Collidable {
   /** Já começou? É verdadeiro depois que onStart rodou. Só leia; não zere. */
   hasStarted = false
 
+  /** Os lados em que move() bateu no mapa neste passo. A cena zera antes do onStart e do update. */
+  readonly contact: Contact
+
   /** A cena que contém esta entidade. Só existe depois de scene.add(). */
   scene!: EntityScene
 
   constructor(x = 0, y = 0) {
     this.x = x
     this.y = y
+    this.contact = { top: false, bottom: false, left: false, right: false }
   }
 
   /** A entrada do jogo, atalho para scene.input. */
@@ -137,7 +141,7 @@ export class Entity implements Collidable {
 
   /** Move respeitando as paredes do mapa, resolvendo um eixo por vez. */
   move(moveX: number, moveY: number): void {
-    moveAndCollide(this, moveX, moveY, this.scene.isSolid, this.scene.tileSize)
+    moveAndCollide(this, moveX, moveY, this.scene.isSolid, this.scene.tileSize, this.contact)
   }
 
   /** Esta entidade encosta naquela? */

@@ -57,11 +57,17 @@ moeda é montada em blocos.
 | pausar | Para o jogo no fim do passo. |
 | continuar | Tira o jogo da pausa. |
 | mostrar na tela … = … | Escreve na tela o nome e o número, e troca o texto quando o número muda. |
+| encostou na parede em cima / embaixo / à esquerda / à direita / em qualquer lado | Responde sim ou não: neste passo, o movimento bateu numa parede desse lado. Encaixa no buraco do "se". |
+| está no chão | Responde sim ou não: a entidade está apoiada no chão. Só vale com a peça "física desta entidade" no script. |
+| física desta entidade: gravidade … queda máxima … atrito … quique … | Liga a física: a entidade cai, bate nas paredes e desacelera. É um chapéu, sem nada dentro, e cada script tem no máximo um. |
+| pular com força … | Dá um impulso para cima, e só quando a entidade está no chão. Precisa da peça "física desta entidade". |
+| velocidade x / y = … | Troca a velocidade da entidade num eixo, em pixels por segundo. Precisa da peça "física desta entidade". |
 | quando clicarem no botão … | Cria um botão na tela com esse texto e roda o que está dentro quando clicam, mesmo com o jogo pausado. |
 
 Cada família mora na sua categoria da caixa de ferramentas. **Lógica** tem o "se", o "se/senão", a
 comparação, o "e"/"ou", o "não", o "verdadeiro/falso" e a tecla. **Contas** tem a conta, junto do
-número solto. **Jogo** tem ir para a cena, recomeçar a cena, encerrar o jogo, pausar e continuar. **Tela** tem o
+número solto. **Jogo** tem ir para a cena, recomeçar a cena, encerrar o jogo, pausar e continuar. **Física** tem a "física desta entidade", o "pular com força" e a "velocidade x / y = …".
+**Tela** tem o
 "mostrar na tela" e o "quando clicarem no botão".
 
 ## Decidir e calcular
@@ -211,6 +217,79 @@ O que acontece quando a peça roda:
 Nome de cena vazio e nome de tecla vazio são recusados na montagem, com uma frase que diz qual peça
 está sem nome.
 
+## Física e paredes
+
+Duas perguntas e três peças tratam de parede e de queda. As perguntas moram em **Lógica** e as peças
+em **Física**.
+
+- **encostou na parede** ⟨em cima, embaixo, à esquerda, à direita ou em qualquer lado⟩ responde se o
+  movimento deste passo bateu numa parede daquele lado. Vale **só no passo em que o "mover" bateu**:
+  no seguinte, se a entidade não bateu de novo, volta a ser "não". Funciona sem física nenhuma.
+- **física desta entidade** é um chapéu, como o "quando atualizar", mas sem nada dentro: só quatro
+  números. Com ele a entidade passa a cair, bater nas paredes e desacelerar sozinha.
+- **está no chão**, **pular com força** e **velocidade x / y = …** só fazem sentido com esse chapéu.
+
+Os quatro números do chapéu nascem preenchidos:
+
+| Campo | Começa em | O que é |
+|---|---|---|
+| gravidade | 900 | Quanto a velocidade para baixo cresce, em pixels por segundo ao quadrado. Com 0 não cai, e serve para o jogo visto de cima. |
+| queda máxima | 600 | A velocidade para baixo nunca passa disso, em pixels por segundo. Não há "sem limite" na peça: um número bem alto, como 100000, faz o mesmo efeito. |
+| atrito | 0 | Quanto a entidade desacelera por conta própria, em pixels por segundo ao quadrado. 0 é sem atrito. |
+| quique | 0 | De 0 a 1: 0 bate e para, 1 devolve toda a velocidade. |
+
+Um projétil que some ao bater na parede:
+
+```
+quando atualizar
+  mover x 300 y 0
+  se  encostou na parede em qualquer lado  então
+    destruir
+```
+
+Um personagem que anda, cai e pula do chão:
+
+```
+física desta entidade: gravidade 900  queda máxima 600  atrito 0  quique 0
+
+quando atualizar
+  velocidade x = teclado left / right × 120
+  se  tecla pular foi apertada  e  está no chão  então
+    pular com força 400
+```
+
+Regras da montagem:
+
+- "pular com força", "velocidade x / y = …" e "está no chão" sem o chapéu "física desta entidade"
+  no script são recusados, com a frase (o nome do seu script vem no começo):
+  > as peças "pular", "velocidade" e "está no chão" precisam do chapéu "física desta entidade" no script; adicione-o
+- Dois chapéus de física no mesmo script também:
+  > há mais de um chapéu "física desta entidade"; deixe só um e junte os números nele
+- O corpo da física nasce no começo da cena, e a física roda **no começo** de cada passo, antes do
+  resto do "quando atualizar". Por isso "encostou na parede" e "está no chão" enxergam o que o corpo
+  bateu naquele mesmo passo, e "pular com força" e "velocidade x / y = …" só valem a partir do passo
+  seguinte.
+- Num script com física, não dá para criar uma variável chamada `body`; a montagem recusa com a frase:
+  > a variável "body" é o campo do corpo da física desta entidade: use outro nome para ela
+
+Um inimigo que patrulha, indo e voltando entre duas paredes:
+
+```
+variável direcao começa em 1
+física desta entidade: gravidade 0  queda máxima 600  atrito 0  quique 0
+
+quando atualizar
+  velocidade x = direcao × 60
+  se  encostou na parede à direita  então
+    guardar -1 em direcao
+  se  encostou na parede à esquerda  então
+    guardar 1 em direcao
+```
+
+O que roda a cada passo sobrescreve o que veio antes. Um "velocidade x = -60" solto dentro do "se"
+seria desfeito no passo seguinte pelo "velocidade x = 60" de cima; por isso quem muda de ideia é a
+variável, e a velocidade só a lê.
+
 ## Menu de pausa e placar
 
 A categoria **Tela** põe texto e botão por cima do jogo. Um menu de pausa com placar:
@@ -271,6 +350,7 @@ Peça desativada, pelo menu do botão direito, fica cinza e não gera código.
   rápida; em TypeScript isso se corrige, como faz o herói do exemplo.
 
 O que **mudou** em relação a antes: condição, comparação e conta existem, e agora também trocar de
-cena, recomeçar a cena, encerrar o jogo, pausar, a tecla, o texto e o botão na tela. Os blocos já expressam uma regra de jogo e um
+cena, recomeçar a cena, encerrar o jogo, pausar, a tecla, o texto e o botão na tela, e também a parede
+e a física: perguntar se encostou numa parede, e fazer a entidade cair, pular e quicar. Os blocos já expressam uma regra de jogo e um
 jogo de mais de uma cena. O que falta é o resto da engine ao alcance das peças, e este documento
 não promete quando chega.

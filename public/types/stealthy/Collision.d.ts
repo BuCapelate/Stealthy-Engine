@@ -1,4 +1,4 @@
-import type { Box, Collidable, IsSolidFn } from './types';
+import type { Box, Collidable, Contact, IsSolidFn } from './types';
 /** Escreve em out o retângulo que envolve a forma da entidade, sem alocar. */
 export declare function boundsInto(entity: Collidable, out: Box): Box;
 /** O retângulo que envolve a forma da entidade, já em coordenadas de mundo. */
@@ -15,5 +15,6 @@ export declare function overlaps(a: Collidable, b: Collidable): boolean;
  * Move a entidade e a empurra para fora das paredes, resolvendo um eixo por vez.
  * É essa ordem que faz deslizar ao longo da parede em vez de grudar nela.
  * Contra o mapa, o círculo colide pelo retângulo que o envolve.
+ * Com contact, liga o lado em que o movimento foi barrado, sem desligar nenhum.
  */
-export declare function moveAndCollide(entity: Collidable, moveX: number, moveY: number, isSolid: IsSolidFn, tileSize: number): void;
+export declare function moveAndCollide(entity: Collidable, moveX: number, moveY: number, isSolid: IsSolidFn, tileSize: number, contact?: Contact): void;

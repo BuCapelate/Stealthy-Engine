@@ -33,3 +33,10 @@ export const DEFAULT_LAYER = 0
 
 /** Semente do aleatório quando o jogo não escolhe uma, para a mesma partida sair igual. */
 export const DEFAULT_SEED = 1
+
+/**
+ * Velocidade de quique, em px/s, abaixo da qual a entidade para de quicar. É 30 porque fica acima
+ * do que a gravidade soma num passo, para gravidade abaixo de 1800 px/s² a 60 passos por segundo:
+ * sem o corte, quem quica tremeria parado no chão.
+ */
+export const BOUNCE_STOP_SPEED = 30

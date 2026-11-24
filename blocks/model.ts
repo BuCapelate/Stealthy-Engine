@@ -30,6 +30,9 @@ export type Value =
 /** Em que momento a tecla conta: no passo em que desce, enquanto segura, ou no passo em que sobe. */
 export type KeyState = 'pressed' | 'held' | 'released'
 
+/** O lado de onde a parede encosta, ou `any` para qualquer um. */
+export type ContactSide = 'top' | 'bottom' | 'left' | 'right' | 'any'
+
 /** Uma pergunta de sim ou não, para encaixar no buraco de um `if` ou de outra condição. */
 export type Condition =
   /** Compara dois números. */
@@ -42,6 +45,10 @@ export type Condition =
   | { kind: 'boolean'; value: boolean }
   /** A tecla (pelo nome da ação) no estado pedido. */
   | { kind: 'key'; action: string; state: KeyState }
+  /** Verdadeiro quando o corpo encostou numa parede do lado pedido neste passo; `any` vale qualquer lado. */
+  | { kind: 'touching'; side: ContactSide }
+  /** Verdadeiro quando a entidade com física está apoiada no chão. */
+  | { kind: 'onGround' }
 
 /** Uma ação, das que se empilham dentro de um gancho. */
 export type Statement =
@@ -65,6 +72,10 @@ export type Statement =
   | { kind: 'resume' }
   /** Mostra na tela, num rótulo de nome `name`, o número `value`, e o mantém atualizado. */
   | { kind: 'showValue'; name: string; value: Value }
+  /** Pula com a força `speed`, só do chão. Pede o chapéu de física no script. */
+  | { kind: 'jump'; speed: Value }
+  /** Fixa a velocidade da entidade com física num eixo. Pede o chapéu de física no script. */
+  | { kind: 'setVelocity'; axis: 'x' | 'y'; to: Value }
   /** Roda `body` quando a condição vale e `otherwise` quando não; qualquer um pode ser vazio. */
   | { kind: 'if'; condition: Condition; body: Statement[]; otherwise: Statement[] }
 
@@ -76,6 +87,8 @@ export type Handler =
   | { kind: 'collide'; target: string | null; body: Statement[] }
   /** Roda ao clicarem no botão da tela que tem o texto `text`. */
   | { kind: 'buttonClick'; text: string; body: Statement[] }
+  /** Dá física à entidade: gravidade, queda máxima, atrito e quique. Números fixos, sem corpo. */
+  | { kind: 'physics'; gravity: number; maxFall: number; friction: number; bounce: number }
 
 /** Um número que a entidade guarda entre um passo e outro. */
 export interface Variable {

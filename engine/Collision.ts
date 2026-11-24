@@ -1,4 +1,4 @@
-import type { Box, Collidable, IsSolidFn } from './types'
+import type { Box, Collidable, Contact, IsSolidFn } from './types'
 
 /**
  * Encolhe a borda em uma fração de pixel: sem isso, um retângulo que termina
@@ -136,6 +136,7 @@ function touchesSolid(rect: Box, isSolid: IsSolidFn, tileSize: number): boolean 
  * Move a entidade e a empurra para fora das paredes, resolvendo um eixo por vez.
  * É essa ordem que faz deslizar ao longo da parede em vez de grudar nela.
  * Contra o mapa, o círculo colide pelo retângulo que o envolve.
+ * Com contact, liga o lado em que o movimento foi barrado, sem desligar nenhum.
  */
 export function moveAndCollide(
   entity: Collidable,
@@ -143,6 +144,7 @@ export function moveAndCollide(
   moveY: number,
   isSolid: IsSolidFn,
   tileSize: number,
+  contact?: Contact,
 ): void {
   // Um salto maior que meio tile passaria por cima da parede sem nunca encostar nela.
   // Fatiar o movimento é o que impede bala rápida de atravessar cenário.
@@ -151,7 +153,7 @@ export function moveAndCollide(
   const parts = distance > limit ? Math.ceil(distance / limit) : 1
 
   for (let i = 0; i < parts; i++) {
-    moveOnce(entity, moveX / parts, moveY / parts, isSolid, tileSize)
+    moveOnce(entity, moveX / parts, moveY / parts, isSolid, tileSize, contact)
   }
 }
 
@@ -162,6 +164,7 @@ function moveOnce(
   moveY: number,
   isSolid: IsSolidFn,
   tileSize: number,
+  contact: Contact | undefined,
 ): void {
   const shape = entity.hitbox
   const left = shape.kind === 'circle' ? shape.offsetX - shape.radius : shape.offsetX
@@ -172,8 +175,10 @@ function moveOnce(
   if (touchesSolid(rect, isSolid, tileSize)) {
     if (moveX > 0) {
       entity.x = Math.floor((rect.x + rect.width) / tileSize) * tileSize - left - rect.width
+      if (contact !== undefined) contact.right = true
     } else if (moveX < 0) {
       entity.x = (Math.floor(rect.x / tileSize) + 1) * tileSize - left
+      if (contact !== undefined) contact.left = true
     }
   }
 
@@ -182,8 +187,10 @@ function moveOnce(
   if (touchesSolid(rect, isSolid, tileSize)) {
     if (moveY > 0) {
       entity.y = Math.floor((rect.y + rect.height) / tileSize) * tileSize - top - rect.height
+      if (contact !== undefined) contact.bottom = true
     } else if (moveY < 0) {
       entity.y = (Math.floor(rect.y / tileSize) + 1) * tileSize - top
+      if (contact !== undefined) contact.top = true
     }
   }
 }

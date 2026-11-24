@@ -55,6 +55,76 @@ describe('moveAndCollide', () => {
   })
 })
 
+describe('o contato do moveAndCollide', () => {
+  const noContact = () => ({ top: false, bottom: false, left: false, right: false })
+  const wallAtColumn = (column: number) => (tileX: number) => tileX === column
+  const wallAtRow = (row: number) => (_tileX: number, tileY: number) => tileY === row
+
+  test('barrado à direita liga só right', () => {
+    const contact = noContact()
+    moveAndCollide(walker(), 4, 0, wallAtColumn(2), TILE, contact)
+    expect(contact).toEqual({ top: false, bottom: false, left: false, right: true })
+  })
+
+  test('barrado à esquerda liga só left', () => {
+    const contact = noContact()
+    moveAndCollide(walker(), -4, 0, wallAtColumn(0), TILE, contact)
+    expect(contact).toEqual({ top: false, bottom: false, left: true, right: false })
+  })
+
+  test('barrado embaixo liga só bottom', () => {
+    const contact = noContact()
+    moveAndCollide(walker(), 0, 6, wallAtRow(2), TILE, contact)
+    expect(contact).toEqual({ top: false, bottom: true, left: false, right: false })
+  })
+
+  test('barrado em cima liga só top', () => {
+    const contact = noContact()
+    moveAndCollide(walker(), 0, -6, wallAtRow(0), TILE, contact)
+    expect(contact).toEqual({ top: true, bottom: false, left: false, right: false })
+  })
+
+  test('a fatia de um movimento rápido também liga o lado', () => {
+    const entity = walker()
+    const contact = noContact()
+    moveAndCollide(entity, 500, 0, wallAtColumn(2), TILE, contact)
+    expect(bounds(entity).x + bounds(entity).width).toBe(2 * TILE)
+    expect(contact.right).toBe(true)
+  })
+
+  test('encostar parado, ou deslizar rente à parede, não liga nada', () => {
+    const entity = { x: 27, y: 24, hitbox: box(10, 6, -5, -3) }
+    const contact = noContact()
+    moveAndCollide(entity, 0, 0, wallAtColumn(2), TILE, contact)
+    moveAndCollide(entity, 0, 4, wallAtColumn(2), TILE, contact)
+    expect(bounds(entity).x + bounds(entity).width).toBe(2 * TILE)
+    expect(contact).toEqual(noContact())
+  })
+
+  test('andar livre não liga nada', () => {
+    const contact = noContact()
+    moveAndCollide(walker(), 4, 3, () => false, TILE, contact)
+    expect(contact).toEqual(noContact())
+  })
+
+  test('sem o contato, o movimento chega no mesmo lugar', () => {
+    const without = walker()
+    const withContact = walker()
+    moveAndCollide(without, 100, 10, wallAtColumn(2), TILE)
+    moveAndCollide(withContact, 100, 10, wallAtColumn(2), TILE, noContact())
+    expect(without.x).toBe(withContact.x)
+    expect(without.y).toBe(withContact.y)
+  })
+
+  test('o círculo bate pela caixa que o envolve', () => {
+    const entity = { x: 24, y: 24, hitbox: circle(5) }
+    const contact = noContact()
+    moveAndCollide(entity, 100, 0, wallAtColumn(2), TILE, contact)
+    expect(entity.x + 5).toBe(2 * TILE)
+    expect(contact).toEqual({ top: false, bottom: false, left: false, right: true })
+  })
+})
+
 describe('overlaps', () => {
   test('retângulos separados não se tocam', () => {
     const a = { x: 0, y: 0, hitbox: box(10, 10, 0, 0) }

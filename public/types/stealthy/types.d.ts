@@ -35,6 +35,13 @@ export interface Collidable {
     y: number;
     hitbox: Shape;
 }
+/** Os lados em que o movimento contra o mapa foi barrado neste passo. Encostar parado não liga nada. */
+export interface Contact {
+    top: boolean;
+    bottom: boolean;
+    left: boolean;
+    right: boolean;
+}
 /** O que a entidade pode perguntar à entrada, sem conhecer a classe Input. */
 export interface InputState {
     /** Continua pressionado neste instante. */
