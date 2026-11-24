@@ -1,6 +1,13 @@
 import { describe, expect, test } from 'vitest'
 
-import { boxCircleOverlap, bounds, circlesOverlap, moveAndCollide, overlaps } from './Collision'
+import {
+  boxCircleOverlap,
+  bounds,
+  circlesOverlap,
+  containsPoint,
+  moveAndCollide,
+  overlaps,
+} from './Collision'
 import { box, circle } from './shapes'
 
 const TILE = 16
@@ -169,5 +176,40 @@ describe('boxCircleOverlap', () => {
 describe('circlesOverlap', () => {
   test('encostar exatamente não conta como sobreposição', () => {
     expect(circlesOverlap(0, 0, 5, 10, 0, 5)).toBe(false)
+  })
+})
+
+describe('containsPoint', () => {
+  const boxed = { x: 10, y: 20, hitbox: box(8, 4, 0, 0) }
+
+  test('caixa: dentro e fora', () => {
+    expect(containsPoint(boxed, 14, 22)).toBe(true)
+    expect(containsPoint(boxed, 30, 22)).toBe(false)
+    expect(containsPoint(boxed, 14, 5)).toBe(false)
+  })
+
+  test('caixa: esquerda e em cima entram, direita e embaixo não', () => {
+    expect(containsPoint(boxed, 10, 22)).toBe(true)
+    expect(containsPoint(boxed, 14, 20)).toBe(true)
+    expect(containsPoint(boxed, 18, 22)).toBe(false)
+    expect(containsPoint(boxed, 14, 24)).toBe(false)
+  })
+
+  test('caixa com offset', () => {
+    const shifted = { x: 10, y: 20, hitbox: box(8, 4, -5, -3) }
+    expect(containsPoint(shifted, 5, 17)).toBe(true)
+    expect(containsPoint(shifted, 4, 17)).toBe(false)
+    expect(containsPoint(shifted, 15, 20)).toBe(false)
+    expect(containsPoint(shifted, 12, 21)).toBe(false)
+  })
+
+  test('círculo: dentro, no raio exato e fora', () => {
+    const round = { x: 10, y: 10, hitbox: circle(5, 2, 0) }
+    expect(containsPoint(round, 12, 10)).toBe(true)
+    expect(containsPoint(round, 17, 10)).toBe(true)
+    expect(containsPoint(round, 12, 15)).toBe(true)
+    expect(containsPoint(round, 15, 14)).toBe(true)
+    expect(containsPoint(round, 17.01, 10)).toBe(false)
+    expect(containsPoint(round, 16, 14)).toBe(false)
   })
 })

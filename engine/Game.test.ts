@@ -32,8 +32,14 @@ function recordingCanvas() {
     drawImage: note('drawImage'),
   }
 
-  // Só o que o Renderer chama: o cast evita reproduzir a interface inteira do canvas.
-  const canvas = { getContext: () => context } as unknown as HTMLCanvasElement
+  // Só o que o Renderer e o Input chamam: o cast evita reproduzir a interface inteira do canvas.
+  const canvas = {
+    getContext: () => context,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    setPointerCapture: () => {},
+    style: {},
+  } as unknown as HTMLCanvasElement
   return { canvas, context, drawCalls }
 }
 
@@ -1798,5 +1804,115 @@ describe('a HUD do script', () => {
     game.stop()
 
     expect(calls).toEqual(['create:label:a', 'remove:0'])
+  })
+})
+
+/** O canvas falso que dispara eventos: mundo de 320x240 mostrado com ampliação 3, a 10,20 da página. */
+function pointerCanvas() {
+  const { context } = recordingCanvas()
+  const cursorWrites: string[] = []
+  const style = {
+    set cursor(value: string) {
+      cursorWrites.push(value)
+    },
+  }
+  const canvas = Object.assign(new EventTarget(), {
+    width: 320,
+    height: 240,
+    style,
+    getContext: () => context,
+    getBoundingClientRect: () => ({ left: 10, top: 20, width: 960, height: 720 }),
+    setPointerCapture: () => {},
+  }) as unknown as HTMLCanvasElement
+  return { canvas, cursorWrites }
+}
+
+/** Anda para a direita a cada passo e anota onde o ponteiro estava no mundo. */
+class PointerWalker extends Entity {
+  seen: number[][] = []
+
+  update(): void {
+    this.seen.push([this.input.pointer.x, this.input.pointer.y])
+    this.x += 10
+    this.y += 4
+  }
+}
+
+describe('o ponteiro no mundo', () => {
+  test('a tela com ampliação 3 mais a câmera do passo anterior, com a câmera andando', () => {
+    const clock = fakeClock()
+    const { canvas } = pointerCanvas()
+    const game = new Game({ canvas })
+    const walker = game.scene.add(new PointerWalker(0, 0))
+    game.camera.follow(walker)
+
+    // Tela 30,15: 90 e 45 pixels de CSS depois do canto do canvas.
+    canvas.dispatchEvent(Object.assign(new Event('pointermove'), { button: -1, clientX: 10 + 90, clientY: 20 + 45 }))
+
+    game.start()
+    const cameraBefore: number[][] = []
+    for (let i = 0; i < 3; i++) {
+      cameraBefore.push([game.camera.x, game.camera.y])
+      clock.frame()
+    }
+
+    expect(game.input.pointer.screenX).toBe(30)
+    expect(game.input.pointer.screenY).toBe(15)
+    expect(cameraBefore).toEqual([
+      [0, 0],
+      [-150, -116],
+      [-140, -112],
+    ])
+    expect(walker.seen).toEqual([
+      [30, 15],
+      [-120, -101],
+      [-110, -97],
+    ])
+  })
+})
+
+describe('o cursor do sistema', () => {
+  test('esconder e mostrar escreve no estilo do canvas só quando o valor muda', () => {
+    const { canvas, cursorWrites } = pointerCanvas()
+    const game = new Game({ canvas })
+
+    game.cursorVisible = true
+    game.cursorVisible = false
+    game.cursorVisible = false
+    const entity = game.scene.add(new Counter())
+    entity.game.cursorVisible = true
+    entity.game.cursorVisible = true
+
+    expect(cursorWrites).toEqual(['none', ''])
+    expect(game.cursorVisible).toBe(true)
+  })
+
+  test('parar o jogo devolve a seta ao canvas', () => {
+    fakeClock()
+    const { canvas, cursorWrites } = pointerCanvas()
+    const game = new Game({ canvas })
+
+    game.cursorVisible = false
+    game.start()
+    game.stop()
+
+    expect(cursorWrites).toEqual(['none', ''])
+    expect(game.cursorVisible).toBe(true)
+  })
+
+  test('escondido, continua escondido na troca de cena', () => {
+    const clock = fakeClock()
+    const { canvas, cursorWrites } = pointerCanvas()
+    const game = new Game({ canvas, sceneName: 'menu' })
+    game.setSceneLoader(() => {})
+
+    game.cursorVisible = false
+    game.start()
+    game.goToScene('fase')
+    clock.frame()
+
+    expect(game.sceneName).toBe('fase')
+    expect(game.scene.game.cursorVisible).toBe(false)
+    expect(cursorWrites).toEqual(['none'])
   })
 })

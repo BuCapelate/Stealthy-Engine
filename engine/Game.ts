@@ -73,6 +73,10 @@ export class Game implements EntityGame {
 
   private readonly hudLayer: HudLayer
 
+  private readonly canvas: HTMLCanvasElement
+
+  private showsCursor = true
+
   private currentScene: Scene
 
   private currentName: string
@@ -111,7 +115,8 @@ export class Game implements EntityGame {
 
     this.onError = options.onError
     this.onQuit = options.onQuit
-    this.input = new Input(options.keys ?? {})
+    this.canvas = options.canvas
+    this.input = new Input(options.keys ?? {}, options.canvas)
     this.sound = new Sound()
     this.save = new Save(options.save)
     this.random = createRandom(options.seed ?? DEFAULT_SEED)
@@ -136,6 +141,9 @@ export class Game implements EntityGame {
         // Antes do passo, nunca dentro dele: a cena velha é desmontada enquanto ninguém
         // percorre a lista dela, e os passos atrasados deste quadro já caem na cena nova.
         this.applyPendingScene()
+        // Depois da troca e antes de qualquer script: a câmera que vale é a do fim do passo anterior;
+        // no primeiro passo depois da troca de cena, a que o carregador pôs.
+        this.input.startStep(this.camera.x, this.camera.y)
         // Borda do laço: erro que escapa daqui cancela o próximo quadro e o jogo não volta
         // a andar, porque start() não religa laço cujo running ficou preso em true.
         try {
@@ -204,15 +212,29 @@ export class Game implements EntityGame {
     return this.currentScene.paused
   }
 
+  /** Falso esconde a seta do mouse sobre o jogo. Continua valendo na troca de cena. */
+  get cursorVisible(): boolean {
+    return this.showsCursor
+  }
+
+  set cursorVisible(visible: boolean) {
+    if (visible === this.showsCursor) return
+    this.showsCursor = visible
+    this.canvas.style.cursor = visible ? '' : 'none'
+  }
+
   /** Começa a rodar. */
   start(): void {
     this.loop.start()
   }
 
-  /** Ao desmontar: para o laço, solta o teclado, cala o som, esquece inscritos, limpa a HUD e grava o save. */
+  /** Ao desmontar: para o laço, solta o teclado e o mouse, devolve o cursor, cala o som, esquece inscritos, limpa a HUD e grava o save. */
   stop(): void {
     this.loop.stop()
     this.input.dispose()
+    // Sem condição: o mesmo canvas pode receber outro jogo, e a seta escondida ficaria presa nele.
+    this.showsCursor = true
+    this.canvas.style.cursor = ''
     this.sound.stopAll()
     this.listeners.clear()
     this.recordRandomState()

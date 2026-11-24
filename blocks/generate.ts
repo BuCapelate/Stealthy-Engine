@@ -138,6 +138,7 @@ function readsOfCondition(condition: Condition): string[] {
     case 'key':
     case 'touching':
     case 'onGround':
+    case 'underPointer':
       return []
   }
 }
@@ -195,6 +196,7 @@ function saveKeysOfCondition(condition: Condition): string[] {
     case 'key':
     case 'touching':
     case 'onGround':
+    case 'underPointer':
       return []
   }
 }
@@ -259,6 +261,7 @@ function dividesByZeroInCondition(condition: Condition): boolean {
     case 'key':
     case 'touching':
     case 'onGround':
+    case 'underPointer':
       return false
   }
 }
@@ -316,6 +319,7 @@ function hasEmptyKey(condition: Condition): boolean {
     case 'boolean':
     case 'touching':
     case 'onGround':
+    case 'underPointer':
       return false
   }
 }
@@ -333,6 +337,7 @@ function asksGround(condition: Condition): boolean {
     case 'boolean':
     case 'key':
     case 'touching':
+    case 'underPointer':
       return false
   }
 }
@@ -581,6 +586,10 @@ export function valueToCode(value: Value): string {
     }
     case 'saveGet':
       return `this.scene.save.get(${quote(value.key)}, ${value.fallback})`
+    case 'pointer':
+      return `this.input.pointer.${value.space === 'screen' ? `screen${value.axis.toUpperCase()}` : value.axis}`
+    case 'wheel':
+      return 'this.input.pointer.wheel'
   }
 }
 
@@ -598,6 +607,7 @@ function levelOfCondition(condition: Condition): number {
     case 'boolean':
     case 'key':
     case 'onGround':
+    case 'underPointer':
       return LEVEL.atom
   }
 }
@@ -643,6 +653,8 @@ export function conditionToCode(condition: Condition): string {
       return CONTACT_SIDES.map((side) => `this.contact.${side}`).join(' || ')
     case 'onGround':
       return 'this.body.onGround'
+    case 'underPointer':
+      return 'this.isUnderPointer()'
   }
 }
 
@@ -700,6 +712,8 @@ function statementToCode(statement: Statement, column: number): string[] {
       return ['this.game.pause()']
     case 'resume':
       return ['this.game.resume()']
+    case 'setCursor':
+      return [`this.game.cursorVisible = ${statement.visible}`]
     case 'showValue':
       return [`this.${hudField(statement.name)}?.text(\`${statement.name}: \${${valueToCode(statement.value)}}\`)`]
     case 'if':

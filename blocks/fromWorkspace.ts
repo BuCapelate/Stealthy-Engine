@@ -89,6 +89,16 @@ const AXES = new Map<string, 'x' | 'y'>([
   ['Y', 'y'],
 ])
 
+const SPACES = new Map<string, 'world' | 'screen'>([
+  ['WORLD', 'world'],
+  ['SCREEN', 'screen'],
+])
+
+const CURSOR_VISIBILITY = new Map<string, boolean>([
+  ['SHOW', true],
+  ['HIDE', false],
+])
+
 const BOOLEANS = new Map<string, boolean>([
   ['TRUE', true],
   ['FALSE', false],
@@ -128,6 +138,10 @@ const LABELS: Record<string, string> = {
   stealthy_physics: 'física desta entidade',
   stealthy_jump: 'pular com força',
   stealthy_set_velocity: 'velocidade',
+  stealthy_pointer: 'ponteiro',
+  stealthy_wheel: 'roda do mouse',
+  stealthy_under_pointer: 'o ponteiro está sobre esta entidade',
+  stealthy_set_cursor: 'o cursor',
   math_number: 'número',
 }
 
@@ -213,6 +227,7 @@ const CONDITION_TYPES = new Set([
   'stealthy_key',
   'stealthy_touching',
   'stealthy_on_ground',
+  'stealthy_under_pointer',
 ])
 
 const VALUE_TYPES = new Set([
@@ -221,6 +236,8 @@ const VALUE_TYPES = new Set([
   'stealthy_axis_speed',
   'stealthy_save_get',
   'stealthy_arithmetic',
+  'stealthy_pointer',
+  'stealthy_wheel',
 ])
 
 function toValue(block: SavedBlock, depth: number): Value {
@@ -260,6 +277,16 @@ function toValue(block: SavedBlock, depth: number): Value {
         left: toValue(plugged(block, 'A'), inner),
         right: toValue(plugged(block, 'B'), inner),
       }
+
+    case 'stealthy_pointer':
+      return {
+        kind: 'pointer',
+        axis: choice(block, 'AXIS', AXES),
+        space: choice(block, 'SPACE', SPACES),
+      }
+
+    case 'stealthy_wheel':
+      return { kind: 'wheel' }
 
     default:
       throw new BlockError(
@@ -308,6 +335,9 @@ function toCondition(block: SavedBlock, depth: number): Condition {
 
     case 'stealthy_on_ground':
       return { kind: 'onGround' }
+
+    case 'stealthy_under_pointer':
+      return { kind: 'underPointer' }
 
     default:
       throw new BlockError(
@@ -377,6 +407,9 @@ function toStatement(block: SavedBlock, depth: number): Statement {
         name: textField(block, 'NAME').trim(),
         value: toValue(plugged(block, 'VALUE'), inner),
       }
+
+    case 'stealthy_set_cursor':
+      return { kind: 'setCursor', visible: choice(block, 'VISIBLE', CURSOR_VISIBILITY) }
 
     case 'stealthy_jump':
       return { kind: 'jump', speed: toValue(plugged(block, 'SPEED'), inner) }

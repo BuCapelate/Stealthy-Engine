@@ -716,6 +716,16 @@ describe('o jogo visto pela cena', () => {
     expect(() => entity.game.quit()).not.toThrow()
   })
 
+  test('o cursor do jogo inerte não vaza de uma cena solta para outra', () => {
+    const first = new Scene()
+    const second = new Scene()
+
+    first.game.cursorVisible = false
+
+    expect(first.game.cursorVisible).toBe(true)
+    expect(second.game.cursorVisible).toBe(true)
+  })
+
   test('a cena aceita o jogo de fora, e a entidade chega nele', () => {
     const calls: string[] = []
     const game = {
@@ -726,6 +736,7 @@ describe('o jogo visto pela cena', () => {
       resume: () => calls.push('resume'),
       quit: () => calls.push('quit'),
       hud: new HudLayer(),
+      cursorVisible: true,
     }
 
     const scene = new Scene(undefined, undefined, undefined, game)

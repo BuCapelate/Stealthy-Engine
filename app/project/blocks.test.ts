@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
 
-import { Entity, FIXED_STEP, Game, Scene, TileMap, box } from '@/engine'
+import { Entity, FIXED_STEP, Game, Input, Scene, TileMap, box } from '@/engine'
 import { generate } from '@/blocks'
 import { loadCompiler } from './compile'
 import { ModuleRegistry } from './ModuleRegistry'
@@ -64,6 +64,7 @@ function heldInput(held: Set<string>) {
     wasReleased: () => false,
     axis: (negative: string, positive: string) =>
       (held.has(positive) ? 1 : 0) - (held.has(negative) ? 1 : 0),
+    pointer: { x: 0, y: 0, screenX: 0, screenY: 0, wheel: 0 as const, onScreen: false },
   }
 }
 
@@ -239,6 +240,7 @@ describe('o jogo em blocos', () => {
       resume: vi.fn(),
       quit: vi.fn(),
       hud: new Scene().game.hud,
+      cursorVisible: true,
     } satisfies EntityGame
   }
 
@@ -410,6 +412,10 @@ describe('a HUD em blocos', () => {
         strokeRect: () => {},
         drawImage: () => {},
       }),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      setPointerCapture: () => {},
+      style: {},
     } as unknown as HTMLCanvasElement
     const game = new Game({ canvas, keys: { pausar: ['KeyP'] } })
     const { host, texts, presses } = recordingHost()
@@ -555,5 +561,80 @@ describe('o contato e a física em blocos', () => {
     expect(crate.y + 8).toBe(9 * TILE)
     expect(crate.body.onGround).toBe(true)
     expect(crate.body.velocityY).toBe(0)
+  })
+})
+
+describe('o mouse em blocos', () => {
+  /** Mundo de 320x180 mostrado com ampliação 3, a 10,20 do canto da página. */
+  const RECT = { left: 10, top: 20, width: 960, height: 540 }
+
+  /** Canvas falso que dispara eventos de verdade, como o do teste do Input. */
+  function eventCanvas(): HTMLCanvasElement {
+    return Object.assign(new EventTarget(), {
+      width: 320,
+      height: 180,
+      getBoundingClientRect: () => RECT,
+      setPointerCapture: () => {},
+    }) as unknown as HTMLCanvasElement
+  }
+
+  function pointer(canvas: HTMLCanvasElement, type: string, worldX: number, worldY: number): void {
+    canvas.dispatchEvent(
+      Object.assign(new Event(type, { cancelable: true }), {
+        button: type === 'pointermove' ? -1 : 0,
+        buttons: type === 'pointerdown' ? 1 : 0,
+        pointerId: 1,
+        clientX: RECT.left + worldX * 3,
+        clientY: RECT.top + worldY * 3,
+      }),
+    )
+  }
+
+  const button: BlockScript = {
+    name: 'Botao',
+    variables: [],
+    handlers: [
+      {
+        kind: 'update',
+        body: [
+          {
+            kind: 'if',
+            condition: {
+              kind: 'logic',
+              operator: '&&',
+              left: { kind: 'key', action: 'clicar', state: 'pressed' },
+              right: { kind: 'underPointer' },
+            },
+            body: [{ kind: 'destroy' }],
+            otherwise: [],
+          },
+        ],
+      },
+    ],
+  }
+
+  /** Uma cena com o botão em 100,100 (20x20) e um mouse em `pointerAt`; clica e dá um passo. */
+  function clickAt(pointerAt: [number, number]) {
+    const Botao = registryFor(button).loadDefault('scripts/Botao.ts') as EntityMaker
+    const canvas = eventCanvas()
+    const input = new Input({ clicar: ['MouseLeft'] }, canvas)
+    const scene = new Scene(input)
+    const target = scene.add(new Botao(100, 100))
+    target.hitbox = box(20, 20, 0, 0)
+
+    pointer(canvas, 'pointermove', pointerAt[0], pointerAt[1])
+    pointer(canvas, 'pointerdown', pointerAt[0], pointerAt[1])
+    input.startStep(0, 0)
+    scene.update(FIXED_STEP)
+    input.dispose()
+    return target
+  }
+
+  test('clicar com o ponteiro sobre a entidade a faz sumir', () => {
+    expect(clickAt([110, 110]).alive).toBe(false)
+  })
+
+  test('clicar com o ponteiro fora dela não a faz sumir', () => {
+    expect(clickAt([200, 50]).alive).toBe(true)
   })
 })

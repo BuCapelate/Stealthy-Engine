@@ -23,6 +23,7 @@ const COLOURS = {
   game: 290,
   screen: 20,
   physics: 180,
+  mouse: 240,
 } as const
 
 /** As peças, na ordem em que aparecem na caixa de ferramentas. */
@@ -421,6 +422,64 @@ export const BLOCK_DEFINITIONS = [
     colour: COLOURS.physics,
     tooltip: 'Troca a velocidade da entidade num eixo, em pixels por segundo. Precisa da peça "física desta entidade".',
   },
+  {
+    type: 'stealthy_pointer',
+    message0: 'ponteiro %1 %2',
+    args0: [
+      {
+        type: 'field_dropdown',
+        name: 'AXIS',
+        options: [
+          ['x', 'X'],
+          ['y', 'Y'],
+        ],
+      },
+      {
+        type: 'field_dropdown',
+        name: 'SPACE',
+        options: [
+          ['no mundo', 'WORLD'],
+          ['na tela', 'SCREEN'],
+        ],
+      },
+    ],
+    inputsInline: true,
+    output: 'Number',
+    colour: COLOURS.mouse,
+    tooltip: 'A posição do mouse em pixels: no mundo do jogo (muda com a câmera) ou na tela (fixa, para a HUD).',
+  },
+  {
+    type: 'stealthy_wheel',
+    message0: 'roda do mouse',
+    output: 'Number',
+    colour: COLOURS.mouse,
+    tooltip: 'Quanto a roda girou neste passo: positivo para baixo, negativo para cima, 0 parada.',
+  },
+  {
+    type: 'stealthy_under_pointer',
+    message0: 'o ponteiro está sobre esta entidade',
+    output: 'Boolean',
+    colour: COLOURS.mouse,
+    tooltip: 'Diz se o mouse está em cima da entidade. Para clicar nela, junte com a peça de tecla de um botão do mouse.',
+  },
+  {
+    type: 'stealthy_set_cursor',
+    message0: '%1 o cursor',
+    args0: [
+      {
+        type: 'field_dropdown',
+        name: 'VISIBLE',
+        options: [
+          ['mostrar', 'SHOW'],
+          ['esconder', 'HIDE'],
+        ],
+      },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOURS.mouse,
+    tooltip: 'Mostra ou esconde a setinha do mouse sobre o jogo.',
+  },
 ]
 
 /** A caixa de onde se arrastam as peças, por categoria. */
@@ -524,6 +583,17 @@ export const TOOLBOX = {
         { kind: 'block', type: 'stealthy_jump' },
         { kind: 'block', type: 'stealthy_set_velocity' },
         { kind: 'block', type: 'math_number' },
+      ],
+    },
+    {
+      kind: 'category',
+      name: 'Mouse',
+      colour: String(COLOURS.mouse),
+      contents: [
+        { kind: 'block', type: 'stealthy_pointer' },
+        { kind: 'block', type: 'stealthy_wheel' },
+        { kind: 'block', type: 'stealthy_under_pointer' },
+        { kind: 'block', type: 'stealthy_set_cursor' },
       ],
     },
     {

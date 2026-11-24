@@ -241,3 +241,45 @@ describe('o contato e a física', () => {
     workspace.dispose()
   })
 })
+
+describe('o mouse', () => {
+  const categoryOf = (type: string) =>
+    TOOLBOX.contents.find((category) =>
+      category.contents.some((block) => (block as { type?: string }).type === type),
+    )?.name
+
+  test('as quatro peças estão na categoria Mouse', () => {
+    for (const type of ['stealthy_pointer', 'stealthy_wheel', 'stealthy_under_pointer', 'stealthy_set_cursor']) {
+      expect(categoryOf(type)).toBe('Mouse')
+    }
+  })
+
+  test('os valores dos dropdowns são contrato do arquivo salvo e não mudam', () => {
+    expect(dropdownValues('stealthy_pointer', 'AXIS')).toEqual(['X', 'Y'])
+    expect(dropdownValues('stealthy_pointer', 'SPACE')).toEqual(['WORLD', 'SCREEN'])
+    expect(dropdownValues('stealthy_set_cursor', 'VISIBLE')).toEqual(['SHOW', 'HIDE'])
+  })
+
+  test('ponteiro e roda dão número, sobre a entidade dá condição, e o cursor é um comando', () => {
+    expect(definitionOf('stealthy_pointer')).toMatchObject({ output: 'Number' })
+    expect(definitionOf('stealthy_wheel')).toMatchObject({ output: 'Number' })
+    expect(definitionOf('stealthy_under_pointer')).toMatchObject({ output: 'Boolean' })
+    const cursor = definitionOf('stealthy_set_cursor') as Record<string, unknown>
+    expect(cursor.previousStatement).toBeNull()
+    expect(cursor.nextStatement).toBeNull()
+  })
+
+  test('as peças encaixam onde o tipo manda', () => {
+    const workspace = new Blockly.Workspace()
+    const pointer = workspace.newBlock('stealthy_pointer')
+    const under = workspace.newBlock('stealthy_under_pointer')
+    const when = workspace.newBlock('stealthy_if')
+    const jump = workspace.newBlock('stealthy_jump')
+
+    expect(fits(when, 'IF', under)).toBe(true)
+    expect(fits(when, 'IF', pointer)).toBe(false)
+    expect(fits(jump, 'SPEED', pointer)).toBe(true)
+    expect(fits(jump, 'SPEED', under)).toBe(false)
+    workspace.dispose()
+  })
+})

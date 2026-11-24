@@ -25,6 +25,8 @@ export interface EntityGame {
     quit(): void;
     /** Textos, botões e imagens por cima do jogo, que somem na troca de cena. Crie no onStart. */
     readonly hud: Hud;
+    /** Falso esconde a seta do mouse sobre o jogo. Continua valendo na troca de cena. */
+    cursorVisible: boolean;
 }
 /**
  * O que a entidade enxerga da cena. Existe para a entidade depender de um contrato
@@ -102,6 +104,8 @@ export declare class Entity implements Collidable {
     move(moveX: number, moveY: number): void;
     /** Esta entidade encosta naquela? */
     overlaps(other: Collidable): boolean;
+    /** O ponteiro do mouse está sobre a forma de colisão desta entidade? Falso com o ponteiro fora do jogo. */
+    isUnderPointer(): boolean;
     /** Marca para remoção. A cena tira da lista entre passos e chama onDestroy. */
     destroy(): void;
 }

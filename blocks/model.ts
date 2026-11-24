@@ -26,6 +26,10 @@ export type Value =
   | { kind: 'arithmetic'; operator: ArithmeticOperator; left: Value; right: Value }
   /** O número guardado no save, ou `fallback` quando ainda não há. */
   | { kind: 'saveGet'; key: string; fallback: number }
+  /** Posição do ponteiro em um eixo, no mundo do jogo ou na tela. */
+  | { kind: 'pointer'; axis: 'x' | 'y'; space: 'world' | 'screen' }
+  /** Quanto a roda do mouse girou neste passo: -1, 0 ou 1. */
+  | { kind: 'wheel' }
 
 /** Em que momento a tecla conta: no passo em que desce, enquanto segura, ou no passo em que sobe. */
 export type KeyState = 'pressed' | 'held' | 'released'
@@ -49,6 +53,8 @@ export type Condition =
   | { kind: 'touching'; side: ContactSide }
   /** Verdadeiro quando a entidade com física está apoiada no chão. */
   | { kind: 'onGround' }
+  /** Verdadeiro quando o ponteiro está sobre esta entidade. */
+  | { kind: 'underPointer' }
 
 /** Uma ação, das que se empilham dentro de um gancho. */
 export type Statement =
@@ -76,6 +82,8 @@ export type Statement =
   | { kind: 'jump'; speed: Value }
   /** Fixa a velocidade da entidade com física num eixo. Pede o chapéu de física no script. */
   | { kind: 'setVelocity'; axis: 'x' | 'y'; to: Value }
+  /** Mostra ou esconde o cursor do mouse sobre o jogo. */
+  | { kind: 'setCursor'; visible: boolean }
   /** Roda `body` quando a condição vale e `otherwise` quando não; qualquer um pode ser vazio. */
   | { kind: 'if'; condition: Condition; body: Statement[]; otherwise: Statement[] }
 

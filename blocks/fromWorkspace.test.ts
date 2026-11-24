@@ -914,3 +914,52 @@ describe('o contato e a física', () => {
     )
   })
 })
+
+describe('o mouse', () => {
+  const bodyOf = firstBody
+  const showing = (value: ReturnType<typeof raw>) =>
+    updateWith(raw('stealthy_show_value', { NAME: 'a' }, { VALUE: value }))
+
+  test('ponteiro lê o eixo e o espaço, de cada combinação', () => {
+    for (const [axis, field] of [['x', 'X'], ['y', 'Y']] as const) {
+      for (const [space, value] of [['world', 'WORLD'], ['screen', 'SCREEN']] as const) {
+        const saved = showing(raw('stealthy_pointer', { AXIS: field, SPACE: value }))
+        expect(bodyOf(saved)).toEqual([
+          { kind: 'showValue', name: 'a', value: { kind: 'pointer', axis, space } },
+        ])
+      }
+    }
+  })
+
+  test('espaço que esta versão não conhece devolve frase que cita a opção', () => {
+    const saved = showing(raw('stealthy_pointer', { AXIS: 'X', SPACE: 'MAP' }))
+    expect(() => fromWorkspace(saved, 'Coisa')).toThrow('"ponteiro" tem uma opção que não existe: "MAP"')
+  })
+
+  test('roda do mouse vira o valor wheel', () => {
+    expect(bodyOf(showing(raw('stealthy_wheel')))).toEqual([
+      { kind: 'showValue', name: 'a', value: { kind: 'wheel' } },
+    ])
+  })
+
+  test('o ponteiro sobre a entidade vira a condição underPointer', () => {
+    expect((bodyOf(ifOn(raw('stealthy_under_pointer')))[0] as { condition: unknown }).condition).toEqual({
+      kind: 'underPointer',
+    })
+  })
+
+  test('mostrar e esconder o cursor leem o visível', () => {
+    expect(bodyOf(updateWith(raw('stealthy_set_cursor', { VISIBLE: 'SHOW' })))).toEqual([
+      { kind: 'setCursor', visible: true },
+    ])
+    expect(bodyOf(updateWith(raw('stealthy_set_cursor', { VISIBLE: 'HIDE' })))).toEqual([
+      { kind: 'setCursor', visible: false },
+    ])
+  })
+
+  test('o ponteiro num buraco de condição diz que é um número', () => {
+    expect(() => fromWorkspace(ifOn(raw('stealthy_pointer', { AXIS: 'X', SPACE: 'WORLD' })), 'Coisa')).toThrow(
+      'o bloco "ponteiro" é um número, e este buraco pede uma condição.',
+    )
+  })
+})

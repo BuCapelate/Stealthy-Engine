@@ -42,6 +42,21 @@ export interface Contact {
     left: boolean;
     right: boolean;
 }
+/** Onde está o ponteiro do mouse e o que a roda fez neste passo. */
+export interface PointerState {
+    /** Posição horizontal no mundo: a da tela mais a câmera. */
+    readonly x: number;
+    /** Posição vertical no mundo: a da tela mais a câmera. */
+    readonly y: number;
+    /** Posição horizontal na tela, em pixels de mundo, sem a câmera. */
+    readonly screenX: number;
+    /** Posição vertical na tela, em pixels de mundo, sem a câmera. */
+    readonly screenY: number;
+    /** A roda neste passo: -1 para cima, 1 para baixo, 0 parada. */
+    readonly wheel: -1 | 0 | 1;
+    /** O ponteiro está sobre o jogo? Fica falso ao sair do canvas ou passar por cima de um botão da HUD. */
+    readonly onScreen: boolean;
+}
 /** O que a entidade pode perguntar à entrada, sem conhecer a classe Input. */
 export interface InputState {
     /** Continua pressionado neste instante. */
@@ -52,4 +67,6 @@ export interface InputState {
     wasReleased(action: string): boolean;
     /** Vale -1, 0 ou 1, a partir de duas ações opostas. */
     axis(negative: string, positive: string): number;
+    /** O ponteiro do mouse: posição no mundo e na tela, a roda e se está sobre o jogo. */
+    readonly pointer: PointerState;
 }

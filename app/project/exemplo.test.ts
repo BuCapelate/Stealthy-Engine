@@ -36,6 +36,7 @@ class FakeInput implements InputState {
   wasReleased = () => false
   axis = (negative: string, positive: string) =>
     (this.held.has(positive) ? 1 : 0) - (this.held.has(negative) ? 1 : 0)
+  pointer = { x: 0, y: 0, screenX: 0, screenY: 0, wheel: 0 as const, onScreen: false }
 }
 
 let registry: ModuleRegistry

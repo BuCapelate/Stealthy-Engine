@@ -14,6 +14,7 @@ const NO_INPUT: InputState = {
   wasPressed: () => false,
   wasReleased: () => false,
   axis: () => 0,
+  pointer: { x: 0, y: 0, screenX: 0, screenY: 0, wheel: 0, onScreen: false },
 }
 
 /** Jogo inerte, usado quando a cena roda solta, sem Game, como em teste. */
@@ -25,6 +26,13 @@ const NO_GAME: EntityGame = {
   resume: () => {},
   quit: () => {},
   hud: new HudLayer(),
+  // Um objeto só para toda cena solta: guardar a escrita deixaria uma cena mexer no cursor das outras.
+  get cursorVisible() {
+    return true
+  },
+  set cursorVisible(visible: boolean) {
+    void visible
+  },
 }
 
 /**

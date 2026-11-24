@@ -34,7 +34,7 @@ moeda é montada em blocos.
 | quando atualizar | Roda a cada passo do jogo. |
 | quando encostar em … | Roda ao encostar em outra entidade, pelo nome do script dela. Sem nome, vale para qualquer uma. |
 | mover x … y … | Move respeitando as paredes. Os valores são velocidade, em pixels por segundo. |
-| teclado … / … × … | Quanto o teclado pede num eixo, vezes a velocidade. As teclas vêm do `projeto.json`. |
+| teclado … / … × … | Quanto as teclas pedem num eixo, vezes a velocidade. As teclas vêm do `projeto.json`. |
 | destruir | Tira a entidade do jogo. |
 | variável … começa em … | Cria um número que a entidade guarda entre um passo e outro. |
 | guardar … em … | Troca o valor de uma variável. |
@@ -50,7 +50,7 @@ moeda é montada em blocos.
 | não … | Vira a condição do avesso. |
 | verdadeiro / falso | Uma condição que vale sempre o que você escolheu. |
 | … + … (e -, ×, ÷) | Faz a conta de dois números. Encaixa em qualquer lugar que pede um número. |
-| tecla … foi apertada / está segurada / foi solta | Responde sim ou não sobre uma ação do teclado, pelo nome que ela tem no `projeto.json`. Encaixa no buraco do "se". |
+| tecla … foi apertada / está segurada / foi solta | Responde sim ou não sobre uma ação, que pode ser de tecla ou de botão do mouse, pelo nome que ela tem no `projeto.json`. Encaixa no buraco do "se". |
 | ir para a cena … | Troca para outra cena do projeto, pelo nome dela. A troca acontece no fim do passo. |
 | recomeçar a cena | Começa a cena de agora outra vez, do zero, no fim do passo. |
 | encerrar o jogo | Grava o save e encerra o jogo. |
@@ -63,11 +63,15 @@ moeda é montada em blocos.
 | pular com força … | Dá um impulso para cima, e só quando a entidade está no chão. Precisa da peça "física desta entidade". |
 | velocidade x / y = … | Troca a velocidade da entidade num eixo, em pixels por segundo. Precisa da peça "física desta entidade". |
 | quando clicarem no botão … | Cria um botão na tela com esse texto e roda o que está dentro quando clicam, mesmo com o jogo pausado. |
+| ponteiro x / y no mundo / na tela | O número da posição do mouse. "No mundo" acompanha a câmera; "na tela" fica fixo, para a HUD. |
+| roda do mouse | O número da roda neste passo: -1 para cima, 1 para baixo, 0 parada. |
+| o ponteiro está sobre esta entidade | Responde sim ou não: o mouse está em cima da entidade. Encaixa no buraco do "se". |
+| mostrar / esconder o cursor | Mostra ou esconde a setinha do mouse sobre o jogo. |
 
 Cada família mora na sua categoria da caixa de ferramentas. **Lógica** tem o "se", o "se/senão", a
 comparação, o "e"/"ou", o "não", o "verdadeiro/falso" e a tecla. **Contas** tem a conta, junto do
 número solto. **Jogo** tem ir para a cena, recomeçar a cena, encerrar o jogo, pausar e continuar. **Física** tem a "física desta entidade", o "pular com força" e a "velocidade x / y = …".
-**Tela** tem o
+**Mouse** tem o "ponteiro x / y", a "roda do mouse", o "o ponteiro está sobre esta entidade" e o "mostrar / esconder o cursor". **Tela** tem o
 "mostrar na tela" e o "quando clicarem no botão".
 
 ## Decidir e calcular
@@ -290,6 +294,26 @@ O que roda a cada passo sobrescreve o que veio antes. Um "velocidade x = -60" so
 seria desfeito no passo seguinte pelo "velocidade x = 60" de cima; por isso quem muda de ideia é a
 variável, e a velocidade só a lê.
 
+## Clicar com o mouse
+
+Não existe uma peça de clique: o botão do mouse é uma tecla como as outras. No `projeto.json`, ponha
+o botão numa ação (`MouseLeft`, `MouseMiddle` ou `MouseRight`) e use a peça de tecla com o nome dela:
+
+```json
+"keys": { "clicar": ["MouseLeft"] }
+```
+
+Para destruir a entidade quando clicarem nela:
+
+```
+quando atualizar
+  se  tecla clicar foi apertada  e  o ponteiro está sobre esta entidade  então
+    destruir
+```
+
+"tecla clicar foi apertada" vale só no passo do clique, e o "e" junta com a pergunta de onde o mouse
+está. Clique em cima de um botão da tela não chega ao jogo.
+
 ## Menu de pausa e placar
 
 A categoria **Tela** põe texto e botão por cima do jogo. Um menu de pausa com placar:
@@ -351,6 +375,7 @@ Peça desativada, pelo menu do botão direito, fica cinza e não gera código.
 
 O que **mudou** em relação a antes: condição, comparação e conta existem, e agora também trocar de
 cena, recomeçar a cena, encerrar o jogo, pausar, a tecla, o texto e o botão na tela, e também a parede
-e a física: perguntar se encostou numa parede, e fazer a entidade cair, pular e quicar. Os blocos já expressam uma regra de jogo e um
+e a física: perguntar se encostou numa parede, e fazer a entidade cair, pular e quicar; e o mouse:
+onde está o ponteiro, a roda, clicar numa entidade e esconder o cursor. Os blocos já expressam uma regra de jogo e um
 jogo de mais de uma cena. O que falta é o resto da engine ao alcance das peças, e este documento
 não promete quando chega.

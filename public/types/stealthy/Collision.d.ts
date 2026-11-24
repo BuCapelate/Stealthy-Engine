@@ -11,6 +11,8 @@ export declare function circlesOverlap(ax: number, ay: number, aRadius: number, 
 export declare function boxCircleOverlap(rect: Box, cx: number, cy: number, radius: number): boolean;
 /** Duas entidades se tocam, qualquer que seja a combinação de retângulo e círculo. */
 export declare function overlaps(a: Collidable, b: Collidable): boolean;
+/** O ponto está dentro da forma da entidade: borda inclusiva à esquerda e em cima, exclusiva à direita e embaixo; no círculo, o raio conta. */
+export declare function containsPoint(entity: Collidable, x: number, y: number): boolean;
 /**
  * Move a entidade e a empurra para fora das paredes, resolvendo um eixo por vez.
  * É essa ordem que faz deslizar ao longo da parede em vez de grudar nela.

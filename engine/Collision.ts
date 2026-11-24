@@ -117,6 +117,20 @@ export function overlaps(a: Collidable, b: Collidable): boolean {
   return boxesOverlap(boundsInto(a, scratchA), boundsInto(b, scratchB))
 }
 
+/** O ponto está dentro da forma da entidade: borda inclusiva à esquerda e em cima, exclusiva à direita e embaixo; no círculo, o raio conta. */
+export function containsPoint(entity: Collidable, x: number, y: number): boolean {
+  const shape = entity.hitbox
+
+  if (shape.kind === 'circle') {
+    const dx = x - (entity.x + shape.offsetX)
+    const dy = y - (entity.y + shape.offsetY)
+    return dx * dx + dy * dy <= shape.radius * shape.radius
+  }
+
+  const rect = boundsInto(entity, scratchA)
+  return x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height
+}
+
 /** Este retângulo encosta em algum tile sólido? */
 function touchesSolid(rect: Box, isSolid: IsSolidFn, tileSize: number): boolean {
   const firstCol = Math.floor(rect.x / tileSize)

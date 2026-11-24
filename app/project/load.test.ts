@@ -268,8 +268,14 @@ function fakeCanvas(): HTMLCanvasElement {
     drawImage: noop,
   }
 
-  // Só o que o Renderer chama: o cast evita reproduzir a interface inteira do canvas.
-  return { getContext: () => context } as unknown as HTMLCanvasElement
+  // Só o que o Renderer e o Input chamam: o cast evita reproduzir a interface inteira do canvas.
+  return {
+    getContext: () => context,
+    addEventListener: noop,
+    removeEventListener: noop,
+    setPointerCapture: noop,
+    style: {},
+  } as unknown as HTMLCanvasElement
 }
 
 /**

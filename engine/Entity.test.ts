@@ -45,6 +45,7 @@ describe('atalhos para a cena', () => {
       resume: () => calls.push('resume'),
       quit: () => calls.push('quit'),
       hud: new HudLayer(),
+      cursorVisible: true,
     }
 
     const scene = new Scene(undefined, undefined, undefined, game)

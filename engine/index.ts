@@ -29,6 +29,7 @@ export {
   boxCircleOverlap,
   boxesOverlap,
   circlesOverlap,
+  containsPoint,
   moveAndCollide,
   overlaps,
 } from './Collision'
@@ -72,5 +73,6 @@ export type {
   Contact,
   InputState,
   IsSolidFn,
+  PointerState,
   Shape,
 } from './types'

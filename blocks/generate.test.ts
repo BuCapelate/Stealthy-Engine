@@ -1897,3 +1897,70 @@ describe('o contato e a física', () => {
     )
   })
 })
+
+describe('o mouse', () => {
+  const pointer = (axisName: 'x' | 'y', space: 'world' | 'screen'): Value => ({
+    kind: 'pointer',
+    axis: axisName,
+    space,
+  })
+  const wheel: Value = { kind: 'wheel' }
+  const underPointer: Condition = { kind: 'underPointer' }
+
+  test.each([
+    ['x', 'world', 'this.input.pointer.x'],
+    ['y', 'world', 'this.input.pointer.y'],
+    ['x', 'screen', 'this.input.pointer.screenX'],
+    ['y', 'screen', 'this.input.pointer.screenY'],
+  ] as const)('ponteiro %s no espaço %s', (axisName, space, expected) => {
+    expect(valueToCode(pointer(axisName, space))).toBe(expected)
+  })
+
+  test('a roda e o "sobre esta entidade"', () => {
+    expect(valueToCode(wheel)).toBe('this.input.pointer.wheel')
+    expect(conditionToCode(underPointer)).toBe('this.isUnderPointer()')
+    expect(conditionToCode(not(underPointer))).toBe('!this.isUnderPointer()')
+    expect(conditionToCode(logic('||', underPointer, literal(false)))).toBe('this.isUnderPointer() || false')
+  })
+
+  test('o ponteiro entra em conta e em comparação sem parêntese de sobra', () => {
+    expect(conditionToCode(compare('>', math('-', pointer('x', 'world'), number(8)), wheel))).toBe(
+      'this.input.pointer.x - 8 > this.input.pointer.wheel',
+    )
+  })
+
+  test('as quatro formas geram TS que o compilador aceita', () => {
+    const code = generate(
+      script(
+        [
+          {
+            kind: 'update',
+            body: [
+              { kind: 'setCursor', visible: false },
+              { kind: 'setCursor', visible: true },
+              branch(
+                logic('&&', { kind: 'key', action: 'clicar', state: 'pressed' }, underPointer),
+                [{ kind: 'destroy' }],
+              ),
+              { kind: 'setVariable', name: 'alvo', to: pointer('y', 'screen') },
+              { kind: 'changeVariable', name: 'alvo', by: wheel },
+              { kind: 'move', x: pointer('x', 'world'), y: number(0) },
+            ],
+          },
+        ],
+        [{ name: 'alvo', value: 0 }],
+      ),
+    )
+    expect(code).toContain('this.game.cursorVisible = false')
+    expect(code).toContain('this.game.cursorVisible = true')
+    expect(code).toContain('if (this.input.wasPressed(\'clicar\') && this.isUnderPointer()) {')
+    expect(code).toContain('this.alvo = this.input.pointer.screenY')
+    expect(code).toContain('this.alvo += this.input.pointer.wheel')
+    expect(typeErrorsIn(code), code).toEqual([])
+  }, 60000)
+
+  test('as peças do mouse não pedem física nem acusam tecla ou divisão', () => {
+    const body = [branch(underPointer, [{ kind: 'setCursor', visible: true }])]
+    expect(() => generate(script([{ kind: 'update', body }]))).not.toThrow()
+  })
+})

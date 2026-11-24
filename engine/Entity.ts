@@ -1,4 +1,4 @@
-import { moveAndCollide, overlaps } from './Collision'
+import { containsPoint, moveAndCollide, overlaps } from './Collision'
 import { box } from './shapes'
 import { DEFAULT_ENTITY_COLOR, DEFAULT_HITBOX_SIZE, DEFAULT_LAYER } from './settings'
 
@@ -31,6 +31,8 @@ export interface EntityGame {
   quit(): void
   /** Textos, botões e imagens por cima do jogo, que somem na troca de cena. Crie no onStart. */
   readonly hud: Hud
+  /** Falso esconde a seta do mouse sobre o jogo. Continua valendo na troca de cena. */
+  cursorVisible: boolean
 }
 
 /**
@@ -147,6 +149,12 @@ export class Entity implements Collidable {
   /** Esta entidade encosta naquela? */
   overlaps(other: Collidable): boolean {
     return overlaps(this, other)
+  }
+
+  /** O ponteiro do mouse está sobre a forma de colisão desta entidade? Falso com o ponteiro fora do jogo. */
+  isUnderPointer(): boolean {
+    const pointer = this.input.pointer
+    return pointer.onScreen && containsPoint(this, pointer.x, pointer.y)
   }
 
   /** Marca para remoção. A cena tira da lista entre passos e chama onDestroy. */

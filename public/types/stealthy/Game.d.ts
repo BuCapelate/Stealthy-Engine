@@ -54,6 +54,8 @@ export declare class Game implements EntityGame {
     /** Textos, botões e imagens por cima do jogo, que somem na troca de cena. Sem setHudHost, nada aparece e nada quebra. */
     readonly hud: Hud;
     private readonly hudLayer;
+    private readonly canvas;
+    private showsCursor;
     private currentScene;
     private currentName;
     private sceneLoader;
@@ -73,9 +75,12 @@ export declare class Game implements EntityGame {
     get sceneName(): string;
     /** O jogo está pausado? Pausado, só quem tem runsWhilePaused recebe update; o desenho continua. */
     get isPaused(): boolean;
+    /** Falso esconde a seta do mouse sobre o jogo. Continua valendo na troca de cena. */
+    get cursorVisible(): boolean;
+    set cursorVisible(visible: boolean);
     /** Começa a rodar. */
     start(): void;
-    /** Ao desmontar: para o laço, solta o teclado, cala o som, esquece inscritos, limpa a HUD e grava o save. */
+    /** Ao desmontar: para o laço, solta o teclado e o mouse, devolve o cursor, cala o som, esquece inscritos, limpa a HUD e grava o save. */
     stop(): void;
     /** Pausa no próximo passo, ou no mesmo se vier de um clique da HUD (a fila roda antes do update). Só as entidades com runsWhilePaused continuam rodando: é nelas que fica a tecla que despausa. */
     pause(): void;

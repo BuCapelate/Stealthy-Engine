@@ -25,7 +25,13 @@ function fakeCanvas(painted: string[]): HTMLCanvasElement {
     strokeRect() {},
     drawImage() {},
   }
-  return { getContext: () => ctx } as unknown as HTMLCanvasElement
+  return {
+    getContext: () => ctx,
+    addEventListener() {},
+    removeEventListener() {},
+    setPointerCapture() {},
+    style: {},
+  } as unknown as HTMLCanvasElement
 }
 
 /** Relógio e requestAnimationFrame falsos, e uma janela falsa para o teclado. */
